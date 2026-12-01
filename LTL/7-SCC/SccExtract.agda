@@ -11,7 +11,7 @@
 --   sink   Sink ws x, null (outs ws x) ≡ true, is  r1 ws x ≡ true
 --          definitionally, so extractR1 refutes x.
 --   block  the component C misses  evPred A , i.e. at every state of C the
---          eventuality □ A is pending and A holds.  extractBlock refutes the
+--          eventuality ¬ □ A is pending and A holds.  extractBlock refutes the
 --          whole of C with one use of (Ind), the invariant being beta of C.
 --
 -- certAll knows nothing of Ust, while chi and the step lemma are stated for
@@ -108,10 +108,10 @@ blockStep : (ws : Subgraph) (C : List Val) (f : Subset Val) -> f ∈ evPreds
          -> Refuted ws -> ∀[ z ∈ C ] UstRef z
 blockStep ws C f mf cl mis ih z mz mzU = isEvPred (∈-evPreds⁻ mf)
   where
-    isEvPred : (∃[ A ∈ eventualities ] f ≡ evPred A)
+    isEvPred : (∃[ A ∈ boxes ] f ≡ evPred A)
        -> ⊢ ¬ (chi z)
     isEvPred (A , mA , ef) =
-      extractBlock ws D z mzU ih A (evSub mA)
+      extractBlock ws D z mzU ih A (boxSub mA)
                    (∩ˡ-snd C Ust) dCl dHold pend (∈-∩ˡ⁺ Ust mz mzU)
       where
         missA : ∀[ y ∈ C ] y ∉ˢ evPred A

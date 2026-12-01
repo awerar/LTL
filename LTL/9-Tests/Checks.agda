@@ -39,7 +39,7 @@ subBenAri-dup = refl
 
 -- The atoms of sub benAri, in order of first occurrence, are the positions of
 -- its states: 8 rows, not the 64 vectors over sub benAri.  Its one
--- eventuality p is listed once, though □ p occurs twice.
+-- argument of □, p, is listed once, though □ p occurs twice.
 
 atomsBenAri : atoms benAri ≡ □ var zero ∷ var zero ∷ ○ □ var zero ∷ []
 atomsBenAri = refl
@@ -47,8 +47,8 @@ atomsBenAri = refl
 rows-BenAri : length (rows (atoms benAri)) ≡ 8
 rows-BenAri = refl
 
-evBenAri : eventualities benAri ≡ var zero ∷ []
-evBenAri = refl
+boxesBenAri : boxes benAri ≡ var zero ∷ []
+boxesBenAri = refl
 
 ------------------------------------------------------------------------
 -- LTL.5-States.State
@@ -123,7 +123,7 @@ Ust-¬BenAri = refl
 --
 -- The closure of the states containing ¬ bnb has two members, differing only
 -- at ○ p.  The one with ○ p false has no successor; the other loops to
--- itself, and the eventuality □ ○ p leaves pending is fulfilled nowhere
+-- itself, and the eventuality ¬ □ ○ p pending there is fulfilled nowhere
 -- (shape-bnb below).
 
 bnb : Formula

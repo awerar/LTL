@@ -11,8 +11,8 @@
 -- remaining condition is (S2): □ A in v implies A in v.  chi v has one
 -- literal per atom, the bits of v, rather than one per subformula as in m4:
 -- the atoms fix the rest, and LTL.5-States.Taut's tautProj projects any
--- subformula's literal in one pc node.  The eventualities and the arguments
--- of ○ are read off the atoms, so each is listed once.
+-- subformula's literal in one pc node.  The arguments of □ and of ○ are
+-- read off the atoms, so each is listed once.
 --
 -- This module and the ones built on it (Step, StepLemma, ..., SccSeed) are
 -- parameterised by P, the formula whose atoms index the valuations.  They
@@ -28,20 +28,22 @@ open import LTL.1-Lib.Subsets using (Subset; ⟦_⟧; _∈ˢ_)
 open import LTL.5-States.Valuation P using (Val; holdsIn)
 
 ------------------------------------------------------------------------
--- The eventualities (the A with □ A in sub P) and the arguments of ○, each
--- once, with their round trips to sub P.
+-- The arguments of □ (boxes, the A with □ A in sub P) and of ○ (nexts),
+-- each once, with their round trips to sub P.  The eventuality of □ A is
+-- ¬ □ A: pending at a state where □ A fails, fulfilled at one where A fails.
+-- boxes indexes the eventualities by A.
 
-eventualities : List Formula
-eventualities = concatMap □Arg (atoms P)
+boxes : List Formula
+boxes = concatMap □Arg (atoms P)
 
 nexts : List Formula
 nexts = concatMap ○Arg (atoms P)
 
-evIn : {A : Formula} -> □ A ∈ sub P -> A ∈ eventualities
-evIn m = ∈-concatMap⁺ □Arg (∈-atoms⁺ P _ m refl) here
+boxIn : {A : Formula} -> □ A ∈ sub P -> A ∈ boxes
+boxIn m = ∈-concatMap⁺ □Arg (∈-atoms⁺ P _ m refl) here
 
-evSub : ∀ⁱ[ A ∈ eventualities ] □ A ∈ sub P
-evSub {A} m with ∈-concatMap⁻ □Arg (atoms P) m
+boxSub : ∀ⁱ[ A ∈ boxes ] □ A ∈ sub P
+boxSub {A} m with ∈-concatMap⁻ □Arg (atoms P) m
 ... | X , mX , k = atomSub P (subst (λ Y -> Y ∈ atoms P) (□Arg-inv X k) mX)
 
 nextIn : {A : Formula} -> ○ A ∈ sub P -> A ∈ nexts
@@ -67,22 +69,22 @@ beta : List Val -> Formula
 beta vs = ⋁ (map chi vs)
 
 ------------------------------------------------------------------------
--- (S2), imposed at each eventuality.  var and ○ carry no local condition:
+-- (S2), imposed at each argument of □.  var and ○ carry no local condition:
 -- ○ is handled by the transition relation (LTL.5-States.Step).
 
 s2At : Val -> Formula -> Bool
 s2At v A = holdsIn v (□ A) ⇒ᵇ holdsIn v A
 
 isState : Val -> Bool
-isState v = all (s2At v) eventualities
+isState v = all (s2At v) boxes
 
 -- The states as a set, and (S2) read off a member.
 
 States : Subset Val
 States = ⟦ isState ⟧
 
-inStates-s2 : {v : Val} -> v ∈ˢ States -> ∀[ B ∈ eventualities ] s2At v B ≡ true
-inStates-s2 {v} e = all-true (s2At v) eventualities e
+inStates-s2 : {v : Val} -> v ∈ˢ States -> ∀[ B ∈ boxes ] s2At v B ≡ true
+inStates-s2 {v} e = all-true (s2At v) boxes e
 
 -- All the states: the valuations meeting (S2).  St in m4.
 allStates : List Val

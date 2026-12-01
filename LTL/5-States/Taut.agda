@@ -89,7 +89,7 @@ module _ (ρ : Formula -> Bool) where
   -- (L5): walk the disjunction to a true disjunct and use the premise there.
 
   ⋁ElimTrue : (Cs : List Formula) (C : Formula)
-           -> (∀ⁱ[ D ∈ Cs ] evalSkel ρ (C ⇐ D) ≡ true)
+           -> (∀ⁱ[ D ∈ Cs ] evalSkel ρ (D ⇒ C) ≡ true)
            -> evalSkel ρ (⋁ Cs) ≡ true -> evalSkel ρ C ≡ true
   ⋁ElimTrue []       C k e =
     emptyElim (true≢false (trans (sym e)
@@ -137,10 +137,6 @@ module _ (ρ : Formula -> Bool) where
 
   skelRow : (P : Formula) -> Val P
   skelRow P = rowOf ρ (atoms P)
-
-  holdsInSkelRow : (P : Formula)
-              -> ∀[ A ∈ sub P ] holdsIn P (skelRow P) A ≡ evalSkel ρ A
-  holdsInSkelRow P = rowOf-reads ρ P
 
   ----------------------------------------------------------------------
   -- Its chi is true under ρ: every literal is.
@@ -196,30 +192,30 @@ module _ (ρ : Formula -> Bool) where
       (litsRead v (atomIsAtom P) (λ k -> ⋀ProjTrue (lits v) k e))
 
   ----------------------------------------------------------------------
-  -- It is a state, given (S2) under ρ at the eventualities.
+  -- It is a state, given (S2) under ρ at the arguments of □.
 
-  s2Skel : (P : Formula) -> S2At (eventualities P)
-        -> ∀[ B ∈ eventualities P ] s2At P (skelRow P) B ≡ true
+  s2Skel : (P : Formula) -> S2At (boxes P)
+        -> ∀[ B ∈ boxes P ] s2At P (skelRow P) B ≡ true
   s2Skel P s2 B mB =
-    trans (cong₂ _⇒ᵇ_ (holdsInSkelRow P (□ B) m□)
-                      (holdsInSkelRow P B (sub-□ P m□)))
+    trans (cong₂ _⇒ᵇ_ (rowOf-reads ρ P (□ B) m□)
+                      (rowOf-reads ρ P B (sub-□ P m□)))
           (s2 B mB)
     where
       m□ : □ B ∈ sub P
-      m□ = evSub P mB
+      m□ = boxSub P mB
 
-  skelRow∈allStates : (P : Formula) -> S2At (eventualities P) -> skelRow P ∈ allStates P
+  skelRow∈allStates : (P : Formula) -> S2At (boxes P) -> skelRow P ∈ allStates P
   skelRow∈allStates P s2 =
     ∈-filter⁺ (isState P) (rows (atoms P))
               (rows-complete (atoms P) (skelRow P))
-                (all-intro (s2At P (skelRow P)) (eventualities P)
+                (all-intro (s2At P (skelRow P)) (boxes P)
                            (s2Skel P s2))
 
   -- Hence beta P (allStates P) is true under any reading satisfying (S2):
   -- chi P (skelRow P) is a disjunct (skelRow∈allStates) and is true
   -- (chiTrue).
 
-  betaSkel : (P : Formula) -> S2At (eventualities P)
+  betaSkel : (P : Formula) -> S2At (boxes P)
           -> evalSkel ρ (beta P (allStates P)) ≡ true
   betaSkel P s2 =
     ⋁True (map (chi P) (allStates P)) (∈-map⁺ (chi P) (skelRow∈allStates P s2)) (chiTrue P)

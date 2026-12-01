@@ -1,8 +1,7 @@
 {-# OPTIONS --safe --without-K --exact-split #-}
 
 -- LTL.5-States.RowFinite -- the rows over a list of atoms (LTL.2-Syntax.Skel)
--- as a finite set: their equality test rowEq, inductive finiteness, and the
--- guard that keeps the searches over them cheap.
+-- as a finite set: their equality test rowEq and inductive finiteness.
 --
 -- A row over X ∷ As is a Bool paired with a row over As, so exhaustibleProd
 -- applies, and exhaustiblePreimage transports the result back along uncons:
@@ -64,37 +63,10 @@ rowFinite (X ∷ As) =
                          (exhaustibleProd boolFinite (rowFinite As)))
 
 ------------------------------------------------------------------------
--- The guard of Barras, refined by Gonthier (Coquand and Siles, section 5).
---
--- A function defined by recursion on an Exhaustible proof forces the proof as
--- it runs.  rowFinite gives the Pi-form a guard needs (every pool of rows
--- over As is finite, by exhaustibleSubset), and guardFinite at a given depth
--- supplies 2^depth constructors lazily, so a search of fewer than 2^depth
--- picks never touches the fallback, rowFinite.
+-- Every set of rows over As is finite: it lies inside everything.
 
 SubsetsFinite : List Formula -> Set
 SubsetsFinite As = (Pool : Subset (Row As)) -> Finite (rowEq As) Pool
 
 subsetsFinite : (As : List Formula) -> SubsetsFinite As
 subsetsFinite As Pool = exhaustibleSubset (λ r e -> refl) (rowFinite As)
-
-module _ (As : List Formula) where
-
-  open Membership (rowEq As) using (_≢ᵛ_)
-
-  guardFinite : (depth : Nat) -> SubsetsFinite As -> SubsetsFinite As
-  guardFinite zero        fallback = fallback
-  guardFinite (suc depth) fallback =
-    λ Pool -> everyPick (λ x x∈ ->
-      guardFinite depth (guardFinite depth fallback) (Pool ∩ ⟦ x ≢ᵛ_ ⟧))
-
--- The guard depth is |As| itself.  A search choosing distinct rows over As
--- runs at most 2^|As| steps, so depth |As| is exactly enough.  A literal depth
--- would be worse: guardFinite at depth d unfolds to 2^d copies, and Agda
--- normalises the constructor types of data types that mention U_inf (Trail,
--- Lasso, ValidPos).  With As = atoms P and P a variable the match on the
--- depth is blocked and the guard stays folded; on a closed formula it reduces
--- and the guard does its job.
-
-guardedRowFinite : (As : List Formula) -> SubsetsFinite As
-guardedRowFinite As = guardFinite As (length As) (subsetsFinite As)

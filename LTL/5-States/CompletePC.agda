@@ -3,10 +3,10 @@
 -- LTL.5-States.CompletePC -- state completeness and (L5) with the
 -- propositional bookkeeping discharged by (PC).
 --
---   stateCompletePC = mpChain eventualities (pcTaut tautState)
+--   stateCompletePC = mpChain boxes (pcTaut tautState)
 --
--- proves ⊢ beta allStates in  1 + 46 |eventualities|  constructors: one pc
--- node, and one modus ponens against an instance of (S) per eventuality.
+-- proves ⊢ beta allStates in  1 + 46 |boxes|  constructors: one pc
+-- node, and one modus ponens against an instance of (S) per argument of □.
 -- The step lemma (LTL.5-States.StepLemma) and provableSCC
 -- (LTL.8-Procedures.Decide) use it.  betaElimPC does the same for the
 -- elimination of beta over its disjuncts, which closes provableSCC.
@@ -33,7 +33,7 @@ open import LTL.5-States.State P
 -- free, since the skeleton reads □ A and A as unrelated atoms.
 
 s2List : List Formula
-s2List = map s2Formula eventualities
+s2List = map s2Formula boxes
 
 ------------------------------------------------------------------------
 -- State completeness.  Fix any reading ρ of the atoms.  The premises say
@@ -49,10 +49,10 @@ stateFormula = ⇒List s2List (beta allStates)
 tautState : isTaut stateFormula ≡ true
 tautState =
   isTaut-complete stateFormula λ ρ ->
-    □Chain ρ eventualities (beta allStates) (betaSkel ρ P)
+    □Chain ρ boxes (beta allStates) (betaSkel ρ P)
 
 stateCompletePC : ⊢ beta allStates
-stateCompletePC = mpChain eventualities (pcTaut tautState)
+stateCompletePC = mpChain boxes (pcTaut tautState)
 
 ------------------------------------------------------------------------
 -- (L5) the same way.  ⋁Elim costs 426 constructors per disjunct.  The

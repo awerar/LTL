@@ -56,7 +56,7 @@ record Cycle : Set where
 
 Fair : Cycle -> Set
 Fair cy =
-  ∀[ A ∈ eventualities ] (holdsIn b (□ A) ≡ false -> Fulfil A b (stretchStates loop))
+  ∀[ A ∈ boxes ] (holdsIn b (□ A) ≡ false -> Fulfil A b (stretchStates loop))
   where open Cycle cy
 
 -- b is a state of the cycle.

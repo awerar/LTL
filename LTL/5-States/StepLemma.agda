@@ -103,8 +103,8 @@ notSucc v w e = byCondition (stepFails v w e)
 
     byCondition : StepFails v w -> ⊢ ¬ R
     byCondition (failsT1 B m q) = case○ (nextSub m) q
-    byCondition (failsT2 A m q) = case□T2 (evSub m) q
-    byCondition (failsT3 A m q) = case□T3 (evSub m) q
+    byCondition (failsT2 A m q) = case□T2 (boxSub m) q
+    byCondition (failsT3 A m q) = case□T3 (boxSub m) q
 
 badSucc : (v w : Val)
        -> step v w ≡ false

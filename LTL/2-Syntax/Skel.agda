@@ -128,7 +128,7 @@ atomIsAtom B {A} m = filter-prop isAtom (nub (sub B)) A m
 ------------------------------------------------------------------------
 -- The arguments of the □- and ○-formulas.  □Arg X is [ A ] when X is
 -- □ A and [] otherwise, so concatMap □Arg over a list collects the A with
--- □ A in it: LTL.5-States.State's eventualities, read at the atoms of P so
+-- □ A in it: LTL.5-States.State's boxes, read at the atoms of P so
 -- each is listed once.  ○Arg is the same at ○, for the arguments (T1) is
 -- imposed at.  The inversion lemmas are by pattern matching.
 

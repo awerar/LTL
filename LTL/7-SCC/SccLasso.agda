@@ -7,7 +7,7 @@
 -- on it for every fairness set), as a Lasso.  Its application at step P
 -- is made in LTL.6-Countermodel.Walk, whose Trail is the lasso's path type.
 --
--- The fairness set for the eventuality □ A is
+-- The fairness set for the eventuality ¬ □ A is
 --
 --     evPred A  =  { z | holdsIn z (□ A)  or  not (holdsIn z A) }
 --
@@ -41,13 +41,13 @@ evPred : Formula -> Subset Val
 evPred A = ⟦ (λ z -> holdsIn z (□ A) ∨ᵇ ¬ᵇ holdsIn z A) ⟧
 
 evPreds : List (Subset Val)
-evPreds = map evPred (eventualities)
+evPreds = map evPred boxes
 
-∈-evPreds⁺ : ∀ⁱ[ A ∈ eventualities ] evPred A ∈ evPreds
+∈-evPreds⁺ : ∀ⁱ[ A ∈ boxes ] evPred A ∈ evPreds
 ∈-evPreds⁺ m = ∈-map⁺ evPred m
 
-∈-evPreds⁻ : ∀ⁱ[ g ∈ evPreds ] ∃[ A ∈ eventualities ] g ≡ evPred A
-∈-evPreds⁻ m = ∈-map⁻ evPred (eventualities) m
+∈-evPreds⁻ : ∀ⁱ[ g ∈ evPreds ] ∃[ A ∈ boxes ] g ≡ evPred A
+∈-evPreds⁻ m = ∈-map⁻ evPred boxes m
 
 -- Reading a witness: z is in evPred A and the eventuality is still pending
 -- there, so the first disjunct is out and the second says A fails.

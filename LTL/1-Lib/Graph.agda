@@ -13,9 +13,8 @@
 -- The reachable vertices come from a GROWING search (closure) that stops
 -- when a round adds nothing; completeness comes from the stopping condition,
 -- not a bound.  The search is generic in its set of seeds, and
--- LTL.5-States.Closure builds Ust with it too.  closure takes its Finiteᵛ proof as an argument, so that Ust can use
--- the guarded statesFinite; reachable takes listFinite, which is blocked while
--- the list is a variable, so it needs no guard against normalisation blow-up.
+-- LTL.5-States.Closure builds Ust with it too.  closure takes its Finiteᵛ
+-- proof as an argument: Ust passes statesFinite, and reachable listFinite.
 
 open import LTL.1-Lib.Prelude
 open import LTL.1-Lib.DecEq using (DecEq)

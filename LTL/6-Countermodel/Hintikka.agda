@@ -45,7 +45,7 @@ module _ (cy : Cycle) (fair : Fair cy) where
   open Cycle cy
 
   globalFulfil : {pos : Pos} -> ValidPos b pos
-              -> (A : Formula) -> A ∈ eventualities
+              -> (A : Formula) -> A ∈ boxes
               -> holdsIn (posState pos) (□ A) ≡ false
               -> ∃[ q ∈ orbit loop pos ] holdsIn (posState q) A ≡ false
   globalFulfil (vpos s rest wk subset) A mA pend =
@@ -87,7 +87,7 @@ module _ (cy : Cycle) (fair : Fair cy) where
 -- Reading (S2) off a state of Ust
 
 □S2 : (s : Val) -> s ∈ Ust -> (B : Formula)
-   -> B ∈ eventualities -> holdsIn s (□ B) ≡ true -> holdsIn s B ≡ true
+   -> B ∈ boxes -> holdsIn s (□ B) ≡ true -> holdsIn s B ≡ true
 □S2 s m B mb e =
   ⇒ᵇ-mp (holdsIn s (□ B)) (holdsIn s B)
         (inStates-s2 (ustInStates s m) B mb) e
@@ -101,7 +101,7 @@ module _ (cy : Cycle) where
 
   open Cycle cy
 
-  □Along : (B : Formula) -> B ∈ eventualities
+  □Along : (B : Formula) -> B ∈ boxes
         -> (pos : Pos) (t : Nat) -> ValidPos b pos
         -> holdsIn (posState pos) (□ B) ≡ true
         -> holdsIn (posState (posIter loop pos t)) (□ B) ≡ true
@@ -111,7 +111,7 @@ module _ (cy : Cycle) where
           B mb (snd (posStep cy (posIterValid cy pos t vp)))
           (□Along B mb pos t vp e)
 
-  □True : (B : Formula) -> B ∈ eventualities
+  □True : (B : Formula) -> B ∈ boxes
        -> (pos q : Pos) -> ValidPos b pos -> q ∈ orbit loop pos
        -> holdsIn (posState pos) (□ B) ≡ true
        -> holdsIn (posState q) B ≡ true
@@ -161,13 +161,13 @@ module _ (cy : Cycle) where
           atQ : ∀[ q ∈ orbit loop pos ] evalAt loop B q ≡ true
           atQ q m =
             trans (sym (ih q (orbitValid cy pos q vp m)))
-                  (□True B (evIn mA) pos q vp m e)
+                  (□True B (boxIn mA) pos q vp m e)
 
       -- □ B fails: globalFulfil supplies the false conjunct
       allFalse : holdsIn (posState pos) (□ B) ≡ false
               -> evalAt loop (□ B) pos ≡ false
       allFalse e =
-        fromGF (globalFulfil cy fair vp B (evIn mA) e)
+        fromGF (globalFulfil cy fair vp B (boxIn mA) e)
         where
           fromGF : (∃[ q ∈ orbit loop pos ] holdsIn (posState q) B ≡ false)
                 -> evalAt loop (□ B) pos ≡ false

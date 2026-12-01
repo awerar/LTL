@@ -9,7 +9,7 @@
 -- (T2) and (T3) are the two halves of  □ A ⇔ A ∧ ○ □ A  with ○ □ A read as
 -- "□ A at the successor"; (S2) is the remaining half.  Keeping them here lets
 -- sub P stand in for a closure, and makes persistence hold by definition.
--- Each condition runs over its own list (nexts, eventualities), so a failed
+-- Each condition runs over its own list (nexts, boxes), so a failed
 -- step names the condition and formula that failed (StepFails).
 
 open import LTL.2-Syntax.Formula using (Formula)
@@ -22,7 +22,7 @@ open import LTL.5-States.State P
 
 ------------------------------------------------------------------------
 -- The three conditions, each imposed at its own list: (T1) at the arguments
--- of ○, (T2) and (T3) at the eventualities.
+-- of ○, (T2) and (T3) at the arguments of □.
 
 t1At : Val -> Val -> Formula -> Bool
 t1At v w B = holdsIn v (○ B) ⇔ᵇ holdsIn w B
@@ -35,14 +35,14 @@ t3At v w A = ¬ᵇ holdsIn v (□ A) ∧ᵇ holdsIn v A ⇒ᵇ ¬ᵇ holdsIn w (
 
 t1All t2All t3All : Val -> Val -> Bool
 t1All v w = all (t1At v w) nexts
-t2All v w = all (t2At v w) eventualities
-t3All v w = all (t3At v w) eventualities
+t2All v w = all (t2At v w) boxes
+t3All v w = all (t3At v w) boxes
 
 step : Val -> Val -> Bool
 step v w = t1All v w ∧ᵇ t2All v w ∧ᵇ t3All v w
 
--- Reading each condition off a step, at an argument of ○ (T1) or an
--- eventuality (T2, T3), the lists step itself runs over.
+-- Reading each condition off a step, at an argument of ○ (T1) or of □
+-- (T2, T3), the lists step itself runs over.
 
 stepT23 : (v w : Val) -> step v w ≡ true -> t2All v w ∧ᵇ t3All v w ≡ true
 stepT23 v w st = snd (∧ᵇ-split (t1All v w) (t2All v w ∧ᵇ t3All v w) st)
@@ -53,40 +53,40 @@ stepT1 v w {B} st m =
   all-true (t1At v w) nexts
            (fst (∧ᵇ-split (t1All v w) (t2All v w ∧ᵇ t3All v w) st)) B m
 
-stepT2 : (v w : Val) {A : Formula} -> step v w ≡ true -> A ∈ eventualities
+stepT2 : (v w : Val) {A : Formula} -> step v w ≡ true -> A ∈ boxes
       -> t2At v w A ≡ true
 stepT2 v w {A} st m =
-  all-true (t2At v w) eventualities
+  all-true (t2At v w) boxes
            (fst (∧ᵇ-split (t2All v w) (t3All v w) (stepT23 v w st))) A m
 
-stepT3 : (v w : Val) {A : Formula} -> step v w ≡ true -> A ∈ eventualities
+stepT3 : (v w : Val) {A : Formula} -> step v w ≡ true -> A ∈ boxes
       -> t3At v w A ≡ true
 stepT3 v w {A} st m =
-  all-true (t3At v w) eventualities
+  all-true (t3At v w) boxes
            (snd (∧ᵇ-split (t2All v w) (t3All v w) (stepT23 v w st))) A m
 
 -- A failed step fails one condition at one formula.
 
 data StepFails (v w : Val) : Set where
   failsT1 : (B : Formula) -> B ∈ nexts         -> t1At v w B ≡ false -> StepFails v w
-  failsT2 : (A : Formula) -> A ∈ eventualities -> t2At v w A ≡ false -> StepFails v w
-  failsT3 : (A : Formula) -> A ∈ eventualities -> t3At v w A ≡ false -> StepFails v w
+  failsT2 : (A : Formula) -> A ∈ boxes -> t2At v w A ≡ false -> StepFails v w
+  failsT3 : (A : Formula) -> A ∈ boxes -> t3At v w A ≡ false -> StepFails v w
 
 stepFails : (v w : Val) -> step v w ≡ false -> StepFails v w
 stepFails v w e =
   [ (λ e1 -> fromT1 (all-false (t1At v w) nexts e1))
-  , (λ e23 -> [ (λ e2 -> fromT2 (all-false (t2At v w) eventualities e2))
-              , (λ e3 -> fromT3 (all-false (t3At v w) eventualities e3))
+  , (λ e23 -> [ (λ e2 -> fromT2 (all-false (t2At v w) boxes e2))
+              , (λ e3 -> fromT3 (all-false (t3At v w) boxes e3))
               ] (∧ᵇ-false (t2All v w) (t3All v w) e23))
   ] (∧ᵇ-false (t1All v w) (t2All v w ∧ᵇ t3All v w) e)
   where
     fromT1 : (∃[ B ∈ nexts ] t1At v w B ≡ false) -> StepFails v w
     fromT1 (B , m , q) = failsT1 B m q
 
-    fromT2 : (∃[ A ∈ eventualities ] t2At v w A ≡ false) -> StepFails v w
+    fromT2 : (∃[ A ∈ boxes ] t2At v w A ≡ false) -> StepFails v w
     fromT2 (A , m , q) = failsT2 A m q
 
-    fromT3 : (∃[ A ∈ eventualities ] t3At v w A ≡ false) -> StepFails v w
+    fromT3 : (∃[ A ∈ boxes ] t3At v w A ≡ false) -> StepFails v w
     fromT3 (A , m , q) = failsT3 A m q
 
 ------------------------------------------------------------------------
@@ -105,11 +105,11 @@ succsIn : (us : Subgraph) (v : Val) {w : Val}
 succsIn us v mw st = ∈-filter⁺ (step v) us mw st
 
 ------------------------------------------------------------------------
--- Persistence: a pending eventuality stays pending unless A fails.  It is
+-- Persistence: a pending eventuality ¬ □ A stays pending unless A fails.  It is
 -- (T3), read off.
 
 persist : (v w : Val) (A : Formula)
-       -> A ∈ eventualities
+       -> A ∈ boxes
        -> step v w ≡ true
        -> holdsIn v (□ A) ≡ false
        -> holdsIn v A ≡ true
@@ -125,7 +125,7 @@ persist v w A h st bx a =
 -- successor dropping a box, and Hintikka's lemma to carry  □ A  along a run.
 
 carry : (v w : Val) (A : Formula)
-     -> A ∈ eventualities
+     -> A ∈ boxes
      -> step v w ≡ true
      -> holdsIn v (□ A) ≡ true
      -> holdsIn w (□ A) ≡ true

@@ -22,9 +22,8 @@
 --    it is fair, delete it with its Reason: a sink, or missing a
 --    fairness set), so a finite pool covers termination; findTerminal finds a
 --    terminal component by descending condensation edges, again by
---    recursion on a Finiteᵛ proof.  Both take theirs from listFinite, so
---    they need no guard.  Every step of a certificate therefore removes a
---    whole component.
+--    recursion on a Finiteᵛ proof.  Both take theirs from listFinite.
+--    Every step of a certificate therefore removes a whole component.
 
 open import LTL.1-Lib.Prelude
 open import LTL.1-Lib.DecEq using (DecEq)

@@ -24,7 +24,7 @@
 -- in Set; the proofs below are set reasoning over that module's algebra.
 -- Finite (LTL.1-Lib.DecEq) is Exhaustible with inequality as the apartness;
 -- the finite pools themselves are boolFinite (LTL.1-Lib.DecEq), listFinite
--- (LTL.1-Lib.Nodes, from a list in hand) and guardedRowFinite
+-- (LTL.1-Lib.Nodes, from a list in hand) and subsetsFinite
 -- (LTL.5-States.RowFinite, the rows over a list of atoms).
 
 module LTL.1-Lib.Exhaustible where

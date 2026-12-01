@@ -25,7 +25,7 @@ module LTL.5-States.Closure (P : Formula) where
 
 open import LTL.5-States.Common
 open import LTL.5-States.Valuation P
-open import LTL.5-States.RowFinite using (guardedRowFinite)
+open import LTL.5-States.RowFinite using (subsetsFinite)
 open import LTL.5-States.State P
 open import LTL.5-States.Step P
 
@@ -37,10 +37,10 @@ open import LTL.1-Lib.Graph valEq step
 ------------------------------------------------------------------------
 -- The pool of the search: the states.  Each round picks a new one, and
 -- statesFinite says that cannot go on forever; every set of rows is finite
--- (LTL.5-States.RowFinite), so this is the guarded proof at States.
+-- (LTL.5-States.RowFinite), States among them.
 
 statesFinite : Finiteᵛ States
-statesFinite = guardedRowFinite (atoms P) States
+statesFinite = subsetsFinite (atoms P) States
 
 -- Named rather than applied inline: giving filter-prop its list argument
 -- against the folded  allStates  keeps the elaborator from unfolding Ust.

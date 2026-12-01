@@ -53,7 +53,7 @@ R = ¬ fab
 lec-sizes : length (sub R) ∷ length (atoms R)
              ∷ length (rows (atoms R))
              ∷ length (allStates R) ∷ length (Ust R)
-             ∷ length (eventualities R) ∷ [] ≡
+             ∷ length (boxes R) ∷ [] ≡
                21 ∷ 5 ∷ 32 ∷ 17 ∷ 8 ∷ 3 ∷ []
 lec-sizes = refl
 

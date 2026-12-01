@@ -243,14 +243,15 @@ module name). Folder names never equal a module name.
    `atoms P`, read by `holdsIn`, so (S1) holds
    by definition and `isState` is (S2) alone, `States = ⟦ isState ⟧` the set
    of states and `inStates-s2` (S2) read off a member;
-   `eventualities`, `nexts`, `allStates`, `chi` (a literal per atom), `beta`); `Step` (`step` as
-   T1–T3 over `nexts` and `eventualities`, `StepFails`, `succs`); `StepLemma` (`chiProj`, Lemmas
+   `boxes` and `nexts` (the arguments of □ and ○; the eventuality of □ A is
+   ¬ □ A, indexed by its A in `boxes`), `allStates`, `chi` (a literal per atom), `beta`); `Step` (`step` as
+   T1–T3 over `nexts` and `boxes`, `StepFails`, `succs`); `StepLemma` (`chiProj`, Lemmas
    2.7–2.8); `CompletePC` (`stateCompletePC`, `betaElimPC`: state completeness
    and (L5) via (PC)). `Taut` (Boolean facts about chi/beta for (PC), under
    any reading ρ and for any P, `tautProj` and `tautChi`) is unparameterised.
    The finite search infrastructure, in the same folder: `RowFinite`
    (unparameterised: `rowEq`, the `DecEq` of rows, and every set of rows is
-   inductively finite, `SubsetsFinite`, `guardedRowFinite`); `Closure` (`Ust`, the
+   inductively finite, `SubsetsFinite`, `subsetsFinite`); `Closure` (`Ust`, the
    explored states: `Graph`'s growing `closure` at `step` over `allStates`,
    seeded by `withP`, the valuations containing `P`, on the pool `States`
    (`statesFinite`); its members are states, `ustInStates`); `Extract`
@@ -324,7 +325,7 @@ which writes the same ledger. After a refactor, `/rereview`
 
 `Statement` (the constructor and its `⊨` clause; the user must make that change)
 → `Formula` (with `sub`) → `Deriv` → `State`/`Step` → the eventualities
-(`eventualities` in `State`, read by `isState`, `step`, `Fair` in `Lasso`,
+(so far only ¬ □ A, indexed by `boxes` in `State`; read by `isState`, `step`, `Fair` in `Lasso`,
 `evPreds` in `SccLasso` and `CompletePC`)
 → `OrbitEval`/`Correct`/`Hintikka` → the SCC fairness sets in
 `SccLasso`.
