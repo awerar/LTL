@@ -43,22 +43,33 @@ derivation or a certified finite lasso countermodel.
   `∀ⁱ[ x ∈ xs ] B` for `{x : _} -> x ∈ xs -> B` (x read off the membership
   proof; callers pass only `m`), and `∃[ x ∈ xs ] B` for
   `Σ[ x ∈ _ ] x ∈ xs × B` (the witness is a pair field, so it has no implicit
-  variant). Bounded by a Boolean predicate: `∀[ x ∈ᵖ E ] B` for
-  `(x : _) -> x ∈ᵖ E -> B` (no implicit form: `E x ≡ true` does not determine
+  variant). Bounded by a set: `∀[ x ∈ˢ E ] B` for
+  `(x : _) -> x ∈ˢ E -> B` (no implicit form: `x ∈ˢ E` does not determine
   x). The notation's body stops at the first unparenthesised `->` (and a `⊎`
   body needs parentheses). Use them consistently: a written binder followed
   at once by its membership and then one conclusion is always the notation
-  (an inclusion is `xs ⊆ ys`, `E ⊆ᵖ F` or `All Pool xs`); inside a
+  (an inclusion is `xs ⊆ ys`, `E ⊆ˢ F` or `Inside xs Pool`); inside a
   hypothesis or an abbreviation the body may be one parenthesised implication,
   `∀[ x ∈ C ] (H -> B)` (as in `Closed`, `Fair`); a definition's own
   telescope with more premises stays written out. Elements that are private
-  variables have no binder to replace. `x ∈ᵖ E`, `x ∉ᵖ E` and `∀[ x ∈ᵖ E ]` are
-  for predicates that the code treats as sets: pools and their `∩ ∪ ⁻¹ ⊆ᵖ`
-  (`isState`, the pool of `Ust`'s search),
-  `Apart x`, fairness sets (`fs`, `evPred A`, `None f C`), and the generic
-  test of `filter`/`any`/`all`; a named test only ever evaluated at a point
-  (`hasOut ws x`, `missing acc x`, `evalAt A q`) is written
-  `… ≡ true`.
+  variables have no binder to replace.
+- Sets and tests are different types (`LTL/1-Lib/Subsets.agda`). A **test**
+  is `A -> Bool`, computed with at a point: the argument of
+  `filter`/`any`/`all`/`decideAll`/`decideAny`, combined with `∧ᵇ ∨ᵇ ¬ᵇ`, or
+  a definition's Boolean body (`G`, `step`, `holdsIn`, `evalAt`, `isState`,
+  `wanted`, `missing`, `∈ᵛ`); facts about it read `p x ≡ true`. A **set** is
+  `Subset A`, a record wrapping a test so that it cannot be applied: what a
+  statement ranges over or combines as a whole (pools, `Apart x`, `Seeds`,
+  the fairness sets `fs`/`evPred A`, `States`), asked only `x ∈ˢ E` /
+  `x ∉ˢ E`. They meet explicitly: `⟦ p ⟧` is the set a test carves out,
+  `test E` the test deciding membership (to pass a set to `any`). By eta
+  `x ∈ˢ ⟦ p ⟧` is `p x ≡ true`, so proofs convert for free; where a proof
+  uses a membership as a test result in a way the reader should see, it goes
+  through a named bridge (`inStates-s2`). "Set" means `Subset` only: lists
+  (`Subgraph`, components, accumulators) are lists, with `∈`, `∈ᵛ`, `⊆`,
+  `∖`, `∩ˡ`, and a list's set is `listSet xs`. A list inside a set is always
+  `Inside xs E`, never written out. `evPred` keeps m5's name although it is a
+  set.
   Boolean-valued operators carry a superscript naming their domain:
   connectives `∧ᵇ ∨ᵇ ¬ᵇ ⇒ᵇ ⇔ᵇ ≢ᵇ` on Bool (the plain symbols are the LTL
   connectives); tests `n ≡ⁿ m`, `n ≤ⁿ m` on Nat, `v ≡ᵛ w`, `v ≢ᵛ w`,
@@ -73,20 +84,19 @@ derivation or a certified finite lasso countermodel.
   `⊥`/`⊤` are formulas; `Empty` is `Statement`'s, re-exported by `Base`.
   Function types and lambdas stay ASCII (`->`) apart from `λ`.
 - Signatures: use the named hypotheses instead of spelling them out:
-  `Pred`/`Edges` (`Node -> Bool`, `Node -> Node -> Bool`), `Subgraph`
+  `Edges` (`Node -> Node -> Bool`), `Subgraph`
   (`List Node`: a vertex list, read as the subgraph of the edge test it
   induces; the type of every argument a graph notion is taken inside, such
   as `ws` in `outs ws x`, `Reaches ws`, `Cert fs ws`, `Refuted ws`, and of
   `Ust`, while visited lists, components and accumulators stay `List Node`),
   `xs ⊆ ys`, `Closed[ G ▷ ws ] C`, `None f C`, `HoldsOutside R ws`,
-  `All Pool xs`, `Finiteᵛ Pool` (all `LTL/1-Lib/Nodes.agda`; list
-  difference `ws ∖ C` is `Membership`'s, in `LTL/1-Lib/DecEq.agda`, and a
-  growing search's invariant is `All Pool (ws ∖ acc)`), `Fair P cy` (`LTL/6-Countermodel/Lasso.agda`).
-  Boolean predicates as sets: membership is `x ∈ᵖ E` / `x ∉ᵖ E` (`Prelude`;
-  `E x ≡ true` / `≡ false`), so "every member of xs passes p" is
-  `∀[ x ∈ xs ] x ∈ᵖ p`; the algebra is `Exhaustible`'s: `E ∩ F`, `E ∪ F`,
-  `f ⁻¹ E`, `E ⊆ᵖ F`, so a pool shrunk by a pick is `Pool ∩ (x ≢ᵛ_)`, not
-  `λ y -> Pool y ∧ᵇ (x ≢ᵛ y)`. The searches recurse on
+  `Inside xs Pool`, `Finiteᵛ Pool` (all `LTL/1-Lib/Nodes.agda`; list
+  difference `ws ∖ C`, `listSet xs` and `singleton v` are `Membership`'s, in
+  `LTL/1-Lib/DecEq.agda`, and a growing search's invariant is
+  `Inside (ws ∖ acc) Pool`), `Fair P cy` (`LTL/6-Countermodel/Lasso.agda`).
+  The set algebra is `Subsets`': `E ∩ F`, `E ∪ F`, `f ⁻¹ E`, `E ×ˢ F`,
+  `everything`, `E ⊆ˢ F`, with membership lemmas `∈-∩⁺`, `∈-∩⁻`, `∈-∪⁻`,
+  `∈-×ˢ⁻`; a pool shrunk by a pick is `Pool ∩ ⟦ x ≢ᵛ_ ⟧`. The searches recurse on
   `Exhaustible Apart Pool` (`Finiteᵛ Pool` at nodes): `Pool` is the set
   still to pick from, `Apart x` what may follow a pick of x.
   A run of lemmas that share leading arguments, passed on
@@ -94,7 +104,7 @@ derivation or a certified finite lasso countermodel.
   callers outside see the same arguments.
 - Implicit arguments: a leading implicit that no clause or `where` block
   names is a `private variable`, declared at the top of the module
-  (`A B C : Set` and `x y : A` in `Base`/`Prelude`/`Sets`/`Exhaustible`, the formulas
+  (`A B C : Set` and `x y : A` in `Base`/`Prelude`/`ListTests`/`Subsets`/`Exhaustible`, the formulas
   `A B C P Q : Formula` in `Prop`/`PropList`/`Temporal`, trail endpoints,
   visited lists, `ws` and the search's pool `Pool` in `Graph`/`FairGraph`), so
   `⇒Trans : ⊢ A ⇒ B -> ⊢ B ⇒ C -> ⊢ A ⇒ C`. A variable is not in scope in the
@@ -109,7 +119,7 @@ derivation or a certified finite lasso countermodel.
   graph layer `ws` is a variable wherever another argument's type fixes it (a
   `Reaches`, `Loop`, `Circuit`, `FairIn`, `TerminalIn`, `v ∈ ws`, `zs ⊆ ws` or
   `Closed` hypothesis), so a call reads `trailTo t h m`, `reachSeed v mv`;
-  it stays explicit where it only occurs under a function (`reachSet ws v`,
+  it stays explicit where it only occurs under a function (`reachable ws v`,
   `sccOf ws r`, `outs ws x`, so also `Sink ws x` and `IsTerminal ws r`), since
   Agda cannot infer it there.
 - P-modules: the modules that work over one formula P — `Valuation`, `State`, `Step`,
@@ -140,7 +150,7 @@ derivation or a certified finite lasso countermodel.
   comment at the definition. The search conventions (one recursive function
   with a `with`, named for what it does or returns, not with a `Go` suffix; the
   `subset`/`fin`/`avail`/`next` binders, `x∈` for "x is in the pool") are
-  explained above `All` in `LTL/1-Lib/Nodes.agda`.
+  explained above `Inside` in `LTL/1-Lib/Nodes.agda`.
 - Comments explain the code as it is today. A module header is about 5–15
   lines: what the module provides and its one or two non-obvious design
   choices. A comment above a definition is 1–4 lines, longer only for a subtle
@@ -174,29 +184,31 @@ module name). Folder names never equal a module name.
 0. **Specification** (root) — `Statement` (read-only, see above).
 1. **Foundations** (`1-Lib/`) — `Base` (Nat and Bool from `Agda.Builtin`, `Statement`'s Empty, Unit,
    `≡`); `Prelude` (`≡ⁿ`, `⊎`, `Σ`, `×`, List from `Agda.Builtin.List`, `∈`, `⊆`,
-   `∈ᵖ`/`∉ᵖ` (membership in a Boolean predicate),
    `<`, `nth`, Boolean connectives and all Boolean lemmas, `refuteTrue`, and
    membership in both directions for `++`, `map`, `filter`, `any`, `all`).
    Generic set layer, used by the graph layer at
-   any node type: `Sets` (what the searches run on: `≤`, `decideAll`, a
-   shrinking filter, the `null` lemmas); `Exhaustible`
-   (Boolean predicates as subsets, `Subset A` with `∩ ∪ ⁻¹ ⊆ᵖ`, and Boolean
-   relations as `Apartness A`; inductively
+   any node type: `ListTests` (Boolean tests over lists, what the searches
+   run on: `≤`, `decideAll`, `decideAny`, a shrinking filter, the `null`
+   lemmas); `Subsets` (sets with Boolean membership, kept apart from tests:
+   the record `Subset A` with `⟦_⟧`/`test`, `∈ˢ ∉ˢ ⊆ˢ`, `∀[ x ∈ˢ E ]`, the
+   algebra `∩ ∪ ⁻¹ ×ˢ everything` and its membership lemmas); `Exhaustible`
+   (`Apartness A = A -> Subset A`; inductively
    finite sets `Exhaustible Apart Pool`, Coquand–Siles's bar type, built by
    `everyPick`, and their closure lemmas `exhaustibleSubset`, `exhaustibleUnion`,
    `exhaustibleProd`, `exhaustiblePreimage`; all searches recurse on one); `DecEq` (the record `DecEq A` bundling a Boolean
    equality test `_≡ᵛ_` with its soundness and reflexivity; module
-   `Membership`: lists as sets, `∈ᵛ`, `≢ᵛ`, list difference `∖`/`∖ᵛ`
-   (`ws ∖ᵛ x` is `ws ∖ (x ∷ [])`), intersection `∩ˡ`, and their lemmas; `Finite eq Pool`, `Exhaustible`
-   with `≢ᵛ` as apartness; the instance `boolEq` at Bool and `boolFinite`);
+   `Membership`: lists decided by the test, `∈ᵛ`, `≢ᵛ`, list difference `∖`/`∖ᵛ`
+   (`ws ∖ᵛ x` is `ws ∖ (x ∷ [])`), intersection `∩ˡ`, and their lemmas, and
+   the sets `listSet xs` and `singleton v`; `Finite eq Pool`, `Exhaustible`
+   with `⟦ x ≢ᵛ_ ⟧` as apartness; the instance `boolEq` at Bool and `boolFinite`);
    `Nodes` (parameterised by a
    node type and `eq : DecEq Node`, re-exporting `Membership eq`: `Finiteᵛ`
    (`Finite eq`),
-   `listFinite`, the hypothesis names (with `Subgraph`), and the algebra of `All Pool xs`,
-   the bridge from lists to pools: `All-⊆`, `All-∩`, `All-apart`,
-   `All-∖`). m5's graph layer, parameterised like `Nodes` and by the
-   edge test `G`: `Graph` (trails, the growing search `closure`, and the
-   reachable set as an instance of it); `FairGraph` (components; a
+   `listFinite`, the hypothesis names (with `Subgraph`), and the algebra of `Inside xs Pool`,
+   the bridge from lists to pools: `Inside-⊆`, `Inside-∩`, `Inside-apart`,
+   `Inside-∖`). m5's graph layer, parameterised like `Nodes` and by the
+   edge test `G`: `Graph` (trails, the growing search `closure` from a set
+   `Seeds`, and `reachable ws v` as an instance of it); `FairGraph` (components; a
    terminal one is the record `TerminalIn`, whose fields derive its
    `component` and the facts about it; certificates `Cert`, whose one step
    `cRemove` removes a `TerminalIn` with its `Reason`, `sink` or `unfair`;
@@ -208,11 +220,11 @@ module name). Folder names never equal a module name.
    outside they take P first, `Cert (¬ Q) fs ws`.
 2. **Syntax and proof system** (`2-Syntax/`) — `Formula` (`Statement`'s datatype,
    abbreviations (with `lit`, `⋀`/`⋁`), decidable `≡ᶠ`, the subformula list `sub`); `Skel` (the propositional skeleton: `Statement`'s
-   `propValue` is the one propositional evaluation, of a reading ρ of the atoms;
+   `evalSkel` is the one propositional evaluation, of a reading ρ of the atoms;
    rows `Row As` (one bit per member of `As`, constructors `∅` and `_▸_`), `readingOf`,
    `rowOf`, `lits` (each atom signed by its bit; `chi` is their `⋀`), the truth table `rows`; `nub`, `atoms`, `□Arg`/`○Arg` (the A with X = □ A, resp. ○ A, by pattern matching);
-   `propValue-cong` (readings agreeing on the atoms agree on `sub P`),
-   `propValue-agree` (a compositional reading is its own `propValue`); `isTaut` for (PC),
+   `evalSkel-cong` (readings agreeing on the atoms agree on `sub P`),
+   `evalSkel-agree` (a compositional reading is its own `evalSkel`); `isTaut` for (PC),
    equivalent to `Tautology` by `isTaut-sound`/`isTaut-complete`); `Deriv` (re-exports `Statement`'s `data ⊢_`: 10 constructors + optional `pc`, whose side condition `Tautology` `pcTaut` meets via `isTaut` and `tautologyHolds` reads back).
 3. **Derived rules (m4 Lemmas 1.1–1.2)** (`3-Rules/`) — `Prop` (L1, L3, L7, ⊥ ⇒ C, via
    `⇒Refl`/`liftP`/`mpU`, no deduction theorem; only the rules the proof
@@ -224,12 +236,13 @@ module name). Folder names never equal a module name.
    □ over the forward orbit, and its soundness; any state type, read by `read`).
 5. **States and transitions (m4 §2)** (`5-States/`) — `Common`
    (the formula-independent base of the
-   P-modules: only re-exports `Rules`, `Sets` and `Exhaustible`); P-modules `Valuation` (the valuations `Val = Row (atoms P)`, so a
-   valuation's type names its formula; `holdsIn v = propValue (readingOf v)`,
+   P-modules: only re-exports `Rules`, `ListTests`, `Subsets` and `Exhaustible`); P-modules `Valuation` (the valuations `Val = Row (atoms P)`, so a
+   valuation's type names its formula; `holdsIn v = evalSkel (readingOf v)`,
    what v makes true; `valEq`, and `Nodes` at `valEq` and
    `Orbit` at `Val`, re-exported); `State` (a valuation is a row of bits over
    `atoms P`, read by `holdsIn`, so (S1) holds
-   by definition and `isState` is (S2) alone;
+   by definition and `isState` is (S2) alone, `States = ⟦ isState ⟧` the set
+   of states and `inStates-s2` (S2) read off a member;
    `eventualities`, `nexts`, `allStates`, `chi` (a literal per atom), `beta`); `Step` (`step` as
    T1–T3 over `nexts` and `eventualities`, `StepFails`, `succs`); `StepLemma` (`chiProj`, Lemmas
    2.7–2.8); `CompletePC` (`stateCompletePC`, `betaElimPC`: state completeness
@@ -237,9 +250,10 @@ module name). Folder names never equal a module name.
    any reading ρ and for any P, `tautProj` and `tautChi`) is unparameterised.
    The finite search infrastructure, in the same folder: `RowFinite`
    (unparameterised: `rowEq`, the `DecEq` of rows, and every set of rows is
-   inductively finite, `guardedRowFinite`); `Closure` (`Ust`, the
-   explored state set: `Graph`'s growing `closure` at `step`, seeded by the
-   states containing `P`; its members are states, `ustState`); `Extract`
+   inductively finite, `SubsetsFinite`, `guardedRowFinite`); `Closure` (`Ust`, the
+   explored states: `Graph`'s growing `closure` at `step` over `allStates`,
+   seeded by `withP`, the valuations containing `P`, on the pool `States`
+   (`statesFinite`); its members are states, `ustInStates`); `Extract`
    (`betaElim`, `Refuted`, (R1) and `extractR1`: the pieces of m4 Thm 4.1
    that `SccExtract` reuses); `Closure` and `Extract` are P-modules. m4's elimination (§3) is not formalised: the
    SCC search replaces it, and countermodels live in `Ust`.
@@ -294,7 +308,9 @@ the review marks in `docs/review.tsv`. Mark a definition (`tools/proof-map
 done NAME`) only once the user says they are satisfied with it, after any
 refactor of it, and commit the ledger along with that refactor. The user may
 also tick definitions in the VS Code extension `tools/vscode-proof-map`,
-which writes the same ledger.
+which writes the same ledger. After a refactor, `/rereview`
+(`.claude/skills/rereview/`) triages the stale marks into groups; accept
+(`tools/proof-map accept`) only the groups the user names.
 
 ## Public API
 
@@ -310,5 +326,5 @@ which writes the same ledger.
 → `Formula` (with `sub`) → `Deriv` → `State`/`Step` → the eventualities
 (`eventualities` in `State`, read by `isState`, `step`, `Fair` in `Lasso`,
 `evPreds` in `SccLasso` and `CompletePC`)
-→ `OrbitEval`/`Correct`/`Hintikka` → the SCC fairness predicates in
+→ `OrbitEval`/`Correct`/`Hintikka` → the SCC fairness sets in
 `SccLasso`.

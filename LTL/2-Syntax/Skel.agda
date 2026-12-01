@@ -4,21 +4,21 @@
 -- rows of bits over them, and the decidable tautology test isTaut that the
 -- (PC) rule of LTL.2-Syntax.Deriv uses.
 --
--- There is one propositional evaluation, Statement's propValue: given a
+-- There is one propositional evaluation, Statement's evalSkel: given a
 -- reading ρ of the atoms (the var, ○ and □ formulas), it interprets ¬ and ⇒.
 -- Everything else is a choice of ρ.  A row r : Row As holds one bit per atom
 -- of As, and readingOf r is the reading it gives; a valuation of
 -- LTL.5-States.Valuation is a row over the atoms of P, and isTaut runs over
 -- the rows over the atoms of A.
--- propValue-cong says two readings that agree on the atoms of P agree on all
--- of sub P, and propValue-agree that a reading compositional on ¬ and ⇒ is
--- its own propValue.
+-- evalSkel-cong says two readings that agree on the atoms of P agree on all
+-- of sub P, and evalSkel-agree that a reading compositional on ¬ and ⇒ is
+-- its own evalSkel.
 
 module LTL.2-Syntax.Skel where
 
 open import LTL.2-Syntax.Formula public
 import LTL.Statement as S
-open S public using (propValue; Tautology)
+open S public using (evalSkel; Tautology)
 
 ------------------------------------------------------------------------
 -- Rows: one bit per member of a list of formulas, so a row's type says what
@@ -33,7 +33,7 @@ data Row : List Formula -> Set where
 -- The reading a row gives: X's bit is the one beside its first occurrence
 -- in As, or false if X is not among them.  The false case is reached only by
 -- assignment (LTL.6-Countermodel.Lasso), at a variable outside P:
--- LTL.Statement's instants and propValue's readings are total, so this
+-- LTL.Statement's instants and evalSkel's readings are total, so this
 -- reading is too.
 
 readingOf : {As : List Formula} -> Row As -> Formula -> Bool
@@ -163,50 +163,50 @@ atomIsAtom B {A} m = filter-prop isAtom (nub (sub B)) A m
 ○Arg-inv (□ B)   ()
 
 ------------------------------------------------------------------------
--- The skeleton evaluation is propValue (LTL.Statement): ρ reads the atoms,
+-- The skeleton evaluation is evalSkel (LTL.Statement): ρ reads the atoms,
 -- and ¬ and ⇒ are ¬ᵇ and ⇒ᵇ.  At an atom it is ρ itself.
 
-propValue-atom : (ρ : Formula -> Bool) (X : Formula) -> isAtom X ≡ true
-              -> propValue ρ X ≡ ρ X
-propValue-atom ρ (var n) e  = refl
-propValue-atom ρ (¬ A)   ()
-propValue-atom ρ (A ⇒ B) ()
-propValue-atom ρ (○ A)   e  = refl
-propValue-atom ρ (□ A)   e  = refl
+evalSkel-atom : (ρ : Formula -> Bool) (X : Formula) -> isAtom X ≡ true
+             -> evalSkel ρ X ≡ ρ X
+evalSkel-atom ρ (var n) e  = refl
+evalSkel-atom ρ (¬ A)   ()
+evalSkel-atom ρ (A ⇒ B) ()
+evalSkel-atom ρ (○ A)   e  = refl
+evalSkel-atom ρ (□ A)   e  = refl
 
 -- Two readings that agree on the atoms of P read every subformula of P alike.
 
 module _ (ρ ρ' : Formula -> Bool) (P : Formula)
          (at : ∀[ X ∈ atoms P ] ρ X ≡ ρ' X) where
 
-  propValue-cong : ∀[ A ∈ sub P ] propValue ρ A ≡ propValue ρ' A
-  propValue-cong (var n) m = at (var n) (∈-atoms⁺ P (var n) m refl)
-  propValue-cong (○ A)   m = at (○ A) (∈-atoms⁺ P (○ A) m refl)
-  propValue-cong (□ A)   m = at (□ A) (∈-atoms⁺ P (□ A) m refl)
-  propValue-cong (¬ A)   m = cong ¬ᵇ_ (propValue-cong A (sub-¬ P m))
-  propValue-cong (A ⇒ B) m =
-    cong₂ _⇒ᵇ_ (propValue-cong A (sub-⇒L P m)) (propValue-cong B (sub-⇒R P m))
+  evalSkel-cong : ∀[ A ∈ sub P ] evalSkel ρ A ≡ evalSkel ρ' A
+  evalSkel-cong (var n) m = at (var n) (∈-atoms⁺ P (var n) m refl)
+  evalSkel-cong (○ A)   m = at (○ A) (∈-atoms⁺ P (○ A) m refl)
+  evalSkel-cong (□ A)   m = at (□ A) (∈-atoms⁺ P (□ A) m refl)
+  evalSkel-cong (¬ A)   m = cong ¬ᵇ_ (evalSkel-cong A (sub-¬ P m))
+  evalSkel-cong (A ⇒ B) m =
+    cong₂ _⇒ᵇ_ (evalSkel-cong A (sub-⇒L P m)) (evalSkel-cong B (sub-⇒R P m))
 
 -- So the row of ρ over P's atoms reads sub P as ρ does.
 
 rowOf-reads : (ρ : Formula -> Bool) (P : Formula)
-           -> ∀[ A ∈ sub P ] propValue (readingOf (rowOf ρ (atoms P))) A ≡ propValue ρ A
+           -> ∀[ A ∈ sub P ] evalSkel (readingOf (rowOf ρ (atoms P))) A ≡ evalSkel ρ A
 rowOf-reads ρ P =
-  propValue-cong (readingOf (rowOf ρ (atoms P))) ρ P (readingOf-rowOf ρ (atoms P))
+  evalSkel-cong (readingOf (rowOf ρ (atoms P))) ρ P (readingOf-rowOf ρ (atoms P))
 
--- A reading f that is compositional on ¬ and ⇒ is propValue of itself.
+-- A reading f that is compositional on ¬ and ⇒ is evalSkel of itself.
 
 module _ (f : Formula -> Bool)
          (fn : (X : Formula) -> f (¬ X) ≡ ¬ᵇ f X)
          (fi : (X Y : Formula) -> f (X ⇒ Y) ≡ f X ⇒ᵇ f Y) where
 
-  propValue-agree : (A : Formula) -> propValue f A ≡ f A
-  propValue-agree (var x) = refl
-  propValue-agree (¬ A)   = trans (cong ¬ᵇ_ (propValue-agree A)) (sym (fn A))
-  propValue-agree (A ⇒ B) =
-    trans (cong₂ _⇒ᵇ_ (propValue-agree A) (propValue-agree B)) (sym (fi A B))
-  propValue-agree (○ A)   = refl
-  propValue-agree (□ A)   = refl
+  evalSkel-agree : (A : Formula) -> evalSkel f A ≡ f A
+  evalSkel-agree (var x) = refl
+  evalSkel-agree (¬ A)   = trans (cong ¬ᵇ_ (evalSkel-agree A)) (sym (fn A))
+  evalSkel-agree (A ⇒ B) =
+    trans (cong₂ _⇒ᵇ_ (evalSkel-agree A) (evalSkel-agree B)) (sym (fi A B))
+  evalSkel-agree (○ A)   = refl
+  evalSkel-agree (□ A)   = refl
 
 ------------------------------------------------------------------------
 -- (PC), as a decidable condition on A alone: A is true in every row of the
@@ -214,14 +214,14 @@ module _ (f : Formula -> Bool)
 -- every reading ρ is, on sub A, the row of ρ (rowOf-reads).
 
 isTaut : Formula -> Bool
-isTaut A = all (λ r -> propValue (readingOf r) A) (rows (atoms A))
+isTaut A = all (λ r -> evalSkel (readingOf r) A) (rows (atoms A))
 
 isTaut-sound : (A : Formula) -> isTaut A ≡ true -> Tautology A
 isTaut-sound A e ρ =
   trans (sym (rowOf-reads ρ A A (sub-self A)))
-        (all-true (λ r -> propValue (readingOf r) A) (rows (atoms A)) e
+        (all-true (λ r -> evalSkel (readingOf r) A) (rows (atoms A)) e
                   (rowOf ρ (atoms A)) (rows-complete (atoms A) (rowOf ρ (atoms A))))
 
 isTaut-complete : (A : Formula) -> Tautology A -> isTaut A ≡ true
 isTaut-complete A t =
-  all-intro (λ r -> propValue (readingOf r) A) (rows (atoms A)) (λ r m -> t (readingOf r))
+  all-intro (λ r -> evalSkel (readingOf r) A) (rows (atoms A)) (λ r m -> t (readingOf r))

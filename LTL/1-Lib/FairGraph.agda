@@ -2,16 +2,16 @@
 
 -- LTL.1-Lib.FairGraph -- the finite fair-graph certificate theorem.
 --
---   Given a finite graph and finitely many decidable fairness predicates,
---   fairOrCert computes either
---     (a) a fair circuit in it, a cycle that meets every predicate (FairIn), or
+--   Given a finite graph and finitely many fairness sets (decidable sets of
+--   vertices), fairOrCert computes either
+--     (a) a fair circuit in it, a cycle that meets every set (FairIn), or
 --     (b) a well-founded certificate that removes the graph one terminal
---         component at a time, each a sink or missing some predicate (Cert).
+--         component at a time, each a sink or missing some set (Cert).
 --
 -- fairGraph runs it on what a vertex v reaches, and turns (a) into a lasso
 -- from v (FairLoop); certAll is the induction principle a Cert supplies.  The
 -- module is parameterised like LTL.1-Lib.Graph, whose trails and reachable
--- set it uses; the fairness sets are fs : List Pred.
+-- vertices it uses; the fairness sets are fs : List (Subset Node).
 --
 -- Design choices:
 --
@@ -20,7 +20,7 @@
 --    the record TerminalIn, whose fields derive the component and its facts.
 -- 2. fairOrCert is a REMOVING iteration (find a terminal component; unless
 --    it is fair, delete it with its Reason: a sink, or missing a
---    predicate), so a finite pool covers termination; findTerminal finds a
+--    fairness set), so a finite pool covers termination; findTerminal finds a
 --    terminal component by descending condensation edges, again by
 --    recursion on a Finiteᵛ proof.  Both take theirs from listFinite, so
 --    they need no guard.  Every step of a certificate therefore removes a
@@ -35,7 +35,8 @@ module LTL.1-Lib.FairGraph {Node : Set} (eq : DecEq Node)
 -- Not re-exported: an importer gets this module's own names only, and opens
 -- LTL.1-Lib.Graph and the set layer itself.
 
-open import LTL.1-Lib.Sets
+open import LTL.1-Lib.ListTests
+open import LTL.1-Lib.Subsets
 open import LTL.1-Lib.Exhaustible
 open import LTL.1-Lib.Nodes eq
 open import LTL.1-Lib.Graph eq G
@@ -50,18 +51,18 @@ private variable
   u v w x z   : Node
   ws vs       : Subgraph
   zs          : List Node
-  Pool        : Pred
+  Pool        : Subset Node
 
 ------------------------------------------------------------------------
 -- Components, without component objects: sccOf ws r is the vertices r
 -- reaches that reach r back.  A filter of a list, nothing more.
 
 sccOf : Subgraph -> Node -> List Node
-sccOf ws r = filter (λ w -> r ∈ᵛ reachSet ws w) (reachSet ws r)
+sccOf ws r = filter (λ w -> r ∈ᵛ reachable ws w) (reachable ws r)
 
-sccReach : (ws : Subgraph) (r : Node) -> sccOf ws r ⊆ reachSet ws r
+sccReach : (ws : Subgraph) (r : Node) -> sccOf ws r ⊆ reachable ws r
 sccReach ws r w m =
-  ∈-filter⁻ (λ z -> r ∈ᵛ reachSet ws z) (reachSet ws r) m
+  ∈-filter⁻ (λ z -> r ∈ᵛ reachable ws z) (reachable ws r) m
 
 sccTo : (ws : Subgraph) (r : Node) -> ∀[ w ∈ sccOf ws r ] Reaches ws r w
 sccTo ws r w m = reachTrail ws r (sccReach ws r w m)
@@ -69,27 +70,27 @@ sccTo ws r w m = reachTrail ws r (sccReach ws r w m)
 sccFrom : (ws : Subgraph) (r : Node) -> ∀[ w ∈ sccOf ws r ] Reaches ws w r
 sccFrom ws r w m =
   reachTrail ws w
-    (∈ᵛ-sound (reachSet ws w) r
-      (filter-prop (λ z -> r ∈ᵛ reachSet ws z) (reachSet ws r) w m))
+    (∈ᵛ-sound (reachable ws w) r
+      (filter-prop (λ z -> r ∈ᵛ reachable ws z) (reachable ws r) w m))
 
 sccOf-self : ∀[ r ∈ ws ] r ∈ sccOf ws r
 sccOf-self {ws} r mr =
-  ∈-filter⁺ (λ z -> r ∈ᵛ reachSet ws z) (reachSet ws r)
+  ∈-filter⁺ (λ z -> r ∈ᵛ reachable ws z) (reachable ws r)
             (reachSeed r mr)
-            (∈ᵛ-complete (reachSet ws r) r (reachSeed r mr))
+            (∈ᵛ-complete (reachable ws r) r (reachSeed r mr))
 
 ------------------------------------------------------------------------
 -- r's component is terminal when everything r reaches reaches r back, i.e.
--- the reachable set of r IS its component.  It is stated as decideAll's
+-- the vertices r reaches ARE its component.  It is stated as decideAll's
 -- allTrue gives it, so the search hands it over unchanged.
 
 IsTerminal : Subgraph -> Node -> Set
-IsTerminal ws r = ∀ⁱ[ w ∈ reachSet ws r ] r ∈ᵛ reachSet ws w ≡ true
+IsTerminal ws r = ∀ⁱ[ w ∈ reachable ws r ] r ∈ᵛ reachable ws w ≡ true
 
 terminalScc : (ws : Subgraph) (r : Node)
-       -> IsTerminal ws r -> ∀ⁱ[ w ∈ reachSet ws r ] w ∈ sccOf ws r
+       -> IsTerminal ws r -> ∀ⁱ[ w ∈ reachable ws r ] w ∈ sccOf ws r
 terminalScc ws r et m =
-  ∈-filter⁺ (λ z -> r ∈ᵛ reachSet ws z) (reachSet ws r) m (et m)
+  ∈-filter⁺ (λ z -> r ∈ᵛ reachable ws z) (reachable ws r) m (et m)
 
 -- A terminal component is closed under successors inside ws: the refutation
 -- needs exactly this of it.
@@ -103,7 +104,7 @@ terminalClosed ws r et {z} mz my e =
 -- would start with an out-edge.
 
 sinkOnly : (ws : Subgraph) (x : Node) -> Sink ws x
-        -> ∀ⁱ[ w ∈ reachSet ws x ] w ≡ x
+        -> ∀ⁱ[ w ∈ reachable ws x ] w ≡ x
 sinkOnly ws x e m = onTrail (reachTrail ws x m)
   where
     onTrail : Reaches ws x w -> w ≡ x
@@ -163,16 +164,18 @@ module _ (ws : Subgraph) where
   -- One move, from r to a w that does not reach r: what w reaches is
   -- still in the pool once r is given up.
 
-  reachesLess : (r w : Node) -> w ∈ reachSet ws r -> r ∈ᵛ reachSet ws w ≡ false
-             -> All Pool (reachSet ws r) -> All (Pool ∩ (r ≢ᵛ_)) (reachSet ws w)
+  reachesLess : (r w : Node) -> w ∈ reachable ws r -> r ∈ᵛ reachable ws w ≡ false
+             -> Inside (reachable ws r) Pool
+             -> Inside (reachable ws w) (Pool ∩ ⟦ r ≢ᵛ_ ⟧)
   reachesLess r w w∈reach noReturn avail =
-    All-∩ (All-⊆ (λ z -> reachTrans ws r w z w∈reach) avail)
-          (All-apart (_∈ᵛ reachSet ws w) noReturn (∈ᵛ-complete (reachSet ws w)))
+    Inside-∩ (Inside-⊆ (λ z -> reachTrans ws r w z w∈reach) avail)
+             (Inside-apart (listSet (reachable ws w)) noReturn
+                           (∈ᵛ-complete (reachable ws w)))
 
   descend : (r : Node) -> r ∈ ws
-         -> All Pool (reachSet ws r) -> Finiteᵛ Pool -> TerminalIn ws
+         -> Inside (reachable ws r) Pool -> Finiteᵛ Pool -> TerminalIn ws
   descend r r∈ws avail (everyPick next)
-    with decideAll (λ w -> r ∈ᵛ reachSet ws w) (reachSet ws r)
+    with decideAll (λ w -> r ∈ᵛ reachable ws w) (reachable ws r)
   ... | allTrue reachBack = terminalAt r r∈ws reachBack
   ... | counterexample w w∈reach noReturn =
     descend w (reachIn ws r w∈reach) (reachesLess r w w∈reach noReturn avail)
@@ -183,13 +186,13 @@ module _ (ws : Subgraph) where
 
   findTerminal : x ∈ ws -> TerminalIn ws
   findTerminal {x} x∈ws =
-    descend x x∈ws (All-⊆ (λ z -> reachIn ws x) (∈ᵛ-complete ws))
+    descend x x∈ws (Inside-⊆ (λ z -> reachIn ws x) (∈ᵛ-complete ws))
             (listFinite ws)
 
 ------------------------------------------------------------------------
 -- The positive certificate: a fair circuit at r, a loop through r (a
--- non-empty closed trail) with a witness on it for every fairness predicate.
--- It is built by picking a witness for each predicate and joining them by
+-- non-empty closed trail) with a witness on it for every fairness set.
+-- It is built by picking a witness for each set and joining them by
 -- trails inside the component.
 --
 -- A loop is non-empty by its index: it visits next first, then back on the
@@ -207,12 +210,12 @@ record Loop (ws : Subgraph) (r : Node) : Set where
   cycle : List Node
   cycle = next ∷ back
 
-record Circuit (ws : Subgraph) (fs : List Pred)
+record Circuit (ws : Subgraph) (fs : List (Subset Node))
                (r : Node) : Set where
   constructor circuit
   field
     loop  : Loop ws r
-    meets : ∀[ f ∈ fs ] ∃[ z ∈ Loop.cycle loop ] z ∈ᵖ f
+    meets : ∀[ f ∈ fs ] ∃[ z ∈ Loop.cycle loop ] z ∈ˢ f
 
 -- The base point r is the end of the loop's trail, so a vertex it visits.
 
@@ -221,7 +224,8 @@ loopBase (loopBy q qs (tCons e t) h) = h _ (trailEnd t)
 
 module _ {ws vs : Subgraph} {r : Node} where
 
-  circuitMono : {fs : List Pred} -> ws ⊆ vs -> Circuit ws fs r -> Circuit vs fs r
+  circuitMono : {fs : List (Subset Node)}
+             -> ws ⊆ vs -> Circuit ws fs r -> Circuit vs fs r
   circuitMono subset (circuit (loopBy q qs t h) wit) =
     circuit (loopBy q qs t (λ z mz -> subset z (h z mz))) wit
 
@@ -245,19 +249,19 @@ module _ {ws : Subgraph} {r : Node} where
           grx : G r x ≡ true
           grx = filter-prop (G r) ws x mx
 
-          inR : x ∈ reachSet ws r
+          inR : x ∈ reachable ws r
           inR = reachClosed ws r (reachSeed r mr) mxw grx
 
           open Reaches (sccFrom ws r x (terminalScc ws r et inR))
 
-  -- One fairness predicate added to a circuit: the cycle, then a trail out
+  -- One fairness set added to a circuit: the cycle, then a trail out
   -- to the witness w and one back to r.  The trail out starts at the cycle's
   -- first vertex q, so w is a vertex the new cycle VISITS.  trail++ is
   -- left-nested so that associativity never appears.
 
-  circuitCons : (f : Pred) (w : Node) -> f w ≡ true
+  circuitCons : (f : Subset Node) (w : Node) -> w ∈ˢ f
           -> Reaches ws r w -> Reaches ws w r
-          -> (fs : List Pred) -> Circuit ws fs r
+          -> (fs : List (Subset Node)) -> Circuit ws fs r
           -> Circuit ws (f ∷ fs) r
   circuitCons f w fw (reachesBy as ta sa) (reachesBy bs tb sb) fs
            (circuit (loopBy q qs t@(tCons e tq) scy) wit) =
@@ -269,33 +273,33 @@ module _ {ws : Subgraph} {r : Node} where
       cy  = q ∷ qs
       out = cy ++ as
 
-      each : ∀[ g ∈ f ∷ fs ] ∃[ z ∈ out ++ bs ] z ∈ᵖ g
+      each : ∀[ g ∈ f ∷ fs ] ∃[ z ∈ out ++ bs ] z ∈ˢ g
       each g here      = w , ∈-++⁺ˡ out bs (trailEnd (trail++ tq ta)) , fw
       each g (there m) = shift (wit g m)
         where
-          shift : (∃[ z ∈ cy ] z ∈ᵖ g) -> ∃[ z ∈ out ++ bs ] z ∈ᵖ g
+          shift : (∃[ z ∈ cy ] z ∈ˢ g) -> ∃[ z ∈ out ++ bs ] z ∈ˢ g
           shift (z , mz , gz) = z , ∈-++⁺ˡ out bs (∈-++⁺ˡ cy as mz) , gz
 
-  -- The circuit for fs: the loop l0, then one leg for each predicate, out
+  -- The circuit for fs: the loop l0, then one leg for each set, out
   -- to a witness in C and back.
 
   makeCircuit : Loop ws r
         -> (C : List Node)
         -> (∀[ u ∈ C ] Reaches ws r u)
         -> (∀[ u ∈ C ] Reaches ws u r)
-        -> (fs : List Pred) -> (∀ⁱ[ g ∈ fs ] any g C ≡ true)
+        -> (fs : List (Subset Node)) -> (∀ⁱ[ g ∈ fs ] any (test g) C ≡ true)
         -> Circuit ws fs r
   makeCircuit l0 C to from []        e = circuit l0 noF
     where
-      noF : ∀[ f ∈ [] ] ∃[ z ∈ Loop.cycle l0 ] z ∈ᵖ f
+      noF : ∀[ f ∈ [] ] ∃[ z ∈ Loop.cycle l0 ] z ∈ˢ f
       noF f ()
   makeCircuit l0 C to from (f ∷ fs) e =
-    pick (any-true f C (e here))
+    pick (any-true (test f) C (e here))
     where
       rest : Circuit ws fs r
       rest = makeCircuit l0 C to from fs (λ m -> e (there m))
 
-      pick : (∃[ w ∈ C ] w ∈ᵖ f)
+      pick : (∃[ w ∈ C ] w ∈ˢ f)
           -> Circuit ws (f ∷ fs) r
       pick (w , mw , fw) =
         circuitCons f w fw (to w mw) (from w mw) fs rest
@@ -306,15 +310,16 @@ module _ {ws : Subgraph} {r : Node} where
 -- every graph notion of a step (outs ws, IsTerminal ws, sccOf ws) is taken in
 -- the subgraph on ws.  Each step (cRemove) removes a terminal component of it,
 -- with the Reason it may go: it is trivial, a sink, or it misses a fairness
--- predicate.  The components are those of the starting graph, since removing
+-- set.  The components are those of the starting graph, since removing
 -- a closed union of components splits no other; only "terminal" is relative
 -- to what is left.  cNil says nothing is left.
 
-data Reason (fs : List Pred) {ws : Subgraph} (t : TerminalIn ws) : Set where
+data Reason (fs : List (Subset Node)) {ws : Subgraph} (t : TerminalIn ws)
+            : Set where
   sink   : Sink ws (TerminalIn.r t) -> Reason fs t
-  unfair : (f : Pred) -> f ∈ fs -> None f (component t) -> Reason fs t
+  unfair : (f : Subset Node) -> f ∈ fs -> None f (component t) -> Reason fs t
 
-data Cert (fs : List Pred) : Subgraph -> Set where
+data Cert (fs : List (Subset Node)) : Subgraph -> Set where
   cNil    : Cert fs []
   cRemove : (t : TerminalIn ws) -> Reason fs t
          -> Cert fs (ws ∖ component t) -> Cert fs ws
@@ -328,40 +333,40 @@ data Cert (fs : List Pred) : Subgraph -> Set where
 
 -- A fair circuit somewhere in ws, at r (which is in ws by loopBase).
 
-record FairIn (ws : Subgraph) (fs : List Pred) : Set where
+record FairIn (ws : Subgraph) (fs : List (Subset Node)) : Set where
   constructor fairIn
   field
     r           : Node
     fairCircuit : Circuit ws fs r
 
-decideTerminal : (fs : List Pred) (t : TerminalIn ws)
+decideTerminal : (fs : List (Subset Node)) (t : TerminalIn ws)
               -> FairIn ws fs ⊎ Reason fs t
 decideTerminal {ws} fs t@(terminalAt r mr et) with hasOut ws r in eo
 ... | false = inr (sink (¬ᵇ-false (null (outs ws r)) eo))
-... | true with decideAll (λ g -> any g (component t)) fs
+... | true with decideAll (λ g -> any (test g) (component t)) fs
 ...   | allTrue e =
   inl (fairIn r (makeCircuit (loopAt mr et eo) (component t)
                         (repReaches t) (reachesRep t) fs e))
 ...   | counterexample g mg eg = inr (unfair g mg miss)
   where
     miss : None g (component t)
-    miss z mz = any-false g (component t) eg mz
+    miss z mz = any-false (test g) (component t) eg mz
 
 ------------------------------------------------------------------------
 -- The theorem, on a sub-list
 
-fairInMono : {fs : List Pred}
+fairInMono : {fs : List (Subset Node)}
           -> ws ⊆ vs -> FairIn ws fs -> FairIn vs fs
 fairInMono subset (fairIn r c) = fairIn r (circuitMono subset c)
 
 -- Terminal-component removal, a REMOVING iteration: while ws is non-empty,
 -- find a terminal component and decide it; if it is not fair, its
 -- representative r leaves ws with the rest of the component, and the pool
--- loses r (All-∖).
+-- loses r (Inside-∖).
 
-module _ (fs : List Pred) where
+module _ (fs : List (Subset Node)) where
 
-  fairOrCert : (ws : Subgraph) -> All Pool ws -> Finiteᵛ Pool
+  fairOrCert : (ws : Subgraph) -> Inside ws Pool -> Finiteᵛ Pool
             -> FairIn ws fs ⊎ Cert fs ws
   fairOrCert []         subset fin              = inr cNil
   fairOrCert ws@(u ∷ _) subset (everyPick next)
@@ -370,7 +375,7 @@ module _ (fs : List Pred) where
   ...   | inl fi  = inl fi
   ...   | inr why =
     [ (λ fi -> inl (fairInMono (∖-⊆ ws C) fi)) , (λ c -> inr (cRemove t why c)) ]
-      (fairOrCert (ws ∖ C) (All-∖ ws C (∖-⊆ ws C) subset (rInComponent t))
+      (fairOrCert (ws ∖ C) (Inside-∖ ws C (∖-⊆ ws C) subset (rInComponent t))
                   (next r (subset r rIn)))
     where
       open TerminalIn t using (r; rIn)
@@ -384,7 +389,7 @@ module _ (fs : List Pred) where
 
 -- A fair lasso from v: a stem from v to r, then a fair circuit at r.
 
-record FairLoop (vs : Subgraph) (fs : List Pred)
+record FairLoop (vs : Subgraph) (fs : List (Subset Node))
                 (v : Node) : Set where
   constructor fairLoop
   field
@@ -392,17 +397,17 @@ record FairLoop (vs : Subgraph) (fs : List Pred)
     stem        : Reaches vs v r
     fairCircuit : Circuit vs fs r
 
-fairGraph : (vs : Subgraph) (fs : List Pred)
-         -> ∀[ v ∈ vs ] (FairLoop vs fs v ⊎ Cert fs (reachSet vs v))
+fairGraph : (vs : Subgraph) (fs : List (Subset Node))
+         -> ∀[ v ∈ vs ] (FairLoop vs fs v ⊎ Cert fs (reachable vs v))
 fairGraph vs fs v mv =
   [ (λ fi -> inl (toLoop fi)) , inr ]
-    (fairOrCert fs (reachSet vs v) (∈ᵛ-complete (reachSet vs v))
-                (listFinite (reachSet vs v)))
+    (fairOrCert fs (reachable vs v) (∈ᵛ-complete (reachable vs v))
+                (listFinite (reachable vs v)))
   where
-    into : reachSet vs v ⊆ vs
+    into : reachable vs v ⊆ vs
     into z m = reachIn vs v m
 
-    toLoop : FairIn (reachSet vs v) fs -> FairLoop vs fs v
+    toLoop : FairIn (reachable vs v) fs -> FairLoop vs fs v
     toLoop (fairIn r c) =
       fairLoop r (reachTrail vs v (loopBase (Circuit.loop c)))
                  (circuitMono into c)
@@ -414,10 +419,10 @@ fairGraph vs fs v mv =
 -- block cases are the two hypotheses of certAll; they ask only for what each
 -- refutation uses, a sink and a closed block, not for a component.
 
-module _ (fs : List Pred) (R : Node -> Set)
+module _ (fs : List (Subset Node)) (R : Node -> Set)
          (sinkCase  : (ws : Subgraph) (x : Node) -> Sink ws x
                    -> HoldsOutside R ws -> R x)
-         (blockCase : (ws : Subgraph) (C : List Node) (f : Pred) -> f ∈ fs
+         (blockCase : (ws : Subgraph) (C : List Node) (f : Subset Node) -> f ∈ fs
                    -> Closed[ G ▷ ws ] C -> None f C
                    -> HoldsOutside R ws -> ∀[ z ∈ C ] R z)
          where

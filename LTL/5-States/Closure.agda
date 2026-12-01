@@ -17,7 +17,7 @@
 -- Ust is the successor closure of the states containing P, by the growing
 -- search of LTL.1-Lib.Graph over allStates.  That search GROWS its
 -- accumulator, so it recurses on a Finiteᵛ proof rather than a length: the
--- states are a finite set (stateFinite), and allStates lies in it.
+-- states are a finite set (statesFinite), and allStates lies in it.
 
 open import LTL.2-Syntax.Formula using (Formula)
 
@@ -36,39 +36,40 @@ open import LTL.1-Lib.Graph valEq step
 
 ------------------------------------------------------------------------
 -- The pool of the search: the states.  Each round picks a new one, and
--- stateFinite says that cannot go on forever; every set of rows is finite
--- (LTL.5-States.RowFinite), so this is the guarded proof at isState.
+-- statesFinite says that cannot go on forever; every set of rows is finite
+-- (LTL.5-States.RowFinite), so this is the guarded proof at States.
 
-stateFinite : Finiteᵛ isState
-stateFinite = guardedRowFinite (atoms P) isState
+statesFinite : Finiteᵛ States
+statesFinite = guardedRowFinite (atoms P) States
 
 -- Named rather than applied inline: giving filter-prop its list argument
 -- against the folded  allStates  keeps the elaborator from unfolding Ust.
 
-allStatesAreStates : All isState allStates
+allStatesAreStates : Inside allStates States
 allStatesAreStates v m = filter-prop isState (rows (atoms P)) v m
 
-containsP : Val -> Bool
-containsP v = holdsIn v P
+-- The seeds of the search: the valuations containing P.
+
+withP : Subset Val
+withP = ⟦ (λ v -> holdsIn v P) ⟧
 
 -- Ust P: the successor closure of the states that contain P.  Every search
 -- runs on it.
 
 Ust : Subgraph
-Ust = closure containsP allStates allStatesAreStates stateFinite
+Ust = closure withP allStates allStatesAreStates statesFinite
 
 ustInAllStates : ∀ⁱ[ v ∈ Ust ] v ∈ allStates
-ustInAllStates {v} m = closureIn containsP allStates allStatesAreStates stateFinite v m
+ustInAllStates {v} m = closureIn withP allStates allStatesAreStates statesFinite v m
 
 -- Every member is a state, so (S2) can be read off it.
 
-ustState : ∀ⁱ[ v ∈ Ust ] v ∈ᵖ isState
-ustState {v} m = allStatesAreStates v (ustInAllStates m)
+ustInStates : Inside Ust States
+ustInStates v m = allStatesAreStates v (ustInAllStates m)
 
-ustSeed : {v : Val}
-       -> v ∈ allStates -> holdsIn v P ≡ true -> v ∈ Ust
-ustSeed m e = closureSeed containsP allStates allStatesAreStates stateFinite m e
+ustSeed : {v : Val} -> v ∈ allStates -> v ∈ˢ withP -> v ∈ Ust
+ustSeed m e = closureSeed withP allStates allStatesAreStates statesFinite m e
 
 ustClosed : Closed[ step ▷ allStates ] Ust
 ustClosed mv mw st =
-  closureClosed containsP allStates allStatesAreStates stateFinite mv mw st
+  closureClosed withP allStates allStatesAreStates statesFinite mv mw st

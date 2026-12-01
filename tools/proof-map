@@ -7,7 +7,9 @@ r"""Map the proof top down and track which definitions have been reviewed.
     tools/proof-map show NAME [--src]                  one definition
     tools/proof-map status [ROOT]                      progress per module
     tools/proof-map file FILE... [--all]               unreviewed in a file
-    tools/proof-map stale [--diff]                     changed since review
+    tools/proof-map stale [--diff | --json]            changed since review
+    tools/proof-map triage [--stamp]                   stale reviews, grouped
+    tools/proof-map accept GROUP|RISK|NAME...          re-mark from the triage
     tools/proof-map done NAME... [-m NOTE]             mark as reviewed
     tools/proof-map undo NAME...                       remove the marks
     tools/proof-map json [ROOT]                        everything, for editors
@@ -43,11 +45,20 @@ source, comments and spacing removed.  A definition is reviewed (✓) while
 the hash matches, stale (~) once its code changes, and otherwise open (·).
 If Agda fails (say, mid-refactor), the last generated HTML is used, as it is
 with --cached.  Set AGDA to choose the binary.
+
+Marking a definition also re-marks the stale definitions that use it whose
+only change is a rename to a reviewed name (their review still holds), and
+removes the mark left under the old name.  The rest of the stale reviews can
+be triaged by Claude (the /rereview skill): it reads `stale --json`, groups
+the changes by cause and risk, and writes _build/proof-map-triage.json;
+`triage` prints the groups, `accept` re-marks a whole group (or every group
+of a risk, low/medium/high) whose members have not changed since.
 """
 
 import argparse
 import json
 import datetime
+import functools
 import difflib
 import hashlib
 import html
@@ -58,13 +69,21 @@ import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOP_FILE = "LTL/Main.agda"
-HTML_DIR = os.path.join(REPO, "_build", "proof-map")
+# Generated files: Agda's HTML, the reviewed copies, Claude's triage.
+# PROOF_MAP_BUILD moves them, so the extension's test does not read HTML
+# that the editor's own runs are rewriting.
+BUILD = os.environ.get("PROOF_MAP_BUILD") or os.path.join(REPO, "_build")
+HTML_DIR = os.path.join(BUILD, "proof-map")
 # PROOF_MAP_LEDGER points elsewhere, so the extension's test leaves the
 # real ledger alone.
 LEDGER = os.environ.get("PROOF_MAP_LEDGER") or os.path.join(REPO, "docs", "review.tsv")
 # A copy of each reviewed definition's source, by its hash, so a change made
 # after the review can be shown against it.  Local, like the HTML.
-SNAPSHOTS = os.path.join(REPO, "_build", "proof-map-reviewed")
+SNAPSHOTS = os.path.join(BUILD, "proof-map-reviewed")
+# Claude's grouping of the stale reviews (written by /rereview).  Local.
+TRIAGE = (os.environ.get("PROOF_MAP_TRIAGE")
+          or os.path.join(BUILD, "proof-map-triage.json"))
+RISKS = ("low", "medium", "high")
 DEFAULT_ROOT = "statement"
 # Not tracked at all: Agda's builtins and the hand-checked Statement and Main.
 UNTRACKED = ("Agda.", "LTL.Statement", "LTL.Main")
@@ -760,14 +779,41 @@ def git(*args):
     return proc.stdout if proc.returncode == 0 else None
 
 
+@functools.cache
+def file_renames():
+    """Renamed files, old path -> new path, as git records them: in the
+    history, oldest first, then in the working tree."""
+    moves = {}
+    log = git("log", "-M", "--diff-filter=R", "--name-status", "--format=") or ""
+    work = git("diff", "-M", "--name-status", "HEAD") or ""
+    for line in log.splitlines()[::-1] + work.splitlines():
+        cols = line.split("\t")
+        if len(cols) == 3 and cols[0].startswith("R"):
+            moves[cols[1]] = cols[2]
+    return moves
+
+
+def moved_to(path):
+    """Where the file at path is now, following renames; path if it was
+    not renamed, None if it is gone."""
+    seen = set()
+    while not os.path.exists(os.path.join(REPO, path)):
+        if path in seen or path not in file_renames():
+            return None
+        seen.add(path)
+        path = file_renames()[path]
+    return path
+
+
 def split_qname(qname):
     """(module, name) of a qualified name, the module being the longest
-    prefix that is an Agda file now or in HEAD."""
+    prefix that is an Agda file now, in HEAD, or before a rename."""
     parts = qname.split(".")
     for i in range(len(parts) - 1, 0, -1):
         module = ".".join(parts[:i])
         path = module.replace(".", "/") + ".agda"
-        if os.path.exists(os.path.join(REPO, path)) or git("cat-file", "-e", f"HEAD:{path}") is not None:
+        if (os.path.exists(os.path.join(REPO, path)) or path in file_renames()
+                or git("cat-file", "-e", f"HEAD:{path}") is not None):
             return module, ".".join(parts[i:])
     return None, qname
 
@@ -884,40 +930,84 @@ def changes(old, d):
     return {"lines": changed, "removed": removed}
 
 
-def renamed_to(g, marks, qname):
-    """Where a mark whose definition no longer exists most likely belongs:
-    the definition of its module whose source is most like the one reviewed,
-    names aside.  The reviewed source is read from the earliest commit whose
-    ledger holds the mark (when it was recorded), else from the latest
-    version of the file that still has the old name.  Returns (module path
-    or None, key or None)."""
+def orphan_source(marks, qname):
+    """For a mark whose definition no longer exists: the file its module is
+    in now (following renames; None if gone), its old name, and its source
+    as reviewed (from the earliest commit whose ledger holds the mark, else
+    the latest version of the file that still has the name; None if not
+    found)."""
     module, name = split_qname(qname)
     if module is None:
-        return None, None
+        return None, qname, None
     path = module.replace(".", "/") + ".agda"
-    exists = os.path.exists(os.path.join(REPO, path))
     old = recorded_source(qname, marks[qname][0], path, name)
     if old is None:
         for commit in (git("log", "-n", "50", "--format=%H", "--", path) or "").split():
             old = old_block(git("show", f"{commit}:{path}") or "", name)
             if old is not None:
                 break
-    if old is None:
-        return (path if exists else None), None
+    return moved_to(path), name, old
+
+
+def renamed_to(g, marks, qname, triage=None):
+    """Where a mark whose definition no longer exists belongs: what Claude's
+    triage says (renamed to a definition, or removed), else a definition of
+    its file (followed through renames) with exactly the reviewed source,
+    names aside.  Judging anything less exact is left to the triage.
+    Returns (path of the file now or None, key or None)."""
+    move = (triage or {}).get("moves", {})
+    if qname in move:
+        k = move[qname]
+        return (g.defs[k].path if k else None), k
+    now, name, old = orphan_source(marks, qname)
+    if old is None or now is None:
+        return now, None
     want = normalise(old, name)
-    best, score = None, 0.6
     for k, d in g.defs.items():
-        if d.module != module or d.leaf:
-            continue
-        got = normalise("\n".join(raw for _, raw in d.src), d.name)
-        r = difflib.SequenceMatcher(None, want, got).ratio()
-        if r > score:
-            best, score = k, r
-    return (path if exists else None), best
+        if (d.path == now and not d.leaf
+                and normalise("\n".join(raw for _, raw in d.src), d.name) == want):
+            return now, k
+    return now, None
+
+
+def stale_json(g, marks, stale, orphans):
+    """The stale reviews as JSON, for the /rereview skill: each definition's
+    reviewed and current source and the words that differ, and each mark
+    whose definition is gone with its likely new name."""
+    out = {"stale": [], "orphans": []}
+    for k in stale:
+        d = g.defs[k]
+        _, date, note = marks[d.qname]
+        old = reviewed_lines(g, marks, k)
+        cur = [raw for _, raw in d.src]
+        changed = None
+        if old is not None:
+            a, b = words(old), words(cur)
+            changed = sorted({w for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(
+                None, a, b, autojunk=False).get_opcodes() if tag != "equal"
+                for w in a[i1:i2] + b[j1:j2]})
+        out["stale"].append({
+            "qname": d.qname, "name": d.name, "path": d.path, "line": d.line,
+            "date": date, "note": note, "digest": d.digest(),
+            "reviewed": old, "current": cur, "changedWords": changed,
+            "usedBy": len(g.users.get(k, []))})
+    for q in orphans:
+        path, k = renamed_to(g, marks, q)     # exact matches only
+        now, name, old = orphan_source(marks, q)
+        out["orphans"].append({
+            "qname": q, "name": name, "date": marks[q][1], "note": marks[q][2],
+            "path": now, "reviewed": old.split("\n") if old else None,
+            "renamedTo": g.defs[k].qname if k else None,
+            "renamedToDigest": g.defs[k].digest() if k else None})
+    json.dump(out, sys.stdout, ensure_ascii=False, indent=1)
+    print()
 
 
 def cmd_stale(g, marks, args):
     stale, orphans = stale_marks(g, marks)
+    if args.json:
+        stale_json(g, marks, stale, orphans)
+        return
     if not stale and not orphans:
         print("no review is out of date")
     for k in stale:
@@ -935,9 +1025,11 @@ def cmd_stale(g, marks, args):
                 print("    " + l)
     if orphans:
         print("marks of definitions that no longer exist (undo removes them):")
+        triage = read_triage(g, marks)
         for q in orphans:
-            path, k = renamed_to(g, marks, q)
-            where = (f"  probably renamed to {g.defs[k].name}  {loc(g.defs[k])}" if k
+            path, k = renamed_to(g, marks, q, triage)
+            by = " (Claude's triage)" if q in (triage or {}).get("moves", {}) else ""
+            where = (f"  renamed to {g.defs[k].name}{by}  {loc(g.defs[k])}" if k
                      else f"  in {path}" if path else "")
             print(f"? {q}  reviewed {marks[q][1]}{where}")
 
@@ -961,17 +1053,237 @@ def targets(g, name):
     return sorted(keys, key=lambda k: g.defs[k].line)
 
 
+def words(lines):
+    """A definition's source as a list of words, for comparing two versions
+    name by name: no comments, split at spaces and brackets."""
+    text = re.sub(r"\{-.*?-\}", " ", "\n".join(lines), flags=re.S)
+    text = re.sub(r"--.*", "", text)
+    return [w for w in re.split(r"[\s(){};.@]+", text) if w]
+
+
+def name_parts(d):
+    """The words a definition's name is written with: its name, or the
+    parts of a mixfix operator (`_∩_` is used as `∩`)."""
+    name = re.sub(r"@\d+$", "", d.name)
+    return {name} | {p for p in name.split("_") if p}
+
+
+def renamed_only(g, marks, k, reviewed, current):
+    """The renames (old word, new word) that are the only change to the
+    stale definition k since its review, or None if anything else changed.
+    A rename replaces a word that no definition has any more by the name of
+    a reviewed definition, the same way at every occurrence."""
+    old = reviewed_lines(g, marks, k)
+    if old is None:
+        return None
+    a, b = words(old), words(raw for _, raw in g.defs[k].src)
+    if len(a) != len(b):
+        return None
+    pairs = {}
+    for o, n in zip(a, b):
+        if o == n:
+            continue
+        if n not in reviewed or o in current or pairs.setdefault(o, n) != n:
+            return None
+    return pairs or None
+
+
+def follow_renames(g, marks, keys):
+    """After marking keys: re-mark their stale users whose only change is a
+    rename to a reviewed name (their review still holds, so its date and
+    note are kept), and drop the marks of definitions renamed to one of
+    keys."""
+    current = set().union(*(name_parts(d) for d in g.defs.values()))
+    reviewed = set().union(*(name_parts(d) for d in g.defs.values()
+                             if not d.leaf and status(d, marks) == "done"))
+    fixed, renames = [], {}
+    users = {u for k in keys for u in g.users.get(k, [])}
+    for u in sorted(users, key=lambda u: (g.defs[u].path, g.defs[u].line)):
+        d = g.defs[u]
+        if d.leaf or status(d, marks) != "stale":
+            continue
+        pairs = renamed_only(g, marks, u, reviewed, current)
+        if pairs:
+            _, date, note = marks[d.qname]
+            marks[d.qname] = (d.digest(), date, note)
+            fixed.append(d.name)
+            renames.update(pairs)
+    if fixed:
+        what = ", ".join(f"{o} → {n}" for o, n in sorted(renames.items()))
+        print(f"↻ re-marked {len(fixed)} whose only change is the rename "
+              f"{what}: {' '.join(fixed)}")
+    _, orphans = stale_marks(g, marks)
+    triage = read_triage(g, marks)
+    paths = {g.defs[k].path for k in keys}
+    for q in orphans:
+        module = split_qname(q)[0]
+        if not (q in (triage or {}).get("moves", {}) or (module and moved_to(
+                module.replace(".", "/") + ".agda") in paths)):
+            continue
+        k = renamed_to(g, marks, q, triage)[1]
+        if k in keys:
+            marks.pop(q)
+            print(f"· {q} (renamed to {g.defs[k].name}; its old mark removed)")
+
+
+def mark(marks, d, note=None):
+    """Mark d reviewed today; without a note, a re-mark keeps the old one."""
+    if note is None:
+        note = marks[d.qname][2] if d.qname in marks else ""
+    marks[d.qname] = (d.digest(), datetime.date.today().isoformat(), note)
+
+
+def read_triage(g, marks):
+    """The triage, None if there is none.  Its groups hold stale definitions
+    and old marks whose definition is gone (renamed, with `renamedTo`, or
+    removed).  Each group gets `fresh` and `changed` lists of entries (qname,
+    key of the definition to mark or None): a stale definition is fresh while
+    its code is as triaged, an old mark while the definition it was renamed
+    to is.  `moves` maps old marks to where Claude says they went."""
+    try:
+        with open(TRIAGE, encoding="utf-8") as f:
+            triage = json.load(f)
+    except FileNotFoundError:
+        return None
+    keys = {d.qname: k for k, d in g.defs.items()}
+    triage["moves"] = {}
+    for group in triage.get("groups", []):
+        group["fresh"], group["changed"] = [], []
+        for item in group.get("items", []):
+            q = item["qname"]
+            if q in keys:                     # a stale definition
+                k = keys[q]
+                if status(g.defs[k], marks) != "stale":
+                    continue                  # reviewed since
+                ok = g.defs[k].digest() == item.get("digest")
+            elif q in marks:                  # an old mark
+                target = item.get("renamedTo")
+                k = keys.get(target) if target else None
+                triage["moves"][q] = k
+                ok = not target or (k is not None and
+                                    g.defs[k].digest() == item.get("digest"))
+            else:
+                continue                      # its mark is gone
+            group["fresh" if ok else "changed"].append((q, k))
+    return triage
+
+
+def entry_name(g, entry):
+    """A triaged entry as text: a definition's name, or old → new."""
+    q, k = entry
+    if k is not None and g.defs[k].qname == q:
+        return g.defs[k].name
+    return f"{q.removeprefix('LTL.')} → " + (g.defs[k].name if k else "(removed)")
+
+
+def stamp_triage(g):
+    """Give every triaged item without a digest the current one of the
+    definition it is about (a stale definition, or where an old mark went),
+    so later changes to that code take it out of the triage."""
+    with open(TRIAGE, encoding="utf-8") as f:
+        triage = json.load(f)
+    keys = {d.qname: k for k, d in g.defs.items()}
+    n, unknown = 0, []
+    for group in triage.get("groups", []):
+        for item in group.get("items", []):
+            target = item["qname"] if item["qname"] in keys else item.get("renamedTo")
+            if target and target not in keys:
+                unknown.append(target)
+            elif target and not item.get("digest"):
+                item["digest"] = g.defs[keys[target]].digest()
+                n += 1
+    with open(TRIAGE, "w", encoding="utf-8") as f:
+        json.dump(triage, f, ensure_ascii=False, indent=1)
+    print(f"stamped {n} items" + (f"; unknown names: {' '.join(unknown)}" if unknown else ""))
+
+
+def cmd_triage(g, marks, args):
+    if args.stamp:
+        stamp_triage(g)
+    triage = read_triage(g, marks)
+    if triage is None:
+        print("no triage yet: run /rereview in Claude Code")
+        return
+    stale, orphans = stale_marks(g, marks)
+    seen = set()
+    for risk in RISKS:
+        for group in triage["groups"]:
+            if group.get("risk") != risk or not group["fresh"]:
+                continue
+            seen.update(q for q, _ in group["fresh"])
+            print(f"{risk:6} {group['id']}  {group['title']} ({len(group['fresh'])})")
+            if group.get("why"):
+                print(f"       {group['why']}")
+            print("       " + ", ".join(entry_name(g, e) for e in group["fresh"]))
+    rest = [g.defs[k].name for k in stale if g.defs[k].qname not in seen]
+    rest += [q.removeprefix("LTL.") for q in orphans if q not in seen]
+    if rest:
+        print(f"not triaged, or changed since ({len(rest)}): " + ", ".join(rest))
+
+
+def accept(g, marks, entry, marked):
+    """Re-mark a triaged entry: a stale definition is marked again; an old
+    mark is removed, and the definition it was renamed to is marked with its
+    note."""
+    q, k = entry
+    if k is not None and g.defs[k].qname == q:
+        mark(marks, g.defs[k])
+        marked.append(k)
+        return
+    note = marks.pop(q)[2]
+    if k is not None and status(g.defs[k], marks) != "done":
+        mark(marks, g.defs[k], note)
+        marked.append(k)
+
+
+def cmd_accept(g, marks, args):
+    triage = read_triage(g, marks)
+    groups = triage["groups"] if triage else []
+    marked = []
+    entries = {e[0]: (x, e) for x in groups for e in x["fresh"] + x["changed"]}
+    for name in args.names:
+        chosen = [x for x in groups if name in (x["id"], x.get("risk"))]
+        if not chosen and name in marks and name in entries:
+            group, entry = entries[name]      # one old mark of a group
+            if entry in group["fresh"]:
+                accept(g, marks, entry, marked)
+                print(f"✓ {entry_name(g, entry)}")
+            else:
+                print(f"  skipped, changed since the triage: {entry_name(g, entry)}")
+            continue
+        if not chosen:
+            if name in RISKS:
+                continue                      # no group of that risk
+            keys = targets(g, name)
+            for k in keys:
+                mark(marks, g.defs[k])
+            marked += keys
+            print(f"✓ {' '.join(g.defs[k].name for k in keys)}")
+            continue
+        for group in chosen:
+            for entry in group["fresh"]:
+                accept(g, marks, entry, marked)
+            print(f"✓ {group['id']}: " + ", ".join(entry_name(g, e) for e in group["fresh"]))
+            if group["changed"]:
+                print("  skipped, changed since the triage: "
+                      + ", ".join(entry_name(g, e) for e in group["changed"]))
+    follow_renames(g, marks, marked)
+    write_ledger(marks)
+
+
 def cmd_done(g, marks, args):
-    today = datetime.date.today().isoformat()
+    marked = []
     for name in args.names:
         keys = targets(g, name)
         for k in keys:
             d = g.defs[k]
-            marks[d.qname] = (d.digest(), today, args.m or "")
+            mark(marks, d, args.m)
             if len(keys) == 1:
                 print(f"✓ {d.qname}")
         if len(keys) > 1:
             print(f"✓ {len(keys)} definitions in {g.defs[keys[0]].path}")
+        marked += keys
+    follow_renames(g, marks, marked)
     write_ledger(marks)
 
 
@@ -1000,10 +1312,20 @@ def grouped(g, marks, root):
             if b in down or b in up]
 
 
-def orphan_json(g, marks, qname):
-    path, k = renamed_to(g, marks, qname)
+def orphan_json(g, marks, qname, triage):
+    """A mark whose definition is gone, where it went, and its source as
+    reviewed when the saved copy has it (git is too slow here)."""
+    path, k = renamed_to(g, marks, qname, triage)
+    p = os.path.join(SNAPSHOTS, marks[qname][0] + ".txt")
+    old = None
+    if os.path.exists(p):
+        with open(p, encoding="utf-8") as f:
+            old = f.read().split("\n")
     return {"qname": qname, "date": marks[qname][1], "path": path,
-            "renamedTo": g.defs[k].qname if k else None}
+            "renamedTo": g.defs[k].qname if k else None,
+            "byTriage": qname in (triage or {}).get("moves", {}),
+            "reviewedSource": old,
+            "source": [raw for _, raw in g.defs[k].src] if k else None}
 
 
 def cmd_json(g, marks, args, error):
@@ -1012,6 +1334,7 @@ def cmd_json(g, marks, args, error):
     root = g.find(args.root)
     below = set(g.tracked_below(root))
     counts = above(g, root)
+    triage = read_triage(g, marks)
     # Main's definitions are untracked but head the proof: kept, with their
     # uses, so that a focus can be traced back to them.
     heads = {k for k, d in g.defs.items() if d.path == TOP_FILE} | {root}
@@ -1035,8 +1358,12 @@ def cmd_json(g, marks, args, error):
             "above": counts.get(k, 0),
         }
         if out[d.qname]["status"] == "stale":
+            out[d.qname]["digest"] = d.digest()
             old = reviewed_lines(g, marks, k)
             out[d.qname]["changes"] = changes(old, d) if old else None
+            # Both versions in full, for the re-review tab's diffs.
+            out[d.qname]["reviewedSource"] = old
+            out[d.qname]["source"] = [raw for _, raw in d.src]
     json.dump({"root": g.defs[root].qname, "agdaError": error,
                "frontier": [g.defs[k].qname for k in frontier(g, marks, root)[0]],
                "frontierUp": [g.defs[k].qname
@@ -1047,9 +1374,35 @@ def cmd_json(g, marks, args, error):
                     "up": [g.defs[k].qname for k in up]}
                    for b, down, up in grouped(g, marks, root)],
                "between": [g.defs[k].qname for k in between(g, marks, root)],
-               "orphans": [orphan_json(g, marks, q)
+               "orphans": [orphan_json(g, marks, q, triage)
                            for q in stale_marks(g, marks)[1]],
+               "triage": triage_json(g, triage),
                "defs": out}, sys.stdout, ensure_ascii=False)
+
+
+def triage_json(g, triage):
+    """The triage for editors: each group, low risk first, with its members
+    still as triaged: a stale definition, or an old mark with where it went
+    (`renamedTo`, None if removed)."""
+    if triage is None:
+        return None
+    groups = []
+    for group in sorted(triage["groups"], key=lambda x: (
+            RISKS.index(x["risk"]) if x.get("risk") in RISKS else len(RISKS))):
+        summary = {i["qname"]: i.get("summary", "") for i in group.get("items", [])}
+        items = []
+        for q, k in group["fresh"]:
+            item = {"qname": q, "summary": summary[q]}
+            if k is None or g.defs[k].qname != q:
+                item["orphan"] = True
+                item["renamedTo"] = g.defs[k].qname if k is not None else None
+            items.append(item)
+        if items:
+            groups.append({
+                "id": group["id"], "title": group.get("title", group["id"]),
+                "risk": group.get("risk"), "why": group.get("why", ""),
+                "items": items})
+    return {"created": triage.get("created"), "groups": groups}
 
 
 def main():
@@ -1086,6 +1439,15 @@ def main():
     sa = sub.add_parser("stale", help="reviews that are out of date")
     sa.add_argument("--diff", action="store_true",
                     help="show what changed since each review")
+    sa.add_argument("--json", action="store_true",
+                    help="reviewed and current source as JSON, for /rereview")
+    tr = sub.add_parser("triage", help="the stale reviews as Claude grouped them")
+    tr.add_argument("--stamp", action="store_true",
+                    help="first record the current digest of each item without one")
+    ac = sub.add_parser("accept", help="re-mark triaged groups as reviewed")
+    ac.add_argument("names", nargs="+",
+                    help="group ids, a risk (low, medium, high), definitions, "
+                         "or the old name of a triaged mark")
     d = sub.add_parser("done", help="mark definitions (or files) as reviewed")
     d.add_argument("names", nargs="+", help="definitions, Agda files or modules")
     d.add_argument("-m", help="a note")
@@ -1104,7 +1466,7 @@ def main():
         return
     {"tree": cmd_tree, "next": cmd_next, "show": cmd_show,
      "status": cmd_status, "file": cmd_file, "done": cmd_done, "undo": cmd_undo,
-     "stale": cmd_stale}[args.cmd](
+     "stale": cmd_stale, "triage": cmd_triage, "accept": cmd_accept}[args.cmd](
         g, marks, args)
 
 

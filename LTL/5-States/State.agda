@@ -5,7 +5,7 @@
 --
 -- A valuation v is a row of bits over the ATOMS of P (its var, ○ and □
 -- subformulas, without repetition), and holdsIn v reads any formula as
--- propValue at readingOf v (LTL.5-States.Valuation) -- the skeleton
+-- evalSkel at readingOf v (LTL.5-States.Valuation) -- the skeleton
 -- evaluation of LTL.2-Syntax.Skel, the one LTL.Statement's (PC) uses.  So
 -- (S1), that a state respects ¬ and ⇒, holds by definition, and the one
 -- remaining condition is (S2): □ A in v implies A in v.  chi v has one
@@ -24,6 +24,7 @@ open import LTL.2-Syntax.Formula using (Formula)
 module LTL.5-States.State (P : Formula) where
 
 open import LTL.2-Syntax.Deriv
+open import LTL.1-Lib.Subsets using (Subset; ⟦_⟧; _∈ˢ_)
 open import LTL.5-States.Valuation P using (Val; holdsIn)
 
 ------------------------------------------------------------------------
@@ -74,6 +75,14 @@ s2At v A = holdsIn v (□ A) ⇒ᵇ holdsIn v A
 
 isState : Val -> Bool
 isState v = all (s2At v) eventualities
+
+-- The states as a set, and (S2) read off a member.
+
+States : Subset Val
+States = ⟦ isState ⟧
+
+inStates-s2 : {v : Val} -> v ∈ˢ States -> ∀[ B ∈ eventualities ] s2At v B ≡ true
+inStates-s2 {v} e = all-true (s2At v) eventualities e
 
 -- All the states: the valuations meeting (S2).  St in m4.
 allStates : List Val

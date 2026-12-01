@@ -18,13 +18,14 @@ natEq = record { _≡ᵛ_ = _≡ⁿ_ ; ≡ᵛ-sound = ≡ⁿ-sound ; ≡ᵛ-refl
 
 open import LTL.1-Lib.Graph natEq
 open import LTL.1-Lib.FairGraph natEq
-open import LTL.1-Lib.Nodes natEq using (_∈ᵛ_; Edges; Pred)
+open import LTL.1-Lib.Subsets using (Subset)
+open import LTL.1-Lib.Nodes natEq using (_∈ᵛ_; Edges; singleton)
 open import LTL.9-Tests.CertShape using (CertStep; removedSink; removedUnfair; emptied; certShape)
 
 ------------------------------------------------------------------------
 -- The first graph: a = 0 and b = 1, with a -> b and b -> b.  b's component
 -- is terminal and non-trivial, a's is not, so the answer depends only on which
--- vertex the fairness predicate asks for.
+-- vertex the fairness set asks for.
 
 gA : Nat
 gA = 0
@@ -38,7 +39,7 @@ gVs = gA ∷ gB ∷ []
 gE : Edges
 gE v w = w ≡ⁿ gB
 
-reach-gA : reachSet gE gVs gA ≡ gB ∷ gA ∷ []
+reach-gA : reachable gE gVs gA ≡ gB ∷ gA ∷ []
 reach-gA = refl
 
 -- findTerminal moves from a to b, and stays at b.
@@ -54,13 +55,13 @@ scc-gB = refl
 
 -- Asking for b is fair: the cycle b -> b meets it.
 
-fair-gB : isInl (fairGraph gE gVs ((λ v -> v ≡ⁿ gB) ∷ []) gA here) ≡ true
+fair-gB : isInl (fairGraph gE gVs (singleton gB ∷ []) gA here) ≡ true
 fair-gB = refl
 
 -- Asking for a is not: a is transient, so the only recurrent component misses
--- the predicate and the certificate branch is taken.
+-- the set and the certificate branch is taken.
 
-fair-gA : isInl (fairGraph gE gVs ((λ v -> v ≡ⁿ gA) ∷ []) gA here) ≡ false
+fair-gA : isInl (fairGraph gE gVs (singleton gA ∷ []) gA here) ≡ false
 fair-gA = refl
 
 ------------------------------------------------------------------------
@@ -105,32 +106,32 @@ scc-sinkP : sccOf gE2 (gP ∷ []) gP ≡ gP ∷ []
 scc-sinkP = refl
 
 -- The lasso the fair branch returns.  findTerminal settles on s, so the stem is
--- p -> q -> s and the loop is s -> q -> s.  With the predicates "is q" and "is
--- s", the cycle is the bare loop followed by one leg per predicate, the last
--- predicate's first, each leg out to the witness and back:
+-- p -> q -> s and the loop is s -> q -> s.  With the fairness sets {q} and
+-- {s}, the cycle is the bare loop followed by one leg per set, the last
+-- set's first, each leg out to the witness and back:
 --
---   q s   the loop ,   nothing for "is s" (s is the base point) ,   q s   for "is q"
+--   q s   the loop ,   nothing for {s} (s is the base point) ,   q s   for {q}
 --
 -- It is not the shortest fair cycle; q s would do.
 
-loopCycle : {G : Edges} {vs : List Nat} {fs : List Pred} {v : Nat}
+loopCycle : {G : Edges} {vs : List Nat} {fs : List (Subset Nat)} {v : Nat}
          -> FairLoop G vs fs v -> List Nat
 loopCycle {G} l = Loop.cycle G (Circuit.loop (FairLoop.fairCircuit l))
 
-cycleOf : {G : Edges} {vs : List Nat} {fs : List Pred} {v : Nat}
-       -> FairLoop G vs fs v ⊎ Cert G fs (reachSet G vs v) -> List Nat
+cycleOf : {G : Edges} {vs : List Nat} {fs : List (Subset Nat)} {v : Nat}
+       -> FairLoop G vs fs v ⊎ Cert G fs (reachable G vs v) -> List Nat
 cycleOf (inl l) = loopCycle l
 cycleOf (inr c) = []
 
-stemOf : {G : Edges} {vs : List Nat} {fs : List Pred} {v : Nat}
-      -> FairLoop G vs fs v ⊎ Cert G fs (reachSet G vs v) -> List Nat
+stemOf : {G : Edges} {vs : List Nat} {fs : List (Subset Nat)} {v : Nat}
+      -> FairLoop G vs fs v ⊎ Cert G fs (reachable G vs v) -> List Nat
 stemOf (inl l) = Reaches.via (FairLoop.stem l)
 stemOf (inr c) = []
 
-fairQS : FairLoop gE2 gVs2 ((λ v -> v ≡ⁿ gQ) ∷ (λ v -> v ≡ⁿ gS) ∷ []) gP ⊎
-         Cert gE2 ((λ v -> v ≡ⁿ gQ) ∷ (λ v -> v ≡ⁿ gS) ∷ [])
-              (reachSet gE2 gVs2 gP)
-fairQS = fairGraph gE2 gVs2 ((λ v -> v ≡ⁿ gQ) ∷ (λ v -> v ≡ⁿ gS) ∷ []) gP here
+fairQS : FairLoop gE2 gVs2 (singleton gQ ∷ singleton gS ∷ []) gP ⊎
+         Cert gE2 (singleton gQ ∷ singleton gS ∷ [])
+              (reachable gE2 gVs2 gP)
+fairQS = fairGraph gE2 gVs2 (singleton gQ ∷ singleton gS ∷ []) gP here
 
 fair-QS : isInl fairQS ≡ true
 fair-QS = refl
@@ -143,18 +144,18 @@ cycle-QS = refl
 
 -- And the unfair side: nothing recurrent meets "is p".
 
-fair-P : isInl (fairGraph gE2 gVs2 ((λ v -> v ≡ⁿ gP) ∷ []) gP here) ≡ false
+fair-P : isInl (fairGraph gE2 gVs2 (singleton gP ∷ []) gP here) ≡ false
 fair-P = refl
 
 -- The certificate it returns instead, as the list of its steps:  unfair,
 -- sink, cNil .  The component {q,s} misses "is p" and is refuted first, and
 -- only then is p a sink: p is refuted because its successor already was.
 
-certSteps : {G : Edges} {vs : List Nat} {fs : List Pred} {v : Nat}
-         -> FairLoop G vs fs v ⊎ Cert G fs (reachSet G vs v) -> List CertStep
+certSteps : {G : Edges} {vs : List Nat} {fs : List (Subset Nat)} {v : Nat}
+         -> FairLoop G vs fs v ⊎ Cert G fs (reachable G vs v) -> List CertStep
 certSteps (inl l) = []
 certSteps (inr c) = certShape c
 
-cert-P : certSteps (fairGraph gE2 gVs2 ((λ v -> v ≡ⁿ gP) ∷ []) gP here) ≡
+cert-P : certSteps (fairGraph gE2 gVs2 (singleton gP ∷ []) gP here) ≡
          removedUnfair ∷ removedSink ∷ emptied ∷ []
 cert-P = refl

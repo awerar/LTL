@@ -1,7 +1,7 @@
 {-# OPTIONS --safe --without-K --exact-split #-}
 
 -- LTL.5-States.Taut -- Boolean facts about how the skeleton evaluation
--- propValue reads lit, ⋀, ⋁, chi and beta.  They are the side conditions of the pc
+-- evalSkel reads lit, ⋀, ⋁, chi and beta.  They are the side conditions of the pc
 -- nodes built in LTL.5-States.CompletePC, LTL.5-States.StepLemma and
 -- LTL.8-Procedures.Decide.  The one derivation here is mpChain, which
 -- discharges the premises of □Chain.
@@ -61,58 +61,58 @@ module _ (ρ : Formula -> Bool) where
   -- The skeleton reads C ∨ D = ¬ C ⇒ D and C ∧ D = ¬ (C ⇒ ¬ D).
 
   ⋁True : (Cs : List Formula) {C : Formula}
-       -> C ∈ Cs -> propValue ρ C ≡ true
-       -> propValue ρ (⋁ Cs) ≡ true
+       -> C ∈ Cs -> evalSkel ρ C ≡ true
+       -> evalSkel ρ (⋁ Cs) ≡ true
   ⋁True []       ()        e
   ⋁True (D ∷ Cs) here      e =
-    ¬ᵇ⇒ᵇ-introˡ (propValue ρ D) (propValue ρ (⋁ Cs)) e
+    ¬ᵇ⇒ᵇ-introˡ (evalSkel ρ D) (evalSkel ρ (⋁ Cs)) e
   ⋁True (D ∷ Cs) (there m) e =
-    ⇒ᵇ-const (¬ᵇ propValue ρ D) (propValue ρ (⋁ Cs)) (⋁True Cs m e)
+    ⇒ᵇ-const (¬ᵇ evalSkel ρ D) (evalSkel ρ (⋁ Cs)) (⋁True Cs m e)
 
   ⋀True : (Cs : List Formula)
-       -> (∀ⁱ[ C ∈ Cs ] propValue ρ C ≡ true)
-       -> propValue ρ (⋀ Cs) ≡ true
-  ⋀True []       h = ⇒ᵇ-refl (propValue ρ (var zero))
+       -> (∀ⁱ[ C ∈ Cs ] evalSkel ρ C ≡ true)
+       -> evalSkel ρ (⋀ Cs) ≡ true
+  ⋀True []       h = ⇒ᵇ-refl (evalSkel ρ (var zero))
   ⋀True (D ∷ Cs) h =
-    ¬ᵇ⇒ᵇ¬ᵇ-intro (propValue ρ D) (propValue ρ (⋀ Cs))
+    ¬ᵇ⇒ᵇ¬ᵇ-intro (evalSkel ρ D) (evalSkel ρ (⋀ Cs))
                   (h here) (⋀True Cs (λ m -> h (there m)))
 
   ⋀ProjTrue : (Cs : List Formula) {C : Formula}
-           -> C ∈ Cs -> propValue ρ (⋀ Cs) ≡ true
-           -> propValue ρ C ≡ true
+           -> C ∈ Cs -> evalSkel ρ (⋀ Cs) ≡ true
+           -> evalSkel ρ C ≡ true
   ⋀ProjTrue []       ()        e
   ⋀ProjTrue (D ∷ Cs) here      e =
-    ¬ᵇ⇒ᵇ¬ᵇ-trueˡ (propValue ρ D) (propValue ρ (⋀ Cs)) e
+    ¬ᵇ⇒ᵇ¬ᵇ-trueˡ (evalSkel ρ D) (evalSkel ρ (⋀ Cs)) e
   ⋀ProjTrue (D ∷ Cs) (there m) e =
-    ⋀ProjTrue Cs m (¬ᵇ⇒ᵇ¬ᵇ-trueʳ (propValue ρ D) (propValue ρ (⋀ Cs)) e)
+    ⋀ProjTrue Cs m (¬ᵇ⇒ᵇ¬ᵇ-trueʳ (evalSkel ρ D) (evalSkel ρ (⋀ Cs)) e)
 
   -- (L5): walk the disjunction to a true disjunct and use the premise there.
 
   ⋁ElimTrue : (Cs : List Formula) (C : Formula)
-           -> (∀ⁱ[ D ∈ Cs ] propValue ρ (C ⇐ D) ≡ true)
-           -> propValue ρ (⋁ Cs) ≡ true -> propValue ρ C ≡ true
+           -> (∀ⁱ[ D ∈ Cs ] evalSkel ρ (C ⇐ D) ≡ true)
+           -> evalSkel ρ (⋁ Cs) ≡ true -> evalSkel ρ C ≡ true
   ⋁ElimTrue []       C k e =
     emptyElim (true≢false (trans (sym e)
-                                 (cong ¬ᵇ_ (⇒ᵇ-refl (propValue ρ (var zero))))))
-  ⋁ElimTrue (D ∷ Ds) C k e with propValue ρ D in eb
-  ... | true  = ⇒ᵇ-mp (propValue ρ D) (propValue ρ C) (k here) eb
+                                 (cong ¬ᵇ_ (⇒ᵇ-refl (evalSkel ρ (var zero))))))
+  ⋁ElimTrue (D ∷ Ds) C k e with evalSkel ρ D in eb
+  ... | true  = ⇒ᵇ-mp (evalSkel ρ D) (evalSkel ρ C) (k here) eb
   -- with D false, e already says that ⋁ Ds holds
   ... | false = ⋁ElimTrue Ds C (λ m -> k (there m)) e
 
   -- ⇒Chain: reading a chain as true is assuming its premises.
 
   ⇒Chain : (As : List Formula) (C : Formula)
-        -> ((∀ⁱ[ A ∈ As ] propValue ρ A ≡ true)
-              -> propValue ρ C ≡ true)
-        -> propValue ρ (⇒List As C) ≡ true
+        -> ((∀ⁱ[ A ∈ As ] evalSkel ρ A ≡ true)
+              -> evalSkel ρ C ≡ true)
+        -> evalSkel ρ (⇒List As C) ≡ true
   ⇒Chain []       C h = h (λ ())
   ⇒Chain (A ∷ As) C h =
-    ⇒ᵇ-intro (propValue ρ A) (propValue ρ (⇒List As C))
+    ⇒ᵇ-intro (evalSkel ρ A) (evalSkel ρ (⇒List As C))
              (λ eA -> ⇒Chain As C (λ g -> h (more eA g)))
     where
-      more : propValue ρ A ≡ true
-          -> (∀ⁱ[ X ∈ As ] propValue ρ X ≡ true)
-          -> ∀ⁱ[ X ∈ A ∷ As ] propValue ρ X ≡ true
+      more : evalSkel ρ A ≡ true
+          -> (∀ⁱ[ X ∈ As ] evalSkel ρ X ≡ true)
+          -> ∀ⁱ[ X ∈ A ∷ As ] evalSkel ρ X ≡ true
       more eA g here      = eA
       more eA g (there m) = g m
 
@@ -123,11 +123,11 @@ module _ (ρ : Formula -> Bool) where
   -- its instances.
 
   S2At : List Formula -> Set
-  S2At As = ∀[ B ∈ As ] propValue ρ (□ B) ⇒ᵇ propValue ρ B ≡ true
+  S2At As = ∀[ B ∈ As ] evalSkel ρ (□ B) ⇒ᵇ evalSkel ρ B ≡ true
 
   □Chain : (As : List Formula) (C : Formula)
-        -> (S2At As -> propValue ρ C ≡ true)
-        -> propValue ρ (⇒List (map s2Formula As) C) ≡ true
+        -> (S2At As -> evalSkel ρ C ≡ true)
+        -> evalSkel ρ (⇒List (map s2Formula As) C) ≡ true
   □Chain As C h =
     ⇒Chain (map s2Formula As) C (λ g -> h (λ B mB -> g (∈-map⁺ s2Formula mB)))
 
@@ -139,60 +139,60 @@ module _ (ρ : Formula -> Bool) where
   skelRow P = rowOf ρ (atoms P)
 
   holdsInSkelRow : (P : Formula)
-              -> ∀[ A ∈ sub P ] holdsIn P (skelRow P) A ≡ propValue ρ A
+              -> ∀[ A ∈ sub P ] holdsIn P (skelRow P) A ≡ evalSkel ρ A
   holdsInSkelRow P = rowOf-reads ρ P
 
   ----------------------------------------------------------------------
   -- Its chi is true under ρ: every literal is.
 
-  litTrue : (A : Formula) -> propValue ρ (lit A (propValue ρ A)) ≡ true
-  litTrue A with propValue ρ A in e
+  litTrue : (A : Formula) -> evalSkel ρ (lit A (evalSkel ρ A)) ≡ true
+  litTrue A with evalSkel ρ A in e
   ... | true  = e
   ... | false = cong ¬ᵇ_ e
 
   -- The literals of the row of ρ over atoms are true under ρ, since at an
-  -- atom propValue ρ is ρ.
+  -- atom evalSkel ρ is ρ.
 
   litsRowOfTrue : (As : List Formula) -> (∀ⁱ[ X ∈ As ] isAtom X ≡ true)
-               -> ∀ⁱ[ C ∈ lits (rowOf ρ As) ] propValue ρ C ≡ true
+               -> ∀ⁱ[ C ∈ lits (rowOf ρ As) ] evalSkel ρ C ≡ true
   litsRowOfTrue []       at ()
   litsRowOfTrue (X ∷ As) at here      =
-    subst (λ b -> propValue ρ (lit X b) ≡ true) (propValue-atom ρ X (at here))
+    subst (λ b -> evalSkel ρ (lit X b) ≡ true) (evalSkel-atom ρ X (at here))
           (litTrue X)
   litsRowOfTrue (X ∷ As) at (there m) = litsRowOfTrue As (λ k -> at (there k)) m
 
-  chiTrue : (P : Formula) -> propValue ρ (chi P (skelRow P)) ≡ true
+  chiTrue : (P : Formula) -> evalSkel ρ (chi P (skelRow P)) ≡ true
   chiTrue P = ⋀True (lits (skelRow P)) (litsRowOfTrue (atoms P) (atomIsAtom P))
 
   ----------------------------------------------------------------------
   -- Conversely, a reading that makes chi v true reads every subformula of P
   -- as v does: the literals of chi v fix P's atoms (litBit), and
-  -- propValue-cong does the rest.  This holds for any v, state or not.
+  -- evalSkel-cong does the rest.  This holds for any v, state or not.
 
-  litBit : (A : Formula) (b : Bool) -> propValue ρ (lit A b) ≡ true
-        -> propValue ρ A ≡ b
+  litBit : (A : Formula) (b : Bool) -> evalSkel ρ (lit A b) ≡ true
+        -> evalSkel ρ A ≡ b
   litBit A true  e = e
-  litBit A false e = ¬ᵇ-true (propValue ρ A) e
+  litBit A false e = ¬ᵇ-true (evalSkel ρ A) e
 
   -- If every literal of r is true under ρ, r and ρ agree on the atoms As:
   -- readingOf takes the first occurrence of X, whose literal fixes ρ X.
 
   litsRead : {As : List Formula} (r : Row As) -> (∀ⁱ[ X ∈ As ] isAtom X ≡ true)
-          -> (∀ⁱ[ C ∈ lits r ] propValue ρ C ≡ true)
+          -> (∀ⁱ[ C ∈ lits r ] evalSkel ρ C ≡ true)
           -> ∀[ X ∈ As ] readingOf r X ≡ ρ X
   litsRead {B ∷ Bs} (b ▸ r) at h X m with B ≡ᶠ X in eq
   litsRead {B ∷ Bs} (b ▸ r) at h X m         | true  =
     subst (λ Y -> b ≡ ρ Y) (≡ᶠ-sound B X eq)
-          (trans (sym (litBit B b (h here))) (propValue-atom ρ B (at here)))
+          (trans (sym (litBit B b (h here))) (evalSkel-atom ρ B (at here)))
   litsRead {B ∷ Bs} (b ▸ r) at h X here      | false =
     emptyElim (true≢false (trans (sym (≡ᶠ-refl B)) eq))
   litsRead {B ∷ Bs} (b ▸ r) at h X (there m) | false =
     litsRead r (λ k -> at (there k)) (λ k -> h (there k)) X m
 
-  chiReads : (P : Formula) (v : Val P) -> propValue ρ (chi P v) ≡ true
-          -> ∀[ A ∈ sub P ] holdsIn P v A ≡ propValue ρ A
+  chiReads : (P : Formula) (v : Val P) -> evalSkel ρ (chi P v) ≡ true
+          -> ∀[ A ∈ sub P ] holdsIn P v A ≡ evalSkel ρ A
   chiReads P v e =
-    propValue-cong (readingOf v) ρ P
+    evalSkel-cong (readingOf v) ρ P
       (litsRead v (atomIsAtom P) (λ k -> ⋀ProjTrue (lits v) k e))
 
   ----------------------------------------------------------------------
@@ -220,7 +220,7 @@ module _ (ρ : Formula -> Bool) where
   -- (chiTrue).
 
   betaSkel : (P : Formula) -> S2At (eventualities P)
-          -> propValue ρ (beta P (allStates P)) ≡ true
+          -> evalSkel ρ (beta P (allStates P)) ≡ true
   betaSkel P s2 =
     ⋁True (map (chi P) (allStates P)) (∈-map⁺ (chi P) (skelRow∈allStates P s2)) (chiTrue P)
 
@@ -246,7 +246,7 @@ taut⋁Elim : (Cs : List Formula) (C : Formula) -> isTaut (⋁⇒Formula Cs C) �
 taut⋁Elim Cs C =
   isTaut-complete (⋁⇒Formula Cs C) λ ρ ->
     ⇒Chain ρ (map (C ⇐_) Cs) (⋁ Cs ⇒ C) λ g ->
-      ⇒ᵇ-intro (propValue ρ (⋁ Cs)) (propValue ρ C)
+      ⇒ᵇ-intro (evalSkel ρ (⋁ Cs)) (evalSkel ρ C)
                (⋁ElimTrue ρ Cs C (λ mD -> g (∈-map⁺ (C ⇐_) mD)))
 
 ------------------------------------------------------------------------
@@ -258,8 +258,8 @@ tautProj : (P : Formula) (v : Val P)
         -> ∀ⁱ[ A ∈ sub P ] isTaut ((chi P v) ⇒ (litOf P v A)) ≡ true
 tautProj P v {A} m =
   isTaut-complete ((chi P v) ⇒ (litOf P v A)) λ ρ ->
-    ⇒ᵇ-intro (propValue ρ (chi P v)) (propValue ρ (litOf P v A))
-             (λ e -> subst (λ b -> propValue ρ (lit A b) ≡ true)
+    ⇒ᵇ-intro (evalSkel ρ (chi P v)) (evalSkel ρ (litOf P v A))
+             (λ e -> subst (λ b -> evalSkel ρ (lit A b) ≡ true)
                            (sym (chiReads ρ P v e A m))
                            (litTrue ρ A))
 

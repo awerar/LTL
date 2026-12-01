@@ -14,7 +14,8 @@ _build/
 
 # Local files and third-party reading material in the original directory
 .DS_Store
-.claude/
+.claude/*
+!.claude/skills/
 /*-PLAN.md
 /SIEFKES-*.md
 /notes

@@ -143,6 +143,8 @@ tools/proof-map done LTL/1-Lib/Exhaustible.agda    # mark a whole file (or LTL.1
 tools/proof-map status                   # progress per module
 tools/proof-map file LTL/1-Lib/Graph.agda    # what is left to review in a file
 tools/proof-map stale --diff             # reviews that are out of date, and what changed
+tools/proof-map triage                   # ... as Claude grouped them (/rereview)
+tools/proof-map accept low               # re-mark every low-risk group
 ```
 
 Marks can be made in any order, so a review can work top down from
@@ -163,8 +165,25 @@ Review marks are kept in `docs/review.tsv` (written by the first `done`), with a
 hash of each definition's source (comments and spacing are ignored). When the
 code of a reviewed definition changes, its mark shows as stale (`~`) until it
 is marked again. `stale` lists these, and also marks whose definition no
-longer exists (renamed or removed), with the definition it was most likely
-renamed to; `undo` with the old full name removes such a mark.
+longer exists (renamed or removed); `undo` with the old full name removes
+such a mark.
+
+A rename makes every user of the renamed definition stale. Marking the
+renamed definition (its new name) re-marks those users whose only change is
+the new name, keeping their review dates, and removes the old name's mark
+when the definition kept exactly its reviewed code. Renamed files are
+followed through git.
+
+What a refactor leaves beyond that, Claude triages: run `/rereview` in Claude
+Code (the skill is in `.claude/skills/rereview/`). It reads `stale --json`,
+explains each change, decides where the marks of vanished definitions went
+(renamed to what, or removed), and groups everything by cause and risk (low:
+statements unchanged; medium: changed but equivalent; high: the meaning may
+have changed) in `_build/proof-map-triage.json`. `triage` prints the groups;
+`accept GROUP` (or `accept low`) re-marks a whole group: its stale
+definitions, and for a renamed definition the new name, dropping the old
+mark. Claude never marks anything unless you name the groups; an item whose
+code changed after the triage is skipped.
 
 `Statement` (the hand-checked specification) and Agda's builtins are not
 tracked. `Base` and `Prelude` are tracked but folded: they are used almost
@@ -231,12 +250,33 @@ needs no npm packages or build step. It adds:
   highlighted and described as changed; the status bar turns yellow with
   the count and opens the view. Ticking a checkbox, or the CodeLens above
   the definition, marks it reviewed again.
+- after `/rereview`, the **Changed since review** view shows Claude's triage:
+  *Low risk*, *Medium risk* and *High risk* headers, each holding its
+  groups. A group opens with Claude's reason, then its old marks as where
+  they went (`All → Inside`, `Pred (removed)`), then its changed
+  definitions, each with a one-line summary and its module (the summary is
+  also in the editor's hover on the change). The ✓✓ button re-marks a group,
+  or every group under a risk header, with Undo afterwards; what changed
+  since the triage stays under *Not triaged*. The view's sparkle button
+  copies `/rereview` for Claude Code.
+- the **Re-review** tab (the preview button on that view, or *Proof Map:
+  Open Re-review Tab*): the same triage with the room of an editor. Each
+  risk level and group is a card with Claude's full reason and Accept
+  buttons; each item shows its summary and module, opens on a click, and
+  unfolds a diff of the definition as reviewed against now, the changed
+  words marked. A filter narrows everything by name, summary or module.
+  Without a triage it lists the out-of-date reviews one by one.
+- *Show Diff Against Review* opens VS Code's side-by-side diff of a stale
+  definition (or a vanished one against its new name) as reviewed and now:
+  from the tab (↗), the view (inline), the `diff` CodeLens above a stale
+  definition, or the editor's context menu.
 
 The map is rebuilt when an `.agda` file is saved and when `docs/review.tsv`
 changes. If Agda fails, the last checked state is shown, with a warning.
 To install it, run *Developer: Install Extension from Location…* from the
-command palette and choose `tools/vscode-proof-map`. `test/suite.js` drives
-the extension in a separate VS Code instance; the command is at its top.
+command palette and choose `tools/vscode-proof-map`. `test/run` drives the
+extension in a separate, windowless VS Code instance (`test/suite.js`), on a
+copy of the ledger.
 
 ## Repository layout
 
@@ -248,7 +288,7 @@ formalise. A module's name follows its path, so `LTL/2-Syntax/Formula.agda` is
 | Folder | Modules | What it is |
 |---|---|---|
 | `LTL/` | `Statement`, `Main`, `Pretty` | the specification (semantics, the proof system `⊢`, the obligations) and the few lines stating they are met, the two files to trust; readable output |
-| `LTL/1-Lib/` | `Base`, `Prelude`, `Sets`, `Exhaustible`, `DecEq`, `Nodes`, `Graph`, `FairGraph` | foundations without the standard library; inductively finite sets; decidable equality and membership; graph search and the generic fair-graph certificate theorem of m5 |
+| `LTL/1-Lib/` | `Base`, `Prelude`, `ListTests`, `Subsets`, `Exhaustible`, `DecEq`, `Nodes`, `Graph`, `FairGraph` | foundations without the standard library; Boolean tests over lists; sets with Boolean membership; inductively finite sets; decidable equality and membership; graph search and the generic fair-graph certificate theorem of m5 |
 | `LTL/2-Syntax/` | `Formula`, `Skel`, `Deriv`, `Val` | syntax and deductive rules (`⊢ A`: A is derivable), m4 §1 |
 | `LTL/3-Rules/` | `Prop`, `PropList`, `Temporal` | derived rules, m4 Lemmas 1.1–1.2 |
 | `LTL/4-Semantics/` | `Orbit`, `OrbitEval` | positions on a lasso and Boolean evaluation of formulas there |

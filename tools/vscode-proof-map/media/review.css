@@ -1,0 +1,162 @@
+/* The re-review tab: VS Code's own theme colours throughout. */
+:root {
+  --low: var(--vscode-testing-iconPassed, #3fb950);
+  --medium: var(--vscode-editorWarning-foreground, #cca700);
+  --high: var(--vscode-editorError-foreground, #f14c4c);
+  --unrated: var(--vscode-descriptionForeground);
+  --border: var(--vscode-panel-border, rgba(128, 128, 128, 0.35));
+  --muted: var(--vscode-descriptionForeground);
+  --mono: var(--vscode-editor-font-family, monospace);
+}
+
+body {
+  background: var(--vscode-editor-background);
+  color: var(--vscode-foreground);
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+  margin: 0;
+  padding: 0 24px 48px;
+  line-height: 1.45;
+}
+
+header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--vscode-editor-background);
+  padding: 16px 0 12px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+}
+header h1 { font-size: 1.35em; font-weight: 600; margin: 0; }
+header .stats { color: var(--muted); flex: 1 1 auto; }
+header input {
+  background: var(--vscode-input-background);
+  color: var(--vscode-input-foreground);
+  border: 1px solid var(--vscode-input-border, var(--border));
+  padding: 4px 8px;
+  min-width: 220px;
+  border-radius: 2px;
+}
+header input:focus { outline: 1px solid var(--vscode-focusBorder); }
+
+button {
+  font: inherit;
+  border: none;
+  border-radius: 2px;
+  padding: 3px 10px;
+  cursor: pointer;
+  background: var(--vscode-button-secondaryBackground);
+  color: var(--vscode-button-secondaryForeground);
+  white-space: nowrap;
+}
+button:hover { background: var(--vscode-button-secondaryHoverBackground); }
+button.primary {
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+}
+button.primary:hover { background: var(--vscode-button-hoverBackground); }
+button.link {
+  background: none;
+  color: var(--vscode-textLink-foreground);
+  padding: 0 4px;
+}
+button.link:hover { text-decoration: underline; background: none; }
+
+.empty { color: var(--muted); margin: 32px 0; font-size: 1.1em; }
+
+/* A risk level: a heading, then its group cards. */
+section.risk { margin-top: 24px; }
+section.risk > h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 1.1em;
+  margin: 0 0 4px;
+}
+section.risk > h2 .dot {
+  width: 10px; height: 10px; border-radius: 50%;
+  display: inline-block; align-self: center;
+}
+section.risk > h2 .count { color: var(--muted); font-weight: normal; }
+section.risk > h2 .spacer { flex: 1; }
+section.risk > .meaning { color: var(--muted); margin: 0 0 12px 22px; }
+.risk-low .dot { background: var(--low); }
+.risk-medium .dot { background: var(--medium); }
+.risk-high .dot { background: var(--high); }
+.risk-unrated .dot, .risk-untriaged .dot { background: var(--unrated); }
+
+/* A group: a card with a coloured edge for its risk. */
+details.group {
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--unrated);
+  border-radius: 3px;
+  margin: 0 0 12px 22px;
+}
+.risk-low details.group { border-left-color: var(--low); }
+.risk-medium details.group { border-left-color: var(--medium); }
+.risk-high details.group { border-left-color: var(--high); }
+details.group > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 10px 14px;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+details.group > summary::-webkit-details-marker { display: none; }
+details.group > summary::before { content: '▸'; color: var(--muted); width: 1em; }
+details.group[open] > summary::before { content: '▾'; }
+details.group > summary .title { font-weight: 600; font-size: 1.05em; }
+details.group > summary .count {
+  background: var(--vscode-badge-background);
+  color: var(--vscode-badge-foreground);
+  border-radius: 10px;
+  padding: 0 7px;
+  font-size: 0.85em;
+}
+details.group > summary .spacer { flex: 1; }
+details.group .why { margin: 0 14px 10px 38px; max-width: 90ch; }
+
+/* The items of a group. */
+table.items { width: 100%; border-collapse: collapse; }
+table.items td {
+  padding: 4px 8px;
+  border-top: 1px solid var(--border);
+  vertical-align: baseline;
+}
+table.items td.kind { width: 1.5em; text-align: center; color: var(--muted); padding-left: 14px; }
+table.items td.name { font-family: var(--mono); white-space: nowrap; }
+table.items td.name a { color: var(--vscode-textLink-foreground); cursor: pointer; text-decoration: none; }
+table.items td.name a:hover { text-decoration: underline; }
+table.items td.summary { width: 100%; }
+table.items td.module { color: var(--muted); white-space: nowrap; }
+table.items td.actions { white-space: nowrap; text-align: right; padding-right: 14px; }
+tr.item.kind-removed td.name a { text-decoration: line-through; }
+.hidden { display: none !important; }
+
+/* The diff under an item: as reviewed, against now. */
+tr.diffrow td { padding: 0 14px 10px 38px; border-top: none; }
+pre.diff {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: var(--vscode-editor-font-size, 13px);
+  background: var(--vscode-textCodeBlock-background, rgba(128, 128, 128, 0.1));
+  border-radius: 3px;
+  padding: 6px 0;
+  overflow-x: auto;
+}
+pre.diff .l { padding: 0 10px; white-space: pre; }
+pre.diff .l::before { display: inline-block; width: 1.5em; color: var(--muted); }
+pre.diff .eq::before { content: ' '; }
+pre.diff .del { background: var(--vscode-diffEditor-removedLineBackground, rgba(255, 0, 0, 0.12)); }
+pre.diff .del::before { content: '−'; }
+pre.diff .ins { background: var(--vscode-diffEditor-insertedLineBackground, rgba(0, 255, 0, 0.1)); }
+pre.diff .ins::before { content: '+'; }
+pre.diff .del mark { background: var(--vscode-diffEditor-removedTextBackground, rgba(255, 0, 0, 0.3)); color: inherit; }
+pre.diff .ins mark { background: var(--vscode-diffEditor-insertedTextBackground, rgba(0, 255, 0, 0.25)); color: inherit; }
+pre.diff .gap { color: var(--muted); font-style: italic; padding: 0 10px; }
+.nodiff { color: var(--muted); font-style: italic; }

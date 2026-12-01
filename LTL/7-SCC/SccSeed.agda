@@ -6,7 +6,7 @@
 -- The graph search covers all of Ust P, so a fair component can lie anywhere
 -- in it; this lemma gives the countermodel a start that contains P, with a
 -- stem from there to the component.  Ust is a growing search seeded by
--- containsP, so closureSeeded (LTL.1-Lib.Graph) gives a seed and a trail
+-- withP, so closureSeeded (LTL.1-Lib.Graph) gives a seed and a trail
 -- inside allStates P, and reachesInto moves it into Ust using ustClosed.
 
 open import LTL.2-Syntax.Formula using (Formula)
@@ -20,11 +20,11 @@ open import LTL.5-States.Step P
 open import LTL.5-States.Closure P
 open import LTL.6-Countermodel.Walk P
 
-ustSeedTo : ∀[ w ∈ Ust ] Seeded containsP Ust w
+ustSeedTo : ∀[ w ∈ Ust ] Seeded withP Ust w
 ustSeedTo w m =
-  seededBy seed mu seedHolds (reachesInto ustClosed mu reaches)
+  seededBy seed mu seedInSeeds (reachesInto ustClosed mu reaches)
   where
-    open Seeded (closureSeeded containsP allStates allStatesAreStates stateFinite w m)
+    open Seeded (closureSeeded withP allStates allStatesAreStates statesFinite w m)
 
     mu : seed ∈ Ust
-    mu = ustSeed seedIn seedHolds
+    mu = ustSeed seedIn seedInSeeds

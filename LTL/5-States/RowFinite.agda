@@ -7,11 +7,12 @@
 -- A row over X ∷ As is a Bool paired with a row over As, so exhaustibleProd
 -- applies, and exhaustiblePreimage transports the result back along uncons:
 -- O(|As|) steps, not 2^|As|.  rows never appears.  Every row over As has the
--- right shape by its type, so every set of rows is finite (AllFinite).
+-- right shape by its type, so every set of rows is finite (SubsetsFinite).
 
 module LTL.5-States.RowFinite where
 
 open import LTL.2-Syntax.Deriv
+open import LTL.1-Lib.Subsets
 open import LTL.1-Lib.Exhaustible
 open import LTL.1-Lib.DecEq using (DecEq; module Membership; Finite; boolFinite)
 
@@ -49,15 +50,17 @@ private
 
   unconsApart : {X : Formula} {As : List Formula} (y z : Row (X ∷ As))
              -> Membership._≢ᵛ_ (rowEq (X ∷ As)) y z ≡ true
-             -> prodApart _≢ᵇ_ (Membership._≢ᵛ_ (rowEq As)) (uncons y) (uncons z) ≡ true
+             -> uncons z ∈ˢ prodApart (λ b -> ⟦ b ≢ᵇ_ ⟧)
+                                      (λ v -> ⟦ Membership._≢ᵛ_ (rowEq As) v ⟧)
+                                      (uncons y)
   unconsApart (b ▸ v) (c ▸ w) e = ¬ᵇ-∧ᵇ (b ⇔ᵇ c) (sameRow v w) e
 
-rowFinite : (As : List Formula) -> Finite (rowEq As) (λ r -> true)
+rowFinite : (As : List Formula) -> Finite (rowEq As) everything
 rowFinite [] =
   everyPick (λ { ∅ x∈ -> everyPick (λ { ∅ () }) })
 rowFinite (X ∷ As) =
   exhaustibleSubset (λ { (b ▸ r) e -> refl })
-    (exhaustiblePreimage uncons (λ r -> true) (λ y y∈ z z∈ -> unconsApart y z)
+    (exhaustiblePreimage uncons everything (λ y y∈ z z∈ -> unconsApart y z)
                          (exhaustibleProd boolFinite (rowFinite As)))
 
 ------------------------------------------------------------------------
@@ -69,21 +72,21 @@ rowFinite (X ∷ As) =
 -- supplies 2^depth constructors lazily, so a search of fewer than 2^depth
 -- picks never touches the fallback, rowFinite.
 
-AllFinite : List Formula -> Set
-AllFinite As = (Pool : Subset (Row As)) -> Finite (rowEq As) Pool
+SubsetsFinite : List Formula -> Set
+SubsetsFinite As = (Pool : Subset (Row As)) -> Finite (rowEq As) Pool
 
-allRowFinite : (As : List Formula) -> AllFinite As
-allRowFinite As Pool = exhaustibleSubset (λ r e -> refl) (rowFinite As)
+subsetsFinite : (As : List Formula) -> SubsetsFinite As
+subsetsFinite As Pool = exhaustibleSubset (λ r e -> refl) (rowFinite As)
 
 module _ (As : List Formula) where
 
   open Membership (rowEq As) using (_≢ᵛ_)
 
-  guardFinite : (depth : Nat) -> AllFinite As -> AllFinite As
+  guardFinite : (depth : Nat) -> SubsetsFinite As -> SubsetsFinite As
   guardFinite zero        fallback = fallback
   guardFinite (suc depth) fallback =
     λ Pool -> everyPick (λ x x∈ ->
-      guardFinite depth (guardFinite depth fallback) (Pool ∩ (x ≢ᵛ_)))
+      guardFinite depth (guardFinite depth fallback) (Pool ∩ ⟦ x ≢ᵛ_ ⟧))
 
 -- The guard depth is |As| itself.  A search choosing distinct rows over As
 -- runs at most 2^|As| steps, so depth |As| is exactly enough.  A literal depth
@@ -93,5 +96,5 @@ module _ (As : List Formula) where
 -- depth is blocked and the guard stays folded; on a closed formula it reduces
 -- and the guard does its job.
 
-guardedRowFinite : (As : List Formula) -> AllFinite As
-guardedRowFinite As = guardFinite As (length As) (allRowFinite As)
+guardedRowFinite : (As : List Formula) -> SubsetsFinite As
+guardedRowFinite As = guardFinite As (length As) (subsetsFinite As)

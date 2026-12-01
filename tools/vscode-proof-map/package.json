@@ -141,6 +141,30 @@
         "title": "List Unreviewed in This File…",
         "category": "Proof Map",
         "icon": "$(checklist)"
+      },
+      {
+        "command": "proofMap.acceptGroup",
+        "title": "Accept Group",
+        "category": "Proof Map",
+        "icon": "$(check-all)"
+      },
+      {
+        "command": "proofMap.triageWithClaude",
+        "title": "Triage with Claude",
+        "category": "Proof Map",
+        "icon": "$(sparkle)"
+      },
+      {
+        "command": "proofMap.openReview",
+        "title": "Open Re-review Tab",
+        "category": "Proof Map",
+        "icon": "$(open-preview)"
+      },
+      {
+        "command": "proofMap.showDiff",
+        "title": "Show Diff Against Review",
+        "category": "Proof Map",
+        "icon": "$(diff)"
       }
     ],
     "keybindings": [
@@ -186,6 +210,16 @@
           "command": "proofMap.unfocus",
           "when": "view =~ /^proofMap\\./ && proofMap.focused",
           "group": "navigation@0"
+        },
+        {
+          "command": "proofMap.triageWithClaude",
+          "when": "view == proofMap.stale",
+          "group": "navigation@1"
+        },
+        {
+          "command": "proofMap.openReview",
+          "when": "view == proofMap.stale",
+          "group": "navigation@0"
         }
       ],
       "view/item/context": [
@@ -213,6 +247,26 @@
           "command": "proofMap.forgetMark",
           "when": "viewItem == orphan",
           "group": "1@1"
+        },
+        {
+          "command": "proofMap.acceptGroup",
+          "when": "viewItem == triageGroup",
+          "group": "inline"
+        },
+        {
+          "command": "proofMap.acceptGroup",
+          "when": "viewItem == triageGroup",
+          "group": "1@1"
+        },
+        {
+          "command": "proofMap.showDiff",
+          "when": "view == proofMap.stale && viewItem =~ /^(def|orphan)$/",
+          "group": "inline"
+        },
+        {
+          "command": "proofMap.showDiff",
+          "when": "view == proofMap.stale && viewItem =~ /^(def|orphan)$/",
+          "group": "1@0"
         }
       ],
       "editor/context": [
@@ -245,6 +299,11 @@
           "command": "proofMap.listUnreviewed",
           "when": "editorLangId == agda",
           "group": "navigation@92"
+        },
+        {
+          "command": "proofMap.showDiff",
+          "when": "editorLangId == agda",
+          "group": "navigation@94"
         }
       ],
       "commandPalette": [
@@ -295,6 +354,14 @@
         {
           "command": "proofMap.listUnreviewed",
           "when": "resourceExtname == .agda"
+        },
+        {
+          "command": "proofMap.acceptGroup",
+          "when": "false"
+        },
+        {
+          "command": "proofMap.showDiff",
+          "when": "editorLangId == agda"
         }
       ],
       "editor/title/context": [

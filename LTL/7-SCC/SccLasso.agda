@@ -4,12 +4,12 @@
 --
 -- LTL.1-Lib.FairGraph knows nothing about formulas; this module reads its positive
 -- answer, a FairLoop (a stem, then a Circuit: a non-empty cycle with a witness
--- on it for every fairness predicate), as a Lasso.  Its application at step P
+-- on it for every fairness set), as a Lasso.  Its application at step P
 -- is made in LTL.6-Countermodel.Walk, whose Trail is the lasso's path type.
 --
--- The fairness predicate for the eventuality □ A is
+-- The fairness set for the eventuality □ A is
 --
---     evPred A z  =  holdsIn z (□ A)  or  not (holdsIn z A)
+--     evPred A  =  { z | holdsIn z (□ A)  or  not (holdsIn z A) }
 --
 -- "□ A is not pending at z, or A fails at z".  A cycle meeting it either
 -- visits a state where the eventuality is not pending (and then, by
@@ -17,8 +17,9 @@
 --
 -- Fairness of the cycle: given □ A pending at the base point r,
 -- trailPersist along the cycle's prefix from r to the witness z (trailTo)
--- either fulfils it or leaves it pending at z, where evPred says A fails.  The graph search runs on Ust P, whose members are
--- states, so its loops are lassos as they stand.
+-- either fulfils it or leaves it pending at z, where evPred says A fails.
+-- The graph search runs on Ust P, whose members are states, so its loops are
+-- lassos as they stand.
 
 open import LTL.2-Syntax.Formula using (Formula)
 
@@ -32,14 +33,14 @@ open import LTL.5-States.Closure P
 open import LTL.6-Countermodel.Walk P
 open import LTL.6-Countermodel.Lasso P
 ------------------------------------------------------------------------
--- The fairness predicates, one per eventuality.  Their FALSITY at z is
--- exactly what the refutation consumes (□ A pending, A holding); here only
--- their truth at a witness is used.
+-- The fairness sets, one per eventuality (named evPred after m5).  Being
+-- OUTSIDE evPred A is exactly what the refutation consumes (□ A pending, A
+-- holding); here only membership of a witness is used.
 
-evPred : Formula -> Val -> Bool
-evPred A z = holdsIn z (□ A) ∨ᵇ ¬ᵇ holdsIn z A
+evPred : Formula -> Subset Val
+evPred A = ⟦ (λ z -> holdsIn z (□ A) ∨ᵇ ¬ᵇ holdsIn z A) ⟧
 
-evPreds : List Pred
+evPreds : List (Subset Val)
 evPreds = map evPred (eventualities)
 
 ∈-evPreds⁺ : ∀ⁱ[ A ∈ eventualities ] evPred A ∈ evPreds
@@ -48,11 +49,11 @@ evPreds = map evPred (eventualities)
 ∈-evPreds⁻ : ∀ⁱ[ g ∈ evPreds ] ∃[ A ∈ eventualities ] g ≡ evPred A
 ∈-evPreds⁻ m = ∈-map⁻ evPred (eventualities) m
 
--- Reading a witness: the predicate holds at z and the eventuality is still
--- pending there, so the first disjunct is out and the second says A fails.
+-- Reading a witness: z is in evPred A and the eventuality is still pending
+-- there, so the first disjunct is out and the second says A fails.
 
 evWitness : (A : Formula) (z : Val)
-         -> evPred A z ≡ true -> holdsIn z (□ A) ≡ false
+         -> z ∈ˢ evPred A -> holdsIn z (□ A) ≡ false
          -> holdsIn z A ≡ false
 evWitness A z ez pd =
   [ (λ e1 -> emptyElim (true≢false (trans (sym e1) pd)))
@@ -84,7 +85,7 @@ sccLasso v0 mv0 (fairLoop r (reachesBy st ts sst)
     fair : Fair theCycle
     fair A mA pr = onW (wit (evPred A) (∈-evPreds⁺ mA))
       where
-        onW : (∃[ z ∈ cycleVertices ] z ∈ᵖ evPred A)
+        onW : (∃[ z ∈ cycleVertices ] z ∈ˢ evPred A)
            -> Fulfil A r cycleVertices
         onW (z , mz , ez) = onPrefix (trailTo cycleTrail ⊆-refl mz)
           where

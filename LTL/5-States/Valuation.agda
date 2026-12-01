@@ -8,7 +8,7 @@
 -- its bit at an atom, and the truth tables of ¬ and ⇒ above.  This module
 -- instantiates LTL.1-Lib.Nodes at their equality test valEq (rowEq of
 -- LTL.5-States.RowFinite), which supplies ≡ᵛ, ∈ᵛ, ≢ᵛ, the hypothesis names
--- (Closed, All, ...) and listFinite, and LTL.4-Semantics.Orbit at Val, which
+-- (Closed, Inside, ...) and listFinite, and LTL.4-Semantics.Orbit at Val, which
 -- supplies positions.  It is the one P-module the others open that
 -- re-exports: what it re-exports is the base they all share, and no other
 -- P-module re-exports Nodes or Orbit.
@@ -27,9 +27,9 @@ open import LTL.5-States.RowFinite using (rowEq)
 Val : Set
 Val = Row (atoms P)
 
--- Whether v makes A true: propValue at the reading of v.
+-- Whether v makes A true: evalSkel at the reading of v.
 holdsIn : Val -> Formula -> Bool
-holdsIn v = propValue (readingOf v)
+holdsIn v = evalSkel (readingOf v)
 
 valEq : DecEq Val
 valEq = rowEq (atoms P)

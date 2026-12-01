@@ -32,10 +32,10 @@ pcTaut : {A : Formula} -> isTaut A ≡ true -> ⊢ A
 pcTaut {A} e = pc (isTaut-sound A e)
 
 -- A Tautology is true under any reading f compositional on ¬ and ⇒, since
--- f is its own propValue.
+-- f is its own evalSkel.
 
 tautologyHolds : (f : Formula -> Bool)
               -> ((X : Formula) -> f (¬ X) ≡ ¬ᵇ f X)
               -> ((X Y : Formula) -> f (X ⇒ Y) ≡ f X ⇒ᵇ f Y)
               -> (A : Formula) -> Tautology A -> f A ≡ true
-tautologyHolds f fn fi A t = trans (sym (propValue-agree f fn fi A)) (t f)
+tautologyHolds f fn fi A t = trans (sym (evalSkel-agree f fn fi A)) (t f)

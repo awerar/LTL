@@ -83,7 +83,7 @@ buildCountermodel v0 l ev = countermodel v0 l evalFalse
 
 fairCountermodel : FairIn Ust evPreds -> LassoCountermodel Q
 fairCountermodel (fairIn r c) =
-  buildCountermodel seed (sccLasso seed seedIn (fairLoop r reaches c)) seedHolds
+  buildCountermodel seed (sccLasso seed seedIn (fairLoop r reaches c)) seedInSeeds
   where open Seeded (ustSeedTo r (loopBase (Circuit.loop c)))
 
 ------------------------------------------------------------------------

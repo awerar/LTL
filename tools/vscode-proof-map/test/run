@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Runs test/suite.js in a VS Code instance without a window (Chromium's
+# headless backend), with its own settings and extensions, a copy of the
+# ledger and its own build folder (Agda's HTML and the reviewed copies, so
+# the editor's own runs cannot rewrite them mid-test), all in a temporary
+# folder that is removed afterwards. Prints the report and fails if the test
+# did.
+#
+#   tools/vscode-proof-map/test/run
+set -euo pipefail
+ext=$(cd "$(dirname "$0")/.." && pwd)
+repo=$(cd "$ext/../.." && pwd)
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/proof-map-test.XXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+[ -f "$repo/docs/review.tsv" ] && cp "$repo/docs/review.tsv" "$tmp/ledger.tsv"
+mkdir -p "$tmp/build"
+[ -d "$repo/_build/proof-map-reviewed" ] && cp -r "$repo/_build/proof-map-reviewed" "$tmp/build/"
+PROOF_MAP_LEDGER="$tmp/ledger.tsv" PROOF_MAP_TRIAGE="$tmp/triage.json" \
+PROOF_MAP_BUILD="$tmp/build" \
+PROOF_MAP_TEST_OUT="$tmp/report.txt" \
+  code --wait --ozone-platform=headless --disable-gpu \
+    --user-data-dir "$tmp/user" --extensions-dir "$tmp/extensions" \
+    "--extensionDevelopmentPath=$ext" "--extensionTestsPath=$ext/test/suite.js" \
+    "$repo" > "$tmp/code.log" 2>&1 || true
+if [ ! -s "$tmp/report.txt" ]; then
+  echo "no report from the test; the end of VS Code's log:" >&2
+  tail -20 "$tmp/code.log" >&2
+  exit 1
+fi
+cat "$tmp/report.txt"
+grep -q '^RESULT: passed' "$tmp/report.txt"

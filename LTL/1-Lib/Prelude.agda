@@ -390,31 +390,20 @@ concatMap f (x ∷ xs) = f x ++ concatMap f xs
 ------------------------------------------------------------------------
 -- Membership
 
-infix 4 _∈_ _∈ᵖ_ _∉ᵖ_
+infix 4 _∈_
 
 data _∈_ {A : Set} (x : A) : List A -> Set where
   here  : {xs : List A}                   -> x ∈ x ∷ xs
   there : {y : A} {xs : List A} -> x ∈ xs -> x ∈ y ∷ xs
 
--- Membership in a set given as a Boolean predicate (Subset in
--- LTL.1-Lib.Exhaustible): x ∈ᵖ E holds when E x is true.
-
-_∈ᵖ_ : A -> (A -> Bool) -> Set
-x ∈ᵖ E = E x ≡ true
-
-_∉ᵖ_ : A -> (A -> Bool) -> Set
-x ∉ᵖ E = E x ≡ false
-
 -- Quantifiers bounded by a list.  ∀[ x ∈ xs ] B  is  (x : _) -> x ∈ xs -> B,
 -- ∀ⁱ[ x ∈ xs ] B  is  {x : _} -> x ∈ xs -> B, for when x is read off the
 -- membership proof, and  ∃[ x ∈ xs ] B  is  Σ[ x ∈ _ ] x ∈ xs × B; here ∈ is
--- list membership.  ∀[ x ∈ᵖ E ] B  is  (x : _) -> x ∈ᵖ E -> B, bounded by a
--- Boolean predicate; it has no implicit form, since E x ≡ true does not
--- determine x.  Arrows are parsed before notations, so the body of ∀ ends
+-- list membership.  Arrows are parsed before notations, so the body of ∀ ends
 -- at the first unparenthesised ->; when more hypotheses follow, write the
 -- telescope out.
 
-infix 2 ∀∈-syntax ∀ⁱ∈-syntax ∃∈-syntax ∀ᵖ-syntax
+infix 2 ∀∈-syntax ∀ⁱ∈-syntax ∃∈-syntax
 
 ∀∈-syntax : List A -> (A -> Set) -> Set
 ∀∈-syntax xs B = (x : _) -> x ∈ xs -> B x
@@ -430,11 +419,6 @@ syntax ∀ⁱ∈-syntax xs (λ x -> B) = ∀ⁱ[ x ∈ xs ] B
 ∃∈-syntax xs B = Σ[ x ∈ _ ] x ∈ xs × B x
 
 syntax ∃∈-syntax xs (λ x -> B) = ∃[ x ∈ xs ] B
-
-∀ᵖ-syntax : (A -> Bool) -> (A -> Set) -> Set
-∀ᵖ-syntax E B = (x : _) -> x ∈ᵖ E -> B x
-
-syntax ∀ᵖ-syntax E (λ x -> B) = ∀[ x ∈ᵖ E ] B
 
 -- A witness found in ys is a witness in y ∷ ys.
 
@@ -458,7 +442,7 @@ xs ⊆ ys = ∀[ x ∈ xs ] x ∈ ys
 ∈-++⁺ʳ (z ∷ xs) ys h = there (∈-++⁺ʳ xs ys h)
 
 ∈-filter⁺ : (p : A -> Bool) (xs : List A) {x : A}
-         -> x ∈ xs -> x ∈ᵖ p -> x ∈ filter p xs
+         -> x ∈ xs -> p x ≡ true -> x ∈ filter p xs
 ∈-filter⁺ p []       ()        e
 ∈-filter⁺ p (y ∷ ys) here      e = aux (p y) e
   where
@@ -488,12 +472,12 @@ xs ⊆ ys = ∀[ x ∈ xs ] x ∈ ys
     aux false m         = inr m
 
 filter-prop : (p : A -> Bool) (xs : List A)
-           -> ∀[ x ∈ filter p xs ] x ∈ᵖ p
+           -> ∀[ x ∈ filter p xs ] p x ≡ true
 filter-prop p []       x ()
 filter-prop p (y ∷ ys) x m = aux (p y) refl x m
   where
     aux : (b : Bool) -> p y ≡ b
-       -> ∀[ z ∈ (if b then (y ∷ filter p ys) else filter p ys) ] z ∈ᵖ p
+       -> ∀[ z ∈ (if b then (y ∷ filter p ys) else filter p ys) ] p z ≡ true
     aux true  e z here      = e
     aux true  e z (there m) = filter-prop p ys z m
     aux false e z m         = filter-prop p ys z m
@@ -567,48 +551,48 @@ map-length f (x ∷ xs) = cong suc (map-length f xs)
 -- any and all against membership
 
 any-true : (p : A -> Bool) (xs : List A) -> any p xs ≡ true
-        -> ∃[ x ∈ xs ] x ∈ᵖ p
+        -> ∃[ x ∈ xs ] p x ≡ true
 any-true p []       ()
 any-true p (y ∷ ys) e =
   [ (λ e1 -> y , here , e1) , (λ e2 -> there-∃ (any-true p ys e2)) ]
     (∨ᵇ-true (p y) (any p ys) e)
 
 any-intro : (p : A -> Bool) (xs : List A) {x : A}
-         -> x ∈ xs -> x ∈ᵖ p -> any p xs ≡ true
+         -> x ∈ xs -> p x ≡ true -> any p xs ≡ true
 any-intro p []       ()        e
 any-intro p (y ∷ ys) here      e = ∨ᵇ-introˡ (p y) (any p ys) e
 any-intro p (y ∷ ys) (there m) e =
   ∨ᵇ-introʳ (p y) (any p ys) (any-intro p ys m e)
 
 any-false : (p : A -> Bool) (xs : List A) -> any p xs ≡ false
-         -> ∀ⁱ[ x ∈ xs ] x ∉ᵖ p
+         -> ∀ⁱ[ x ∈ xs ] p x ≡ false
 any-false p []       e  ()
 any-false p (y ∷ ys) e here      = ∨ᵇ-falseˡ (p y) (any p ys) e
 any-false p (y ∷ ys) e (there m) =
   any-false p ys (∨ᵇ-falseʳ (p y) (any p ys) e) m
 
 all-true : (p : A -> Bool) (xs : List A)
-        -> all p xs ≡ true -> ∀[ x ∈ xs ] x ∈ᵖ p
+        -> all p xs ≡ true -> ∀[ x ∈ xs ] p x ≡ true
 all-true p []       e x ()
 all-true p (y ∷ ys) e x here      = ∧ᵇ-trueˡ (p y) (all p ys) e
 all-true p (y ∷ ys) e x (there m) = all-true p ys (∧ᵇ-trueʳ (p y) (all p ys) e) x m
 
 all-false-intro : (p : A -> Bool) (xs : List A)
-               -> ∃[ x ∈ xs ] x ∉ᵖ p -> all p xs ≡ false
+               -> ∃[ x ∈ xs ] p x ≡ false -> all p xs ≡ false
 all-false-intro p []       (x , ()      , e)
 all-false-intro p (y ∷ ys) (x , here    , e) = cong (λ c -> c ∧ᵇ all p ys) e
 all-false-intro p (y ∷ ys) (x , there m , e) =
   ∧ᵇ-false-introʳ (p y) (all p ys) (all-false-intro p ys (x , m , e))
 
 all-false : (p : A -> Bool) (xs : List A) -> all p xs ≡ false
-         -> ∃[ x ∈ xs ] x ∉ᵖ p
+         -> ∃[ x ∈ xs ] p x ≡ false
 all-false p []       ()
 all-false p (y ∷ ys) e =
   [ (λ e1 -> y , here , e1) , (λ e2 -> there-∃ (all-false p ys e2)) ]
     (∧ᵇ-false (p y) (all p ys) e)
 
 all-intro : (p : A -> Bool) (xs : List A)
-         -> (∀[ x ∈ xs ] x ∈ᵖ p) -> all p xs ≡ true
+         -> (∀[ x ∈ xs ] p x ≡ true) -> all p xs ≡ true
 all-intro p []       f = refl
 all-intro p (y ∷ ys) f =
   ∧ᵇ-intro (p y) (all p ys) (f y here) (all-intro p ys (λ x m -> f x (there m)))

@@ -15,6 +15,7 @@ module LTL.9-Tests.CertShape where
 
 open import LTL.1-Lib.Prelude
 open import LTL.1-Lib.DecEq using (DecEq)
+open import LTL.1-Lib.Subsets using (Subset)
 open import LTL.1-Lib.FairGraph using (Cert; cNil; cRemove; sink; unfair)
 open import LTL.2-Syntax.Formula using (Formula; ¬_)
 open import LTL.7-SCC.SccExtract using (sccGraph)
@@ -23,7 +24,7 @@ private variable
   Node : Set
   eq   : DecEq Node
   G    : Node -> Node -> Bool
-  fs   : List (Node -> Bool)
+  fs   : List (Subset Node)
   ws   : List Node
 
 data CertStep : Set where

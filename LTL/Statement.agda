@@ -45,15 +45,15 @@ module LTL.Statement where
   imp true  b = b
   imp false b = true
 
-  propValue : (Formula -> Bool) -> Formula -> Bool
-  propValue ρ (¬ A)   = not (propValue ρ A)
-  propValue ρ (A ⇒ B) = imp (propValue ρ A) (propValue ρ B)
-  propValue ρ (var x) = ρ (var x)
-  propValue ρ (○ A)   = ρ (○ A)
-  propValue ρ (□ A)   = ρ (□ A)
+  evalSkel : (Formula -> Bool) -> Formula -> Bool
+  evalSkel ρ (¬ A)   = not (evalSkel ρ A)
+  evalSkel ρ (A ⇒ B) = imp (evalSkel ρ A) (evalSkel ρ B)
+  evalSkel ρ (var x) = ρ (var x)
+  evalSkel ρ (○ A)   = ρ (○ A)
+  evalSkel ρ (□ A)   = ρ (□ A)
 
   Tautology : Formula -> Set
-  Tautology A = (ρ : Formula -> Bool) -> propValue ρ A ≡ true
+  Tautology A = (ρ : Formula -> Bool) -> evalSkel ρ A ≡ true
 
   data ⊢_ : Formula -> Set where
     p1 : {A B : Formula} -> ⊢ A ⇒ B ⇒ A

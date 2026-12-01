@@ -1,14 +1,16 @@
 {-# OPTIONS --safe --without-K --exact-split #-}
 
--- LTL.1-Lib.Sets -- what the searches over lists run on, at any element type:
--- an order on Nat to measure lists by, deciding whether every member passes a
--- test (decideAll, with a counterexample if not) and its dual (decideAny, a
--- member that passes or the fact that none does), and the facts that a filter
--- removing something shrinks its list and that a list is empty or has a
--- member.  Plain membership lemmas are in LTL.1-Lib.Prelude; the part that
--- needs an equality test on the elements is LTL.1-Lib.DecEq.
+-- LTL.1-Lib.ListTests -- Boolean tests over lists, at any element type,
+-- which the searches run on: an order on Nat to measure lists by, deciding
+-- whether every member passes a test (decideAll, with a counterexample if not)
+-- and its dual (decideAny, a member that passes or the fact that none does),
+-- and the facts that a filter removing something shrinks its list and that a
+-- list is empty or has a member.  A test p is stated about as p x ≡ true;
+-- sets are LTL.1-Lib.Subsets'.  Plain membership lemmas are in
+-- LTL.1-Lib.Prelude; the part that needs an equality test on the elements is
+-- LTL.1-Lib.DecEq.
 
-module LTL.1-Lib.Sets where
+module LTL.1-Lib.ListTests where
 
 open import LTL.1-Lib.Prelude public
 
@@ -53,14 +55,14 @@ data _≤_ : Nat -> Nat -> Set where
 -- the search stops with that fact, the one its callers go on to use.
 
 data AllDecision {A : Set} (p : A -> Bool) (xs : List A) : Set where
-  counterexample : (x : A) -> x ∈ xs -> x ∉ᵖ p -> AllDecision p xs
-  allTrue        : (∀ⁱ[ x ∈ xs ] x ∈ᵖ p)      -> AllDecision p xs
+  counterexample : (x : A) -> x ∈ xs -> p x ≡ false -> AllDecision p xs
+  allTrue        : (∀ⁱ[ x ∈ xs ] p x ≡ true)  -> AllDecision p xs
 
-emptyAll : (p : A -> Bool) -> ∀ⁱ[ x ∈ [] ] x ∈ᵖ p
+emptyAll : (p : A -> Bool) -> ∀ⁱ[ x ∈ [] ] p x ≡ true
 emptyAll p ()
 
-consAll : y ∈ᵖ p -> (∀ⁱ[ x ∈ ys ] x ∈ᵖ p)
-       -> ∀ⁱ[ x ∈ y ∷ ys ] x ∈ᵖ p
+consAll : p y ≡ true -> (∀ⁱ[ x ∈ ys ] p x ≡ true)
+       -> ∀ⁱ[ x ∈ y ∷ ys ] p x ≡ true
 consAll e f here      = e
 consAll e f (there m) = f m
 
@@ -79,8 +81,8 @@ decideAll p (y ∷ ys) = decideAllCons (p y) refl (decideAll p ys)
 -- negated test.
 
 data AnyDecision {A : Set} (p : A -> Bool) (xs : List A) : Set where
-  witness  : (x : A) -> x ∈ xs -> x ∈ᵖ p -> AnyDecision p xs
-  noneTrue : (∀ⁱ[ x ∈ xs ] x ∉ᵖ p)      -> AnyDecision p xs
+  witness  : (x : A) -> x ∈ xs -> p x ≡ true -> AnyDecision p xs
+  noneTrue : (∀ⁱ[ x ∈ xs ] p x ≡ false) -> AnyDecision p xs
 
 decideAny : (p : A -> Bool) (xs : List A) -> AnyDecision p xs
 decideAny p xs = fromAll (decideAll (λ x -> ¬ᵇ p x) xs)
@@ -103,7 +105,7 @@ filter-≤ p (y ∷ ys) = aux (p y)
     aux false = ≤-step (filter-≤ p ys)
 
 filter-< : (p : A -> Bool) (xs : List A)
-        -> ∃[ x ∈ xs ] x ∉ᵖ p
+        -> ∃[ x ∈ xs ] p x ≡ false
         -> suc (length (filter p xs)) ≤ length xs
 filter-< p []       (x , ()      , e)
 filter-< p (y ∷ ys) (x , here    , e) =

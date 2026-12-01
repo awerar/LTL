@@ -6,7 +6,7 @@
 --
 -- The graph search's NEGATIVE answer is a Cert: the order in which it removed
 -- the vertices, each a sink or a block (a closed component missing some
--- fairness predicate).  certAll turns it into an induction:
+-- fairness set).  certAll turns it into an induction:
 --
 --   sink   Sink ws x, null (outs ws x) ≡ true, is  r1 ws x ≡ true
 --          definitionally, so extractR1 refutes x.
@@ -99,11 +99,11 @@ sinkStep : (ws : Subgraph) (x : Val) -> Sink ws x
         -> Refuted ws -> UstRef x
 sinkStep ws x e1 ih mu = extractR1 ws x mu ih e1
 
--- The block.  The fairness predicate is read back as an eventuality
+-- The block.  The fairness set is read back as an eventuality
 -- (∈-evPreds⁻), its falsity on C gives the two hypotheses, and the
 -- component is intersected with Ust P.
 
-blockStep : (ws : Subgraph) (C : List Val) (f : Pred) -> f ∈ evPreds
+blockStep : (ws : Subgraph) (C : List Val) (f : Subset Val) -> f ∈ evPreds
          -> Closed[ step ▷ ws ] C -> None f C
          -> Refuted ws -> ∀[ z ∈ C ] UstRef z
 blockStep ws C f mf cl mis ih z mz mzU = isEvPred (∈-evPreds⁻ mf)
@@ -114,8 +114,8 @@ blockStep ws C f mf cl mis ih z mz mzU = isEvPred (∈-evPreds⁻ mf)
       extractBlock ws D z mzU ih A (evSub mA)
                    (∩ˡ-snd C Ust) dCl dHold pend (∈-∩ˡ⁺ Ust mz mzU)
       where
-        missA : ∀[ y ∈ C ] y ∉ᵖ evPred A
-        missA y my = subst (λ h -> h y ≡ false) ef (mis y my)
+        missA : ∀[ y ∈ C ] y ∉ˢ evPred A
+        missA y my = subst (λ h -> y ∉ˢ h) ef (mis y my)
 
         -- the component, cut down to the states chi is stated for
         D : List Val

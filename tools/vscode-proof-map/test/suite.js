@@ -1,13 +1,7 @@
 // Drives the extension inside VS Code and writes a report to
-// $PROOF_MAP_TEST_OUT. Run from the repository root (a window opens briefly).
-// The test marks and unmarks definitions and restores the ledger afterwards;
-// give it a copy in PROOF_MAP_LEDGER so reviews made meanwhile are kept:
-//
-//   cp docs/review.tsv /tmp/pm-ledger.tsv
-//   PROOF_MAP_LEDGER=/tmp/pm-ledger.tsv PROOF_MAP_TEST_OUT=/tmp/proof-map-test.txt \
-//     code --wait --user-data-dir /tmp/pm-user --extensions-dir /tmp/pm-ext \
-//     "--extensionDevelopmentPath=$PWD/tools/vscode-proof-map" \
-//     "--extensionTestsPath=$PWD/tools/vscode-proof-map/test/suite.js" "$PWD"
+// $PROOF_MAP_TEST_OUT. Run it with test/run, which starts VS Code without a
+// window and gives the test a copy of the ledger in PROOF_MAP_LEDGER (the
+// test marks and unmarks definitions, and restores the ledger afterwards).
 
 const vscode = require('vscode');
 const assert = require('assert');
@@ -189,11 +183,12 @@ exports.run = async () => {
     const orphanCount = staleItems.filter(e => e.orphan).length;
     log(`stale view: ${staleItems.length} items (${orphanCount} no longer exist); ` +
       `${rootItem.label.label} | ${rootItem.description} | badge ${api.staleView.badge && api.staleView.badge.value}`);
-    // Every entry in the view can be clicked; one renamed away opens its
-    // likely new name.
+    // Every entry with somewhere to go can be clicked (a mark whose file is
+    // gone has nowhere); one renamed away opens its likely new name.
     for (const e of staleItems) {
       const it = api.staleList.getTreeItem(e);
-      assert(it.command, `no click for ${it.label.label || it.label}`);
+      const where = !e.orphan || e.orphan.path || e.orphan.renamedTo;
+      assert(!where || it.command, `no click for ${it.label.label || it.label}`);
     }
     const orphan = staleItems.find(e => e.orphan && e.orphan.renamedTo);
     if (orphan) {
@@ -227,7 +222,8 @@ exports.run = async () => {
     const was = [...now];
     was[1] = was[1].replace(/=/, '= reviewedVersion');
     was.splice(2, 0, '  removedSinceReview');
-    const snap = path.join(folder, '_build', 'proof-map-reviewed', '000000000000.txt');
+    const snap = path.join(process.env.PROOF_MAP_BUILD || path.join(folder, '_build'),
+      'proof-map-reviewed', '000000000000.txt');
     fs.writeFileSync(snap, was.join('\n'));
     try {
       await api.refresh(false);
@@ -321,6 +317,78 @@ exports.run = async () => {
     assert.strictEqual(second, todo[1].line);
     assert.strictEqual(back, todo[0].line);
     assert.strictEqual(wrapped, todo[todo.length - 1].line);
+
+    // Claude's triage (PROOF_MAP_TRIAGE, set by test/run): the stale view
+    // groups by it, shows each summary, and Accept Group re-marks the members
+    // whose code is as triaged; one triaged at another digest is left out.
+    const triageFile = process.env.PROOF_MAP_TRIAGE;
+    if (triageFile) {
+      let stale = Object.keys(api.data.defs).filter(k => api.data.defs[k].status === 'stale');
+      if (stale.length < 3) {
+        const picks = Object.keys(api.data.defs).filter(k => api.data.defs[k].belowRoot).slice(0, 3);
+        await api.mark(picks, true);
+        fs.writeFileSync(ledger, fs.readFileSync(ledger, 'utf8').split('\n').map(l =>
+          picks.some(k => l.startsWith(k + '\t')) ? l.replace(/\t[0-9a-f]{12}\t/, '\t000000000000\t') : l)
+          .join('\n'));
+        await api.refresh(false);
+        stale = picks;
+      }
+      const [s1, s2, s3] = stale;
+      const item = (qn, digest) => ({ qname: qn, digest: digest || api.data.defs[qn].digest, summary: `about ${api.data.defs[qn].name}` });
+      fs.writeFileSync(triageFile, JSON.stringify({ created: 'test', groups: [
+        { id: 'test-low', title: 'Test group', risk: 'low', why: 'a test',
+          items: [item(s1), item(s2), item(s3, '000000000000')] }],
+      orphans: [] }));
+      await api.refresh(false);
+      // Risk levels at the top, then groups; a group opens with its reason.
+      const top = api.staleList.getChildren();
+      const risk = top.find(e => e.risk);
+      const riskItem = api.staleList.getTreeItem(risk);
+      const group = api.staleList.getChildren(risk)[0];
+      const groupItem = api.staleList.getTreeItem(group);
+      const rows = api.staleList.getChildren(group);
+      const members = rows.filter(e => e.qn);
+      const untriaged = top.find(e => e.untriaged);
+      const label = e => { const l = api.staleList.getTreeItem(e).label; return l.label || l; };
+      const desc = api.staleList.getTreeItem(members[0]).description;
+      log(`triage: ${riskItem.label} (${riskItem.description}) > "${groupItem.label}" ` +
+        `${groupItem.description} > ${rows.map(label).join(' | ')}; first "${desc}"; ` +
+        `not triaged ${untriaged ? untriaged.untriaged.length : 0}`);
+      assert.strictEqual(riskItem.label, 'Low risk');
+      assert(rows[0].why, 'the reason comes first');
+      assert.strictEqual(members.length, 2);
+      assert(desc.startsWith('about '), desc);
+      assert(untriaged && untriaged.untriaged.includes(s3));
+      // The re-review tab draws every out-of-date review (triaged or not),
+      // and the native diff shows the definition as reviewed.
+      const within = (promise, ms) => Promise.race([promise, new Promise(r => setTimeout(() => r(null), ms))]);
+      let drawn = api.nextRender();
+      api.openReview();
+      const page = await within(drawn, 30000);
+      const total = Object.values(api.data.defs).filter(d => d.status === 'stale').length +
+        (api.data.orphans || []).length;
+      log(`re-review tab: ${page ? `${page.groups} cards, ${page.rows} rows` : 'did not draw'}; out of date ${total}`);
+      assert(page && page.rows === total, 'the tab does not show every out-of-date review');
+      await vscode.commands.executeCommand('proofMap.showDiff', s1);
+      const tab = vscode.window.tabGroups.activeTabGroup.activeTab;
+      assert(tab && tab.input instanceof vscode.TabInputTextDiff, 'no diff editor');
+      const left = await vscode.workspace.openTextDocument(tab.input.original);
+      const reviewed = api.data.defs[s1].reviewedSource;
+      log(`diff: "${tab.label}"; reviewed side ${left.lineCount - 1} lines`);
+      assert(!reviewed || left.getText() === reviewed.join('\n') + '\n');
+      drawn = api.nextRender();
+      await api.acceptGroup(risk);
+      const redrawn = await within(drawn, 30000);
+      log(`after Accept: the tab shows ${redrawn ? redrawn.rows : '?'} rows`);
+      assert(redrawn && redrawn.rows === total - 2);
+      api.reviewPanel && api.reviewPanel.dispose();
+      const after = [s1, s2, s3].map(k => api.data.defs[k].status);
+      log(`after Accept Group: ${after.join(', ')}; groups left ${api.staleList.getChildren().filter(e => e.group).length}`);
+      assert.deepStrictEqual(after, ['done', 'done', 'stale']);
+      fs.rmSync(triageFile, { force: true });
+    } else {
+      log('triage: skipped (PROOF_MAP_TRIAGE not set)');
+    }
   } catch (e) {
     failed = true;
     log('FAIL ' + (e.stack || e));

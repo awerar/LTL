@@ -4,13 +4,15 @@
 // `tools/proof-map json` and shows the result as a tree under the root (or,
 // in users mode, the definitions that use a given one), lists of what to
 // review next top down and bottom up, a status bar summary and CodeLenses in
-// Agda files. Ticking a checkbox runs `proof-map done` or `undo`. Saving an Agda
+// Agda files, and the out-of-date reviews as Claude triaged them, in a view
+// and in a Re-review tab (a webview, media/review.js). Ticking a checkbox runs `proof-map done` or `undo`. Saving an Agda
 // file re-runs Agda; ledger changes only re-read the last generated HTML
 // (--cached). Calls to the script run one at a time.
 
 const vscode = require('vscode');
 const cp = require('child_process');
 const path = require('path');
+const fs = require('fs');
 
 const SEP = '\u0000';
 
@@ -69,12 +71,19 @@ function firstLine(s) {
   return String(s || '').split('\n').find(l => l.trim()) || 'failed';
 }
 
+// Marking a renamed definition also re-marks the users whose only change
+// is the rename; the script says so on a line starting with ↻.
+function reportRenames(out) {
+  const line = String(out).split('\n').find(l => l.startsWith('↻'));
+  if (line) vscode.window.showInformationMessage(`Proof Map: ${line.slice(1).trim()}`);
+}
+
 async function mark(qnames, done, note) {
   if (!qnames.length) return;
   const args = ['--cached', done ? 'done' : 'undo', ...qnames];
   if (done && note) args.push('-m', note);
   try {
-    await run(args);
+    reportRenames(await run(args));
   } catch (e) {
     vscode.window.showErrorMessage(`Proof Map: ${firstLine(e.message)}`);
   }
@@ -352,6 +361,25 @@ class Decorations {
 // view (shown only when there are some), a highlight in the editor and a
 // warning in the status bar.
 
+// Claude's triage of the stale reviews (written by /rereview): groups by
+// cause and risk, each member with a one-line summary. Members are stale
+// definitions, or marks whose definition is gone (`orphan`, with where it
+// went). The script keeps only members whose code is as triaged.
+function triageOf(qn) {
+  if (!data || !data.triage) return null;
+  for (const group of data.triage.groups) {
+    const it = group.items.find(i => i.qname === qn);
+    if (it) return { group, summary: it.summary };
+  }
+  return null;
+}
+
+const RISK_ICON = {
+  low: new vscode.ThemeIcon('pass', new vscode.ThemeColor('testing.iconPassed')),
+  medium: new vscode.ThemeIcon('warning', new vscode.ThemeColor('list.warningForeground')),
+  high: new vscode.ThemeIcon('error', new vscode.ThemeColor('list.errorForeground')),
+};
+
 function staleDefs() {
   if (!data) return [];
   return Object.entries(data.defs).filter(([, d]) => d.status === 'stale')
@@ -359,45 +387,146 @@ function staleDefs() {
     .map(([k]) => k);
 }
 
+const RISK_TEXT = {
+  low: 'statements unchanged, or only renamed or reordered',
+  medium: 'statements changed in a way that should be equivalent',
+  high: 'the meaning may have changed: check each one',
+};
+
+// A name as the tree shows it: the module's last part, for a mark that
+// moved between files.
+const lastPart = m => m.split('.').pop();
+
 class StaleProvider {
   constructor() {
     this.emitter = new vscode.EventEmitter();
     this.onDidChangeTreeData = this.emitter.event;
   }
   getTreeItem(el) {
-    if (el.orphan) {
-      // Clicking opens the definition it was most likely renamed to, or
-      // else the file its module was in.
-      const o = el.orphan;
-      const to = o.renamedTo && def(o.renamedTo);
-      const item = new vscode.TreeItem(o.qname.replace(/^LTL\./, ''));
-      item.id = 'orphan' + SEP + o.qname;
-      item.description = (to ? `renamed to ${to.name}?` : 'no longer exists') +
-        ` · reviewed ${o.date}`;
-      item.tooltip = (to
-        ? `Not found under this name; most likely renamed to ${to.name} ` +
-          `(${to.path}:${to.line}), which is not reviewed.`
-        : 'Renamed or removed since its review.') +
-        ' Right-click to remove the mark.';
-      item.iconPath = new vscode.ThemeIcon('question',
-        new vscode.ThemeColor('list.warningForeground'));
-      item.contextValue = 'orphan';
-      if (to) {
-        item.command = { command: 'proofMap.open', title: 'Open', arguments: [o.renamedTo] };
-      } else if (o.path) {
-        item.command = { command: 'vscode.open', title: 'Open',
-          arguments: [vscode.Uri.file(path.join(folder, o.path))] };
-      }
+    if (el.risk) {
+      const n = el.groups.reduce((k, g) => k + g.items.length, 0);
+      const item = new vscode.TreeItem(
+        `${el.risk[0].toUpperCase()}${el.risk.slice(1)} risk`,
+        vscode.TreeItemCollapsibleState.Expanded);
+      item.id = 'risk' + SEP + el.risk;
+      item.description = `${n} in ${el.groups.length} group${el.groups.length > 1 ? 's' : ''}`;
+      item.tooltip = `${RISK_TEXT[el.risk] || ''}. Accept to re-mark all ${n}.`;
+      item.iconPath = RISK_ICON[el.risk] || ICON.stale;
+      item.contextValue = 'triageGroup';
       return item;
     }
+    if (el.group) {
+      const g = el.group;
+      const item = new vscode.TreeItem(g.title, vscode.TreeItemCollapsibleState.Collapsed);
+      item.id = 'group' + SEP + g.id;
+      item.description = String(g.items.length);
+      item.tooltip = new vscode.MarkdownString(`${g.why}\n\n*Accept Group* re-marks all ${g.items.length}.`);
+      item.contextValue = 'triageGroup';
+      return item;
+    }
+    if (el.why) {
+      const item = new vscode.TreeItem(el.why.why);
+      item.id = 'why' + SEP + el.why.id;
+      item.tooltip = el.why.why;
+      item.iconPath = new vscode.ThemeIcon('info');
+      return item;
+    }
+    if (el.untriaged) {
+      const item = new vscode.TreeItem('Not triaged', vscode.TreeItemCollapsibleState.Collapsed);
+      item.id = 'untriaged';
+      item.description = String(el.untriaged.length);
+      item.tooltip = 'Changed since the triage, or not in it: run /rereview in Claude Code again.';
+      item.iconPath = new vscode.ThemeIcon('circle-large-outline');
+      return item;
+    }
+    if (el.orphan) return orphanItem(el.orphan);
     const d = def(el.qn);
-    return treeItem(el, `reviewed ${d.reviewed.date} · ${moduleShort(d)}`);
+    const t = triageOf(el.qn);
+    const item = treeItem(el, t ? t.summary : `reviewed ${d.reviewed.date} · ${moduleShort(d)}`);
+    if (t) {
+      // In a group every item is out of date, so no warning: the name, what
+      // changed, and where.
+      item.label = d.name;
+      item.description = `${t.summary} · ${lastPart(d.module)}`;
+      item.iconPath = new vscode.ThemeIcon('diff');
+      item.tooltip.appendMarkdown(`\n\n**Claude**: ${t.summary}`);
+    }
+    return item;
   }
+  // With a triage: risk levels, their groups, then each group's reason, its
+  // old marks (where they went) and its changed definitions. Without: one
+  // list.
   getChildren(el) {
-    if (!data || el) return [];
-    return [...staleDefs().map(qn => ({ qn, path: [qn], flat: 'stale' })),
-      ...(data.orphans || []).map(o => ({ orphan: o }))];
+    if (!data) return [];
+    const item = qn => ({ qn, path: [qn], flat: 'stale' });
+    const orphan = qn => {
+      const o = (data.orphans || []).find(x => x.qname === qn);
+      return o && { orphan: o };
+    };
+    const where = qn => { const d = def(qn); return d ? [d.path, d.line] : ['', 0]; };
+    const byPlace = (a, b) => {
+      const [pa, la] = where(a), [pb, lb] = where(b);
+      return pa.localeCompare(pb) || la - lb;
+    };
+    if (el && el.risk) return el.groups.map(group => ({ group }));
+    if (el && el.group) {
+      const moved = el.group.items.filter(i => i.orphan).map(i => orphan(i.qname)).filter(Boolean);
+      const changed = el.group.items.filter(i => !i.orphan && def(i.qname))
+        .map(i => i.qname).sort(byPlace).map(item);
+      return [{ why: el.group }, ...moved, ...changed];
+    }
+    if (el && el.untriaged) return el.untriaged.map(item);
+    if (el) return [];
+    const orphans = (data.orphans || []).filter(o => !triageOf(o.qname))
+      .map(o => ({ orphan: o }));
+    if (!data.triage || !data.triage.groups.length) {
+      return [...staleDefs().map(item), ...orphans];
+    }
+    const rest = staleDefs().filter(qn => !triageOf(qn));
+    const risks = ['low', 'medium', 'high', undefined].map(risk => ({
+      risk: risk || 'unrated', groups: data.triage.groups.filter(g => (g.risk || undefined) === risk) }))
+      .filter(r => r.groups.length);
+    return [...risks, ...(rest.length ? [{ untriaged: rest }] : []), ...orphans];
   }
+}
+
+// A mark whose definition no longer exists. In a triage group it reads as
+// where it went (`All → Inside`, `Pred` removed); clicking opens the new
+// name, or else the file its module was in.
+function orphanItem(o) {
+  const to = o.renamedTo && def(o.renamedTo);
+  const t = triageOf(o.qname);
+  const parts = o.qname.split('.');
+  const oldName = parts.pop();
+  const oldModule = parts.pop();
+  let label = o.qname.replace(/^LTL\./, '');
+  let description = (to ? `renamed to ${to.name}` : 'no longer exists') + ` · reviewed ${o.date}`;
+  if (t) {
+    label = !to ? `${oldName} (removed)` : to.name === oldName ? oldName : `${oldName} → ${to.name}`;
+    const moved = to && lastPart(to.module) !== oldModule ? `${oldModule} → ${lastPart(to.module)}`
+      : lastPart(to ? to.module : oldModule);
+    description = `${t.summary.replace(/^removed\W*/i, '')} · ${moved}`;
+  }
+  const item = new vscode.TreeItem(label);
+  item.id = 'orphan' + SEP + o.qname;
+  item.description = description;
+  item.tooltip = (to
+    ? `${o.qname} is now ${to.name} (${to.path}:${to.line})` +
+      (o.byTriage ? ', as Claude judged. ' : ', with the same code. ') +
+      `Marking ${to.name} reviewed removes the old mark.`
+    : t ? `${o.qname} was removed since its review, as Claude judged.`
+      : `${o.qname}: renamed or removed since its review; /rereview in Claude Code can tell which.`) +
+    ' Right-click to remove the mark.' + (t ? `\n\nClaude: ${t.summary}` : '');
+  item.iconPath = t ? new vscode.ThemeIcon(to ? 'arrow-right' : 'trash')
+    : new vscode.ThemeIcon('question', new vscode.ThemeColor('list.warningForeground'));
+  item.contextValue = 'orphan';
+  if (to) {
+    item.command = { command: 'proofMap.open', title: 'Open', arguments: [o.renamedTo] };
+  } else if (o.path) {
+    item.command = { command: 'vscode.open', title: 'Open',
+      arguments: [vscode.Uri.file(path.join(folder, o.path))] };
+  }
+  return item;
 }
 
 // The editor shows what changed since the review, not the whole definition:
@@ -423,6 +552,11 @@ const staleRemoved = vscode.window.createTextEditorDecorationType({
 function hover(d, was) {
   const md = new vscode.MarkdownString(
     `**Proof Map**: changed since its review on ${d.reviewed.date}`);
+  const t = d.qname && triageOf(d.qname);
+  if (t) {
+    md.appendMarkdown(`\n\n**Claude** (${t.group.risk} risk, ${t.group.title}): `);
+    md.appendText(t.summary);
+  }
   if (was && was.length) {
     md.appendMarkdown('\n\nReviewed:');
     md.appendCodeblock(was.join('\n'), 'agda');
@@ -436,7 +570,7 @@ function staleRanges(doc) {
   if (!data) return { changed, removed };
   const rel = path.relative(folder, doc.uri.fsPath).split(path.sep).join('/');
   const clampLine = n => Math.min(Math.max(n, 0), doc.lineCount - 1);
-  for (const d of staleDefs().map(def).filter(e => e.path === rel)) {
+  for (const d of staleDefs().map(qn => ({ ...def(qn), qname: qn })).filter(e => e.path === rel)) {
     const start = locate(doc, d);
     if (!d.changes) {
       const name = d.name.replace(/@\d+$/, '');
@@ -523,6 +657,94 @@ function breadcrumb() {
 }
 
 // ---------------------------------------------------------------------------
+// Re-review: the tab, and diffs against the reviewed version
+
+// Both versions of an out-of-date review: a stale definition as reviewed and
+// now, or a vanished definition as reviewed and the one it was renamed to.
+function versions(qn) {
+  const d = def(qn);
+  if (d && d.status === 'stale') {
+    return { name: d.name, reviewed: d.reviewedSource, current: d.source };
+  }
+  const o = data && (data.orphans || []).find(x => x.qname === qn);
+  if (o) {
+    return { name: o.qname.split('.').pop(), reviewed: o.reviewedSource, current: o.source || [] };
+  }
+  return null;
+}
+
+// Read-only documents holding one side of a diff: proofmap-reviewed and
+// proofmap-now, the qualified name in the query.
+class VersionDocs {
+  constructor() {
+    this.emitter = new vscode.EventEmitter();
+    this.onDidChange = this.emitter.event;
+  }
+  provideTextDocumentContent(uri) {
+    const v = versions(uri.query);
+    if (!v) return '-- no longer out of date';
+    const lines = uri.scheme === 'proofmap-reviewed' ? v.reviewed : v.current;
+    return lines ? lines.join('\n') + '\n' : '-- no reviewed copy to compare with\n';
+  }
+}
+
+async function showDiff(qn) {
+  const v = versions(qn);
+  if (!v) {
+    vscode.window.showInformationMessage('Proof Map: that review is not out of date.');
+    return;
+  }
+  const uri = scheme => vscode.Uri.from({ scheme, path: `/${v.name}.agda`, query: qn });
+  await vscode.commands.executeCommand('vscode.diff',
+    uri('proofmap-reviewed'), uri('proofmap-now'), `${v.name}: as reviewed ↔ now`);
+}
+
+// What the tab shows: risk levels with Claude's groups, each item with both
+// versions, then what the triage does not cover.
+function reviewModel() {
+  if (!data) return null;
+  const t = data.triage;
+  const orphans = new Map((data.orphans || []).map(o => [o.qname, o]));
+  const changed = (qn, summary) => {
+    const d = def(qn);
+    return d && { kind: 'changed', qname: qn, label: d.name, summary: summary || `reviewed ${d.reviewed.date}`,
+      module: lastPart(d.module), where: `${d.path}:${d.line}`, path: d.path, line: d.line,
+      reviewed: d.reviewedSource, current: d.source };
+  };
+  const moved = (o, summary) => {
+    const to = o.renamedTo && def(o.renamedTo);
+    const parts = o.qname.split('.');
+    const oldName = parts.pop(), oldModule = parts.pop();
+    return { kind: to ? 'moved' : 'removed', qname: o.qname,
+      label: !to ? oldName : to.name === oldName ? oldName : `${oldName} → ${to.name}`,
+      summary: summary ? summary.replace(/^removed\W*/i, '')
+        : to ? 'renamed, with the same code' : `no longer exists (reviewed ${o.date})`,
+      module: to && lastPart(to.module) !== oldModule ? `${oldModule} → ${lastPart(to.module)}`
+        : lastPart(to ? to.module : oldModule),
+      where: to ? `${to.path}:${to.line}` : o.qname,
+      reviewed: o.reviewedSource, current: o.source };
+  };
+  const byPlace = (a, b) => a.path.localeCompare(b.path) || a.line - b.line;
+  const groups = (t ? t.groups : []).map(g => ({ id: g.id, title: g.title, why: g.why,
+    risk: g.risk || 'unrated',
+    items: [
+      ...g.items.filter(i => i.orphan && orphans.has(i.qname)).map(i => moved(orphans.get(i.qname), i.summary)),
+      ...g.items.filter(i => !i.orphan).map(i => changed(i.qname, i.summary)).filter(Boolean).sort(byPlace),
+    ] })).filter(g => g.items.length);
+  const risks = ['low', 'medium', 'high', 'unrated'].map(risk => ({
+    risk, label: risk === 'unrated' ? 'Unrated' : `${risk[0].toUpperCase()}${risk.slice(1)} risk`,
+    text: RISK_TEXT[risk] ? `${RISK_TEXT[risk][0].toUpperCase()}${RISK_TEXT[risk].slice(1)}.` : '',
+    groups: groups.filter(g => g.risk === risk) })).filter(r => r.groups.length);
+  const triaged = new Set(groups.flatMap(g => g.items.map(i => i.qname)));
+  const untriaged = [
+    ...staleDefs().filter(qn => !triaged.has(qn)).map(qn => changed(qn)),
+    ...(data.orphans || []).filter(o => !triaged.has(o.qname)).map(o => moved(o)),
+  ];
+  return { triage: !!t, created: t && t.created, risks, untriaged,
+    total: staleDefs().length + (data.orphans || []).length };
+}
+
+// ---------------------------------------------------------------------------
 // CodeLenses
 
 class Lenses {
@@ -565,6 +787,10 @@ class Lenses {
           : '$(circle-large-outline) not reviewed';
       lenses.push(new vscode.CodeLens(range,
         { title, command: 'proofMap.toggleReview', arguments: [qn] }));
+      if (d.status === 'stale') {
+        lenses.push(new vscode.CodeLens(range, { title: 'diff',
+          tooltip: 'Compare with the version reviewed', command: 'proofMap.showDiff', arguments: [qn] }));
+      }
       const below = d.open && d.uses.length ? ` · ${d.open} open below` : '';
       const where = d.belowRoot ? '' : ' · not under the root';
       lenses.push(new vscode.CodeLens(range, {
@@ -588,12 +814,13 @@ class Lenses {
 function activate(context) {
   folder = (vscode.workspace.workspaceFolders || [])
     .map(f => f.uri.fsPath)
-    .find(f => require('fs').existsSync(path.join(f, 'tools', 'proof-map')));
+    .find(f => fs.existsSync(path.join(f, 'tools', 'proof-map')));
   if (!folder) return;
   state = context.workspaceState;
   output = vscode.window.createOutputChannel('Proof Map');
 
   const tree = new TreeProvider();
+  const versionDocs = new VersionDocs();
   const next = new NextProvider(false);
   const nextUp = new NextProvider(true);
   const lenses = new Lenses();
@@ -624,6 +851,10 @@ function activate(context) {
   setContext();
 
   listeners.push(() => {
+    postModel();
+    for (const doc of vscode.workspace.textDocuments) {
+      if (doc.uri.scheme.startsWith('proofmap-')) versionDocs.emitter.fire(doc.uri);
+    }
     tree.emitter.fire();
     next.emitter.fire();
     nextUp.emitter.fire();
@@ -724,7 +955,7 @@ function activate(context) {
       return;
     }
     try {
-      await run(['--cached', 'done', rel]);
+      reportRenames(await run(['--cached', 'done', rel]));
     } catch (e) {
       vscode.window.showErrorMessage(`Proof Map: ${firstLine(e.message)}`);
       return;
@@ -800,6 +1031,91 @@ function activate(context) {
     const range = new vscode.Range(pick.u.line, 0, pick.u.line, 0);
     await vscode.window.showTextDocument(doc, { selection: range });
   };
+
+  // Accepting a triage group re-marks its members (those still as triaged)
+  // through `proof-map accept`. Undo puts the ledger back as it was, unless
+  // it has changed again since.
+  const ledgerPath = process.env.PROOF_MAP_LEDGER || path.join(folder, 'docs', 'review.tsv');
+  const readLedger = () => {
+    try { return fs.readFileSync(ledgerPath, 'utf8'); } catch (e) { return null; }
+  };
+  // Accept triaged reviews by group ids, risk levels, definitions or old
+  // names, through `proof-map accept`. Undo puts the ledger back as it was,
+  // unless it has changed again since.
+  const acceptNames = async (names, n, what) => {
+    const before = readLedger();
+    try {
+      reportRenames(await run(['--cached', 'accept', ...names]));
+    } catch (e) {
+      vscode.window.showErrorMessage(`Proof Map: ${firstLine(e.message)}`);
+      return;
+    }
+    await refresh(false);
+    const after = readLedger();
+    vscode.window.showInformationMessage(
+      `Proof Map: accepted ${n === 1 ? what : `the ${n} reviews of ${what}`}.`, 'Undo').then(async c => {
+      if (c !== 'Undo' || before === null) return;
+      if (readLedger() !== after) {
+        vscode.window.showWarningMessage('Proof Map: the ledger has changed since; not undone.');
+        return;
+      }
+      fs.writeFileSync(ledgerPath, before);
+      await refresh(false);
+    });
+  };
+
+  // A group, or every group of a risk level, from the view.
+  const acceptGroup = async el => {
+    const groups = el && (el.group ? [el.group] : el.groups);
+    if (!groups) return;
+    await acceptNames(groups.map(g => g.id), groups.reduce((k, g) => k + g.items.length, 0),
+      el.group ? `"${el.group.title}"` : `${el.risk} risk`);
+  };
+
+  // The re-review tab: one panel in the editor area, redrawn on each refresh.
+  let panel = null;
+  let rendered = null;            // the page's last report, for the tests
+  const renderWaiters = [];
+  const postModel = () => panel && panel.webview.postMessage({ type: 'model', model: reviewModel() });
+  const openReview = () => {
+    if (panel) { panel.reveal(); return; }
+    const media = vscode.Uri.file(path.join(context.extensionPath, 'media'));
+    panel = vscode.window.createWebviewPanel('proofMap.review', 'Re-review',
+      vscode.ViewColumn.Active, { enableScripts: true, retainContextWhenHidden: true,
+        localResourceRoots: [media] });
+    panel.iconPath = vscode.Uri.joinPath(media, 'icon.svg');
+    const web = panel.webview;
+    const nonce = [...Array(24)].map(() => Math.floor(Math.random() * 36).toString(36)).join('');
+    web.html = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">
+      <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${web.cspSource}; script-src 'nonce-${nonce}';">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <link rel="stylesheet" href="${web.asWebviewUri(vscode.Uri.joinPath(media, 'review.css'))}">
+      <title>Re-review</title></head><body><div id="root"></div>
+      <script nonce="${nonce}" src="${web.asWebviewUri(vscode.Uri.joinPath(media, 'review.js'))}"></script>
+      </body></html>`;
+    web.onDidReceiveMessage(async m => {
+      if (m.type === 'ready') postModel();
+      else if (m.type === 'rendered') {
+        rendered = m;
+        renderWaiters.splice(0).forEach(f => f(m));
+      } else if (m.type === 'open') {
+        const d = def(m.qname);
+        const o = !d && (data.orphans || []).find(x => x.qname === m.qname);
+        if (d) openDef(m.qname);
+        else if (o && o.renamedTo) openDef(o.renamedTo);
+        else if (o && o.path) vscode.window.showTextDocument(vscode.Uri.file(path.join(folder, o.path)));
+      } else if (m.type === 'diff') showDiff(m.qname);
+      else if (m.type === 'accept') acceptNames(m.names, m.n, m.what);
+      else if (m.type === 'forget') {
+        try { await run(['--cached', 'undo', m.qname]); } catch (e) {
+          vscode.window.showErrorMessage(`Proof Map: ${firstLine(e.message)}`);
+        }
+        await refresh(false);
+      } else if (m.type === 'rereview') vscode.commands.executeCommand('proofMap.triageWithClaude');
+    });
+    panel.onDidDispose(() => { panel = null; });
+  };
+  const nextRender = () => new Promise(resolve => renderWaiters.push(resolve));
 
   const showUsers = async arg => {
     const qn = target(arg);
@@ -892,6 +1208,19 @@ function activate(context) {
     vscode.commands.registerCommand('proofMap.nextUnreviewed', () => stepUnreviewed(1)),
     vscode.commands.registerCommand('proofMap.previousUnreviewed', () => stepUnreviewed(-1)),
     vscode.commands.registerCommand('proofMap.listUnreviewed', listUnreviewed),
+    vscode.commands.registerCommand('proofMap.acceptGroup', acceptGroup),
+    vscode.commands.registerCommand('proofMap.openReview', openReview),
+    // The diff of a stale definition: from a tree item (a definition or an
+    // old mark), a CodeLens (a name), or the definition at the cursor.
+    vscode.commands.registerCommand('proofMap.showDiff', arg =>
+      showDiff((arg && arg.orphan && arg.orphan.qname) || target(arg))),
+    vscode.workspace.registerTextDocumentContentProvider('proofmap-reviewed', versionDocs),
+    vscode.workspace.registerTextDocumentContentProvider('proofmap-now', versionDocs),
+    vscode.commands.registerCommand('proofMap.triageWithClaude', async () => {
+      await vscode.env.clipboard.writeText('/rereview');
+      vscode.window.showInformationMessage('Proof Map: copied /rereview. Run it in ' +
+        'Claude Code to have the stale reviews explained and grouped by cause and risk.');
+    }),
     vscode.commands.registerCommand('proofMap.unmarkFile', unmarkFile),
     vscode.commands.registerCommand('proofMap.markWithNote', async el => {
       const d = def(el.qn);
@@ -918,13 +1247,21 @@ function activate(context) {
   sub(ledger, ledger.onDidChange(() => refresh(false)),
     ledger.onDidCreate(() => refresh(false)),
     ledger.onDidDelete(() => refresh(false)));
+  const triageFile = process.env.PROOF_MAP_TRIAGE ||
+    path.join(process.env.PROOF_MAP_BUILD || path.join(folder, '_build'), 'proof-map-triage.json');
+  const triage = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(
+    vscode.Uri.file(path.dirname(triageFile)), path.basename(triageFile)));
+  sub(triage, triage.onDidChange(() => refresh(false)),
+    triage.onDidCreate(() => refresh(false)),
+    triage.onDidDelete(() => refresh(false)));
 
   refresh(true);
   // For the tests in test/.
   return { refresh, mark, reveal, showUsers, markFile, unmarkFile, tree, next, nextUp, lenses, treeView,
     setFocus: qn => vscode.commands.executeCommand('proofMap.setRoot', { qn }),
     decorations,
-    nextView, unfocusItem, staleList, staleView, staleRanges, unreviewedIn,
+    nextView, unfocusItem, staleList, staleView, staleRanges, unreviewedIn, acceptGroup,
+    openReview, nextRender, reviewModel, get rendered() { return rendered; }, get reviewPanel() { return panel; },
     get data() { return data; } };
 }
 

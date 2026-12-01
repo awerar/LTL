@@ -23,7 +23,7 @@
 --
 -- with a at stage 0, b at stage 1 and everything false from stage 2 on.  Its
 -- cycle holds four copies of the loop at s0, one per eventuality plus the
--- loop itself.  lec-fair checks the objection against the fairness predicate
+-- loop itself.  lec-fair checks the objection against the fairness set
 -- evPred of LTL.7-SCC.SccLasso: s7 is outside F_Fb, s0 inside it, and s7 inside
 -- F_Fa.
 
@@ -124,8 +124,8 @@ lec-run = refl
 
 ------------------------------------------------------------------------
 -- Why the lecture's path is not a countermodel.  s7 is the start of the run,
--- s0 its cycle.  evPred R A z says the eventuality with box-argument A is not
--- pending at z or already fails there; for F b this is the lecture's own
+-- s0 its cycle.  z ∈ˢ evPred R A says the eventuality with box-argument A is
+-- not pending at z or already fails there; for F b this is the lecture's own
 -- F_Fb = { v | v (Fb) = 0 or v (b) = 1 } .
 
 s7 : Val R
@@ -138,6 +138,6 @@ s0 = nth (snd (snd lo)) zero (rowOf (λ A -> false) (atoms R))
 -- s0 is inside it, so the loop decide returns can be;
 -- and s7 IS inside F_Fa, exactly as the lecture says, since a holds there.
 
-lec-fair : evPred R (¬ pb) s7 ∷ evPred R (¬ pb) s0
-            ∷ evPred R (¬ pa) s7 ∷ [] ≡ false ∷ true ∷ true ∷ []
+lec-fair : test (evPred R (¬ pb)) s7 ∷ test (evPred R (¬ pb)) s0
+            ∷ test (evPred R (¬ pa)) s7 ∷ [] ≡ false ∷ true ∷ true ∷ []
 lec-fair = refl

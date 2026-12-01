@@ -1,13 +1,14 @@
 {-# OPTIONS --safe --without-K --exact-split #-}
 
 -- LTL.1-Lib.DecEq -- a type with a sound, reflexive Boolean equality test,
--- lists as sets decided by it, and finiteness.
+-- lists decided by it, and finiteness.
 --
 -- DecEq A bundles the test with its two lemmas, so the graph layer takes one
 -- argument for it; boolEq is the instance at Bool, LTL.5-States.Valuation
 -- builds the one at Val, and LTL.9-Tests.GraphExamples one at Nat.  Membership eq
 -- opens the record and adds membership ∈ᵛ, inequality ≢ᵛ, list difference
--- ∖ and ∖ᵛ, and list intersection ∩ˡ.  It is a module rather than
+-- ∖ and ∖ᵛ, list intersection ∩ˡ, and the sets listSet xs and singleton v
+-- (LTL.1-Lib.Subsets).  It is a module rather than
 -- definitions inside the record, so each lemma stays a definition of its own.
 -- Finite eq Pool is exhaustibility (LTL.1-Lib.Exhaustible) with ≢ᵛ as the
 -- apartness; LTL.1-Lib.Nodes fixes eq.  The superscript ᵛ reads "vertex", the
@@ -16,7 +17,8 @@
 module LTL.1-Lib.DecEq where
 
 open import LTL.1-Lib.Prelude
-open import LTL.1-Lib.Exhaustible using (Exhaustible; everyPick; Subset)
+open import LTL.1-Lib.Subsets
+open import LTL.1-Lib.Exhaustible using (Exhaustible; everyPick)
 
 record DecEq (A : Set) : Set where
   infix 4.5 _≡ᵛ_
@@ -26,7 +28,7 @@ record DecEq (A : Set) : Set where
     ≡ᵛ-refl  : (v : A) -> v ≡ᵛ v ≡ true
 
 ------------------------------------------------------------------------
--- Lists of elements as sets
+-- Lists of elements, decided by the equality test
 
 module Membership {A : Set} (eq : DecEq A) where
 
@@ -43,7 +45,7 @@ module Membership {A : Set} (eq : DecEq A) where
   ≢ᵛ-self : (x : A) -> x ≢ᵛ x ≡ false
   ≢ᵛ-self x = cong ¬ᵇ_ (≡ᵛ-refl x)
 
-  ∈ᵛ-sound : (us : List A) -> ∀[ v ∈ᵖ (_∈ᵛ us) ] v ∈ us
+  ∈ᵛ-sound : (us : List A) (v : A) -> v ∈ᵛ us ≡ true -> v ∈ us
   ∈ᵛ-sound us v e with any-true (v ≡ᵛ_) us e
   ... | u , m , e1 = subst (λ z -> z ∈ us) (sym (≡ᵛ-sound v u e1)) m
 
@@ -60,10 +62,18 @@ module Membership {A : Set} (eq : DecEq A) where
   null-∈ᵛ []       z e = refl
   null-∈ᵛ (w ∷ ws) z ()
 
-  -- A test that holds at z and fails at x separates them.
-  separate : (p : A -> Bool) {x z : A} -> x ∉ᵖ p -> z ∈ᵖ p -> x ≢ᵛ z ≡ true
-  separate p {x} {z} q e = cong ¬ᵇ_ (refuteTrue (x ≡ᵛ z) λ eb ->
-    true≢false (trans (sym (subst (λ u -> p u ≡ true) (sym (≡ᵛ-sound x z eb)) e)) q))
+  -- A set that holds z and not x separates them.
+  separate : (E : Subset A) {x z : A} -> x ∉ˢ E -> z ∈ˢ E -> x ≢ᵛ z ≡ true
+  separate E {x} {z} q e = cong ¬ᵇ_ (refuteTrue (x ≡ᵛ z) λ eb ->
+    true≢false (trans (sym (subst (λ u -> u ∈ˢ E) (sym (≡ᵛ-sound x z eb)) e)) q))
+
+  -- The set of a list's members, and the set of one element.
+
+  listSet : List A -> Subset A
+  listSet us = ⟦ _∈ᵛ us ⟧
+
+  singleton : A -> Subset A
+  singleton v = ⟦ v ≡ᵛ_ ⟧
 
   -- List difference.  ws ∖ C is what is left of ws once C is taken out, and
   -- ws ∖ᵛ x is the case C = x ∷ [], so that removing a vertex and removing a
@@ -101,7 +111,7 @@ module Membership {A : Set} (eq : DecEq A) where
          (∉ᵛ-intro C z (λ mc -> ∈ᵛ-false D z (∈-∖⁻ ws D m) (s z mc)))
 
   -- List intersection.  C ∩ˡ D keeps the members of C that are in D; the
-  -- superscript tells it from ∩, the intersection of predicates.
+  -- superscript tells it from ∩, the intersection of sets.
 
   infixl 7 _∩ˡ_
 
@@ -122,10 +132,11 @@ module Membership {A : Set} (eq : DecEq A) where
 -- Inductive finiteness
 
 -- Finite eq Pool: Pool is inductively finite, so a search that keeps picking
--- elements of Pool that differ (by eq) from those picked before stops.
+-- elements of Pool that differ (by eq) from those picked before stops.  A
+-- pick of x leaves Pool ∩ ⟦ x ≢ᵛ_ ⟧.
 
 Finite : {A : Set} -> DecEq A -> Subset A -> Set
-Finite eq Pool = Exhaustible (Membership._≢ᵛ_ eq) Pool
+Finite eq Pool = Exhaustible (λ x -> ⟦ Membership._≢ᵛ_ eq x ⟧) Pool
 
 ------------------------------------------------------------------------
 -- Bool, compared by ⇔ᵇ, so that its ≢ᵛ is ≢ᵇ, is inductively finite
@@ -142,7 +153,7 @@ noThreeDistinct false false z     () e2 e3
 noThreeDistinct false true  false e1 () e3
 noThreeDistinct false true  true  e1 e2 ()
 
-boolFinite : Finite boolEq (λ b -> true)
+boolFinite : Finite boolEq everything
 boolFinite =
   everyPick (λ x x∈ ->
   everyPick (λ y y∈ ->

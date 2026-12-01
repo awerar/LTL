@@ -90,7 +90,7 @@ module _ (cy : Cycle) (fair : Fair cy) where
    -> B ∈ eventualities -> holdsIn s (□ B) ≡ true -> holdsIn s B ≡ true
 □S2 s m B mb e =
   ⇒ᵇ-mp (holdsIn s (□ B)) (holdsIn s B)
-        (all-true (s2At s) eventualities (ustState m) B mb) e
+        (inStates-s2 (ustInStates s m) B mb) e
 
 ------------------------------------------------------------------------
 -- (T2) along the run, and its consequence at every position of an orbit
