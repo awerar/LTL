@@ -24,7 +24,7 @@
 -- with a at stage 0, b at stage 1 and everything false from stage 2 on.  Its
 -- cycle holds four copies of the loop at s0, one per eventuality plus the
 -- loop itself.  lec-fair checks the objection against the fairness set
--- evPred of LTL.7-SCC.SccLasso: s7 is outside F_Fb, s0 inside it, and s7 inside
+-- evPred of LTL.6-Countermodel.Lasso: s7 is outside F_Fb, s0 inside it, and s7 inside
 -- F_Fa.
 
 module LTL.9-Benchmarks.Lecture where
@@ -89,11 +89,11 @@ lec-profile = refl
 -- The twenty-four edges.  The lecture lists  s0:1 s1:2 s2:2 s3:3 s4:3 s5:5
 -- s6:3 s7:5 ; here they come in the closure's order, s0 s4 s1 s6 s2 s7 s5 s3.
 
-lec-outdeg : map (λ v -> length (succs R (Ust R) v)) (Ust R) ≡
+lec-outdeg : map (λ v -> length (outs R (Ust R) v)) (Ust R) ≡
              1 ∷ 3 ∷ 2 ∷ 3 ∷ 2 ∷ 5 ∷ 5 ∷ 3 ∷ []
 lec-outdeg = refl
 
-lec-edges : length (concat (map (λ v -> succs R (Ust R) v) (Ust R))) ≡ 24
+lec-edges : length (concat (map (λ v -> outs R (Ust R) v) (Ust R))) ≡ 24
 lec-edges = refl
 
 ------------------------------------------------------------------------

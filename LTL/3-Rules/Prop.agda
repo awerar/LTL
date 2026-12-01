@@ -84,7 +84,7 @@ exFalso : ⊢ ⊥ ⇒ C
 exFalso = mpU (¬Elim {⊤}) (liftP deriv⊤)
 
 ------------------------------------------------------------------------
--- Contraposition, used by caseU and ⋁Elim (LTL.3-Rules.PropList): pass
+-- Contraposition, used by caseU (LTL.3-Rules.PropList): pass
 -- A ⇒ B  through double negation, then apply (P3).
 
 contra : {A B : Formula} -> ⊢ (A ⇒ B) ⇒ ¬ B ⇒ ¬ A

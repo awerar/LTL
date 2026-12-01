@@ -82,7 +82,7 @@ refute○ false f g = refute f (⇒Trans g linFwd)
 ------------------------------------------------------------------------
 -- (D4) for disjunction, over a list.  The step lemma uses ○⋁Split to pass from
 -- ⊢ ○ (beta allStates) to ⊢ ⋁ (map ○_ (map chi allStates)), and ○⋁Join to
--- come back to ⊢ chi v ⇒ ○ (beta (succs v)).
+-- come back to ⊢ chi v ⇒ ○ (beta (outs allStates v)).
 
 ○⋁Split : (As : List Formula)
     -> ⊢ ○ ⋁ As ⇒ ⋁ (map ○_ As)

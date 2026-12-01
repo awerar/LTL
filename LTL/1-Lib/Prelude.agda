@@ -521,6 +521,11 @@ map-id (x ∷ xs) = cong (λ zs -> x ∷ zs) (map-id xs)
 ⊆-refl : {xs : List A} -> xs ⊆ xs
 ⊆-refl z m = m
 
+-- A witness found in xs is a witness in any list that includes xs.
+
+∃-⊆ : {xs zs : List A} -> xs ⊆ zs -> ∃[ x ∈ xs ] P x -> ∃[ x ∈ zs ] P x
+∃-⊆ h (x , m , p) = x , h x m , p
+
 ∈-concatMap⁺ : (f : A -> List B) {xs : List A} {x : A} {y : B}
             -> x ∈ xs -> y ∈ f x -> y ∈ concatMap f xs
 ∈-concatMap⁺ f {x ∷ xs} here      k = ∈-++⁺ˡ (f x) (concatMap f xs) k

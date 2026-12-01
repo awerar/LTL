@@ -1,11 +1,11 @@
 {-# OPTIONS --safe --without-K --exact-split #-}
 
 -- LTL.3-Rules.PropList -- binary conjunction, case analysis, monotonicity
--- of ∨, and the list-indexed rules of (L5): ⋁ introduction and elimination.
+-- of ∨, and ⋁ introduction.
 --
--- ⋀ and ⋁ are from LTL.2-Syntax.Formula, with ⋀ [] = ⊤ and ⋁ [] = ⊥.  ⋁Elim
--- eliminates beta over a set of states (betaElim, LTL.5-States.Extract); its
--- step is caseU on the head disjunct.
+-- ⋀ and ⋁ are from LTL.2-Syntax.Formula, with ⋀ [] = ⊤ and ⋁ [] = ⊥.  ⋁
+-- elimination (L5) is not derived here: it is one pc node (betaElimPC,
+-- LTL.5-States.CompletePC).
 
 module LTL.3-Rules.PropList where
 
@@ -15,7 +15,6 @@ open import LTL.3-Rules.Prop public
 
 private variable
   P Q A B C : Formula
-  X : Set
 
 ------------------------------------------------------------------------
 -- Negation introduction under an antecedent: from  P ⇒ (C ⇒ B)  and
@@ -55,8 +54,8 @@ refute f g = mp (¬IntroU (liftP f) (liftP g)) deriv⊤
 ∧Pair f g = mp p3 (¬IntroU (liftP g) (⇒TransU (liftP f) dne))
 
 -- Case analysis under an antecedent: from P ⇒ (X ⇒ Z) and P ⇒ (¬ X ⇒ Z)
--- conclude P ⇒ Z.  ⋁Elim and the (D4) disjunction lemmas of
--- LTL.3-Rules.Temporal use it.
+-- conclude P ⇒ Z.  The (D4) disjunction lemmas of LTL.3-Rules.Temporal use
+-- it.
 
 caseU : {P X Z : Formula}
      -> ⊢ P ⇒ X ⇒ Z -> ⊢ P ⇒ ¬ X ⇒ Z
@@ -77,35 +76,10 @@ caseU {P} {X} {Z} f g = ⇒Trans (¬IntroU h1 h2) dne
 ∨MonoR d = mp p2 (liftP d)
 
 ------------------------------------------------------------------------
--- (L5)
-
--- AllInto C As: every A in As implies C (⊢ A ⇒ C for each).
-
-data AllInto (C : Formula) : List Formula -> Set where
-  intoNil  : AllInto C []
-  intoCons : {A : Formula} {As : List Formula}
-          -> ⊢ A ⇒ C -> AllInto C As -> AllInto C (A ∷ As)
-
--- AllInto for a mapped list, one derivation of  f x ⇒ C  per x.  It walks
--- xs, so no inversion of  map f  is needed.
-
-allInto-map : (f : X -> Formula) (xs : List X)
-           -> (∀[ x ∈ xs ] ⊢ (f x) ⇒ C) -> AllInto C (map f xs)
-allInto-map f []       h = intoNil
-allInto-map f (x ∷ xs) h = intoCons (h x here) (allInto-map f xs (λ z m -> h z (there m)))
+-- ⋁ introduction: a disjunct implies the disjunction.
 
 ⋁Intro : (As : List Formula)
       -> A ∈ As -> ⊢ A ⇒ ⋁ As
 ⋁Intro []       ()
 ⋁Intro (B ∷ Bs) here      = explode
 ⋁Intro (B ∷ Bs) (there h) = ⇒Trans (⋁Intro Bs h) p1
-
--- ⋁ (A ∷ As) is  ¬ A ⇒ ⋁ As , so the cons case is caseU on A under that
--- antecedent: A gives C by the hypothesis, and ¬ A gives ⋁ As by ⇒Refl,
--- hence C by induction.
-
-⋁Elim : (As : List Formula)
-     -> AllInto C As -> ⊢ ⋁ As ⇒ C
-⋁Elim []       intoNil         = exFalso
-⋁Elim (A ∷ As) (intoCons d ds) =
-  caseU (liftP d) (⇒TransU ⇒Refl (liftP (⋁Elim As ds)))

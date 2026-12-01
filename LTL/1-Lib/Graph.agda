@@ -7,7 +7,7 @@
 -- equality test eq (LTL.1-Lib.DecEq), and by the edge test G, which no definition
 -- changes; it imports only the generic set layer.  A graph is a vertex list
 -- ws with the edges of G.  LTL.1-Lib.FairGraph proves the fair-graph
--- certificate theorem on top of it.  LTL.6-Countermodel.Walk instantiates both
+-- certificate theorem on top of it.  LTL.5-States.StateGraph instantiates both
 -- at Val with G = step P; LTL.9-Tests.GraphExamples at Nat.
 --
 -- The reachable vertices come from a GROWING search (closure) that stops
@@ -51,11 +51,17 @@ private variable
 ------------------------------------------------------------------------
 -- Out-neighbours
 
--- The out-neighbours of x inside ws.  For G = step P this is succs P ws x on
--- the nose.
+-- The out-neighbours of x inside ws.
 
 outs : Subgraph -> Node -> List Node
 outs ws x = filter (G x) ws
+
+∈-outs⁻ : (ws : Subgraph) (x : Node) -> ∀ⁱ[ y ∈ outs ws x ] y ∈ ws × G x y ≡ true
+∈-outs⁻ ws x {y} m = ∈-filter⁻ (G x) ws m , filter-prop (G x) ws y m
+
+∈-outs⁺ : (ws : Subgraph) (x : Node) {y : Node}
+       -> y ∈ ws -> G x y ≡ true -> y ∈ outs ws x
+∈-outs⁺ ws x m e = ∈-filter⁺ (G x) ws m e
 
 hasOut : Subgraph -> Node -> Bool
 hasOut ws x = ¬ᵇ null (outs ws x)
@@ -95,7 +101,7 @@ record Reaches (ws : Subgraph) (v w : Node) : Set where
     trail   : Trail v via w
     staysIn : via ⊆ ws
 
--- The prefix of a trail to any vertex it visits: LTL.7-SCC.SccLasso follows a
+-- The prefix of a trail to any vertex it visits: LTL.6-Countermodel.Lasso follows a
 -- cycle's prefix to a fairness witness.
 
 reachesCons : x ∈ ws -> G v x ≡ true -> Reaches ws x s -> Reaches ws v s

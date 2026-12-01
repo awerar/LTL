@@ -9,9 +9,9 @@
 -- in three steps:
 --
 --   1. ustSeedTo: the component's representative is reached from a state s
---      containing ¬ Q.  Stem and circuit form a FairLoop from s.
---   2. sccLasso: a fair loop in Ust (¬ Q) is a Lasso.
---   3. buildCountermodel: Hintikka's lemma at stage 0.
+--      containing ¬ Q.  Stem and circuit form a FairLoop from s, which is
+--      what a Lasso is.
+--   2. buildCountermodel: Hintikka's lemma at stage 0.
 --
 -- The search runs on all of Ust (¬ Q), not from one vertex, because the
 -- certificate has to cover every state.
@@ -26,15 +26,13 @@ module LTL.8-Procedures.Decide (Q : Formula) where
 
 open import LTL.5-States.Common
 open import LTL.5-States.Valuation       (¬ Q)
-open import LTL.5-States.Taut using (tautChi)
+open import LTL.5-States.Taut            (¬ Q) using (tautProj)
 open import LTL.5-States.State           (¬ Q)
+open import LTL.5-States.StateGraph      (¬ Q)
 open import LTL.5-States.Closure         (¬ Q)
-open import LTL.5-States.Extract         (¬ Q)
 open import LTL.5-States.CompletePC      (¬ Q)
-open import LTL.6-Countermodel.Walk      (¬ Q)
 open import LTL.6-Countermodel.Lasso     (¬ Q)
 open import LTL.6-Countermodel.Hintikka  (¬ Q)
-open import LTL.7-SCC.SccLasso           (¬ Q)
 open import LTL.7-SCC.SccExtract         (¬ Q)
 open import LTL.7-SCC.SccSeed            (¬ Q)
 open import LTL.8-Procedures.Answer using (LassoCountermodel; countermodel)
@@ -49,9 +47,13 @@ provableEachSCC : Cert evPreds Ust
                -> ∀[ w ∈ allStates ] ⊢ (chi w) ⇒ Q
 provableEachSCC c w m = byPosition
   where
-    -- w does not contain ¬ Q, so chi_w ⇒ Q is a tautology: one pc node
+    -- w does not contain ¬ Q, so it reads Q as true, and chi_w ⇒ Q is
+    -- tautProj at Q: one pc node
     fromR : holdsIn w (¬ Q) ≡ false -> ⊢ (chi w) ⇒ Q
-    fromR ev = pcTaut (tautChi Q w ev)
+    fromR ev =
+      pcTaut (subst (λ b -> isTaut ((chi w) ⇒ (lit Q b)) ≡ true)
+                    (¬ᵇ-false (holdsIn w Q) ev)
+                    (tautProj w (there (sub-self Q))))
 
     byPosition : ⊢ (chi w) ⇒ Q
     byPosition with w ∈ᵛ Ust in ec
@@ -70,12 +72,12 @@ provableSCC c =
 -- v0 contains ¬ Q, so it does not contain Q (holdsIn reads ¬ as ¬ᵇ); Hintikka's
 -- lemma at stage 0 transfers that to the evaluation.
 
-buildCountermodel : (v0 : Val) -> Lasso v0 -> holdsIn v0 (¬ Q) ≡ true
+buildCountermodel : (v0 : Val) -> v0 ∈ Ust -> Lasso v0 -> holdsIn v0 (¬ Q) ≡ true
        -> LassoCountermodel Q
-buildCountermodel v0 l ev = countermodel v0 l evalFalse
+buildCountermodel v0 mv0 l ev = countermodel v0 l evalFalse
   where
     evalFalse : eval v0 l Q 0 ≡ false
-    evalFalse = trans (sym (hintikkaStart v0 l Q (there (sub-self Q))))
+    evalFalse = trans (sym (hintikkaStart v0 mv0 l Q (there (sub-self Q))))
                       (¬ᵇ-true (holdsIn v0 Q) ev)
 
 -- A fair circuit through r, reached from a state s containing ¬ Q, is a fair
@@ -83,7 +85,7 @@ buildCountermodel v0 l ev = countermodel v0 l evalFalse
 
 fairCountermodel : FairIn Ust evPreds -> LassoCountermodel Q
 fairCountermodel (fairIn r c) =
-  buildCountermodel seed (sccLasso seed seedIn (fairLoop r reaches c)) seedInSeeds
+  buildCountermodel seed seedIn (fairLoop r reaches c) seedInSeeds
   where open Seeded (ustSeedTo r (loopBase (Circuit.loop c)))
 
 ------------------------------------------------------------------------

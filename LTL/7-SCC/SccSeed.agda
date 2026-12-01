@@ -18,7 +18,7 @@ open import LTL.5-States.Valuation P
 open import LTL.5-States.State P
 open import LTL.5-States.Step P
 open import LTL.5-States.Closure P
-open import LTL.6-Countermodel.Walk P
+open import LTL.5-States.StateGraph P
 
 ustSeedTo : ∀[ w ∈ Ust ] Seeded withP Ust w
 ustSeedTo w m =

@@ -86,7 +86,7 @@ allStates-¬BenAri-count = refl
 --
 -- Every state has a successor.
 
-◇P-succ-counts : map (λ v -> length (succs ◇P (allStates ◇P) v)) (allStates ◇P) ≡
+◇P-succ-counts : map (λ v -> length (outs ◇P (allStates ◇P) v)) (allStates ◇P) ≡
                       1 ∷ 3 ∷ 2 ∷ []
 ◇P-succ-counts = refl
 
@@ -103,7 +103,7 @@ allStates-¬BenAri-count = refl
 -- E and D have no successor.
 
 ¬BenAri-succ-counts
-  : map (λ v -> length (succs ¬BenAri (allStates ¬BenAri) v)) (allStates ¬BenAri) ≡
+  : map (λ v -> length (outs ¬BenAri (allStates ¬BenAri) v)) (allStates ¬BenAri) ≡
     2 ∷ 0 ∷ 0 ∷ 4 ∷ 2 ∷ 4 ∷ []
 ¬BenAri-succ-counts = refl
 

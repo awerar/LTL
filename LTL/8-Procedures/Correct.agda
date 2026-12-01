@@ -142,7 +142,11 @@ toCountermodel : (Q : Formula) -> LassoCountermodel Q -> S.LassoCountermodel Q
 toCountermodel Q c = S.counter L qFalse
   where
     open LassoCountermodel c
-    open Lasso lasso using (loop; rest)
+    loop : Pos (¬ Q)
+    loop = lassoLoop (¬ Q) lasso
+
+    rest : List (Val (¬ Q))
+    rest = lassoRest (¬ Q) lasso
 
     read : Val (¬ Q) -> S.Instant
     read = assignment (¬ Q)

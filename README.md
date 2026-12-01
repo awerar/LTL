@@ -289,12 +289,12 @@ formalise. A module's name follows its path, so `LTL/2-Syntax/Formula.agda` is
 |---|---|---|
 | `LTL/` | `Statement`, `Main`, `Pretty` | the specification (semantics, the proof system `⊢`, the obligations) and the few lines stating they are met, the two files to trust; readable output |
 | `LTL/1-Lib/` | `Base`, `Prelude`, `ListTests`, `Subsets`, `Exhaustible`, `DecEq`, `Nodes`, `Graph`, `FairGraph` | foundations without the standard library; Boolean tests over lists; sets with Boolean membership; inductively finite sets; decidable equality and membership; graph search and the generic fair-graph certificate theorem of m5 |
-| `LTL/2-Syntax/` | `Formula`, `Skel`, `Deriv`, `Val` | syntax and deductive rules (`⊢ A`: A is derivable), m4 §1 |
+| `LTL/2-Syntax/` | `Formula`, `Skel`, `SkelLemmas`, `Deriv` | syntax and deductive rules (`⊢ A`: A is derivable), m4 §1 |
 | `LTL/3-Rules/` | `Prop`, `PropList`, `Temporal` | derived rules, m4 Lemmas 1.1–1.2 |
 | `LTL/4-Semantics/` | `Orbit`, `OrbitEval` | positions on a lasso and Boolean evaluation of formulas there |
-| `LTL/5-States/` | `Valuation`, `Common`, `State`, `Step`, `Taut`, `CompletePC`, `StepLemma`, `RowFinite`, `Closure`, `Extract` | states, transitions, the finite state space, and the building blocks of extraction, m4 §2 and §4 |
+| `LTL/5-States/` | `Valuation`, `Common`, `State`, `Step`, `StateGraph`, `Taut`, `CompletePC`, `StepLemma`, `RowFinite`, `Closure` | states, the transition relation and its graph, state completeness and the step lemma, and the explored state space, m4 §2 and §4 |
 | `LTL/6-Countermodel/` | `Walk`, `Lasso`, `Hintikka` | finite lasso countermodels and their correctness, m4 §5 |
-| `LTL/7-SCC/` | `SccLasso`, `SccExtract`, `SccSeed` | graph certificates applied to temporal logic, m5 |
+| `LTL/7-SCC/` | `SccExtract`, `SccSeed` | graph certificates applied to temporal logic, m5 |
 | `LTL/8-Procedures/` | `Answer`, `Inspect`, `Decide`, `Everything`, `Correct` | the decision procedure and its answer type, m4 Thm 6.1; functions that look inside an answer; the proof that the Boolean evaluation is the specification's semantics, so the procedure is a `DecisionProcedure` and derivability and countermodels match validity |
 | `LTL/9-Tests/` | `Checks`, `GraphExamples`, `CertShape`, `Figure11` | computational checks of the core modules; the shape of a certificate, for the checks |
 | `LTL/9-Benchmarks/` | `Examples`, `Lecture` | slow benchmarks |

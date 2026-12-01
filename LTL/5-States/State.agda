@@ -13,11 +13,6 @@
 -- the atoms fix the rest, and LTL.5-States.Taut's tautProj projects any
 -- subformula's literal in one pc node.  The arguments of □ and of ○ are
 -- read off the atoms, so each is listed once.
---
--- This module and the ones built on it (Step, StepLemma, ..., SccSeed) are
--- parameterised by P, the formula whose atoms index the valuations.  They
--- open each other at P privately and re-export nothing: an importer outside
--- opens them unapplied, which gives every name P as its first argument.
 
 open import LTL.2-Syntax.Formula using (Formula)
 

@@ -245,8 +245,11 @@ class Graph:
             return self._new(module, words)
         # A clause: the function's own name is the one reference on the left
         # of `=` to a definition of this module (mixfix names need not
-        # come first).
+        # come first).  A line with `:` there is a declaration of nothing
+        # tracked, such as a generalisable variable, not a clause.
         for t in words:
+            if t.text == ":" and "Symbol" in t.cls:
+                return None
             if t.text in ("=", "with", "|") and "Symbol" in t.cls:
                 break
             key = t.refers()

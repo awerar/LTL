@@ -17,7 +17,7 @@ open import LTL.2-Syntax.Formula using (Formula)
 module LTL.5-States.Step (P : Formula) where
 
 open import LTL.2-Syntax.Deriv
-open import LTL.5-States.Valuation P using (Val; holdsIn; Subgraph)
+open import LTL.5-States.Valuation P using (Val; holdsIn)
 open import LTL.5-States.State P
 
 ------------------------------------------------------------------------
@@ -90,21 +90,6 @@ stepFails v w e =
     fromT3 (A , m , q) = failsT3 A m q
 
 ------------------------------------------------------------------------
--- Successors within a given set of states
-
-succs : Subgraph -> Val -> List Val
-succs us v = filter (step v) us
-
-∈-succs⁻ : (us : Subgraph) (v : Val)
-        -> ∀ⁱ[ w ∈ succs us v ] w ∈ us × step v w ≡ true
-∈-succs⁻ us v {w} m =
-  ∈-filter⁻ (step v) us m , filter-prop (step v) us w m
-
-succsIn : (us : Subgraph) (v : Val) {w : Val}
-       -> w ∈ us -> step v w ≡ true -> w ∈ succs us v
-succsIn us v mw st = ∈-filter⁺ (step v) us mw st
-
-------------------------------------------------------------------------
 -- Persistence: a pending eventuality ¬ □ A stays pending unless A fails.  It is
 -- (T3), read off.
 
@@ -114,11 +99,11 @@ persist : (v w : Val) (A : Formula)
        -> holdsIn v (□ A) ≡ false
        -> holdsIn v A ≡ true
        -> holdsIn w (□ A) ≡ false
-persist v w A h st bx a =
+persist v w A mA st pend a =
   ¬ᵇ-true (holdsIn w (□ A))
           (⇒ᵇ-mp (¬ᵇ holdsIn v (□ A) ∧ᵇ holdsIn v A) (¬ᵇ holdsIn w (□ A))
-                 (stepT3 v w st h)
-                 (∧ᵇ-intro (¬ᵇ holdsIn v (□ A)) (holdsIn v A) (cong ¬ᵇ_ bx) a))
+                 (stepT3 v w st mA)
+                 (∧ᵇ-intro (¬ᵇ holdsIn v (□ A)) (holdsIn v A) (cong ¬ᵇ_ pend) a))
 
 ------------------------------------------------------------------------
 -- (T2), read off the same way.  The step lemma uses it to refute a
@@ -129,5 +114,5 @@ carry : (v w : Val) (A : Formula)
      -> step v w ≡ true
      -> holdsIn v (□ A) ≡ true
      -> holdsIn w (□ A) ≡ true
-carry v w A h st bx =
-  ⇒ᵇ-mp (holdsIn v (□ A)) (holdsIn w (□ A)) (stepT2 v w st h) bx
+carry v w A mA st box =
+  ⇒ᵇ-mp (holdsIn v (□ A)) (holdsIn w (□ A)) (stepT2 v w st mA) box

@@ -9,9 +9,8 @@
 -- instantiates LTL.1-Lib.Nodes at their equality test valEq (rowEq of
 -- LTL.5-States.RowFinite), which supplies ≡ᵛ, ∈ᵛ, ≢ᵛ, the hypothesis names
 -- (Closed, Inside, ...) and listFinite, and LTL.4-Semantics.Orbit at Val, which
--- supplies positions.  It is the one P-module the others open that
--- re-exports: what it re-exports is the base they all share, and no other
--- P-module re-exports Nodes or Orbit.
+-- supplies positions; both are re-exported, as the base every P-module
+-- shares.
 
 open import LTL.2-Syntax.Formula using (Formula)
 

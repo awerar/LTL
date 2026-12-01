@@ -19,6 +19,8 @@
 --
 -- globalFulfil, proved first, is where fairness enters: every eventuality
 -- pending at a position of a fair lasso is fulfilled in its forward orbit.
+-- All the lemmas are about one circuit, at the base point r of the lasso,
+-- and hold at every valid position; hintikkaStart applies them at the start.
 
 open import LTL.2-Syntax.Formula using (Formula)
 
@@ -29,59 +31,9 @@ open import LTL.5-States.Valuation P
 open import LTL.5-States.State P
 open import LTL.5-States.Step P
 open import LTL.5-States.Closure P
+open import LTL.5-States.StateGraph P using (Loop; Circuit; FairLoop)
 open import LTL.6-Countermodel.Walk P
 open import LTL.6-Countermodel.Lasso P
-
-------------------------------------------------------------------------
--- Fulfilment along the orbit
---
--- A valid position (s , rest) carries a walk from s to b, the cycle's end.
--- trailPersist along it gives either a fulfilling state among s ∷ rest, or
--- the eventuality still pending at b, where fairness finishes it.  So stem and
--- cycle need no separate cases.  Both lemmas are about a fair cycle.
-
-module _ (cy : Cycle) (fair : Fair cy) where
-
-  open Cycle cy
-
-  globalFulfil : {pos : Pos} -> ValidPos b pos
-              -> (A : Formula) -> A ∈ boxes
-              -> holdsIn (posState pos) (□ A) ≡ false
-              -> ∃[ q ∈ orbit loop pos ] holdsIn (posState q) A ≡ false
-  globalFulfil (vpos s rest wk subset) A mA pend =
-    [ onStem , onCycle ] (trailPersist A mA wk pend)
-    where
-      place : (q : Pos) -> q ∈ orbit loop (s , rest) -> {z : Val}
-           -> posState q ≡ z -> holdsIn z A ≡ false
-           -> ∃[ q' ∈ orbit loop (s , rest) ] holdsIn (posState q') A ≡ false
-      place q mq eq ez =
-        q , mq , subst (λ y -> holdsIn y A ≡ false) (sym eq) ez
-
-      -- fulfilled before b is reached
-      onStem : Fulfil A s rest
-            -> ∃[ q ∈ orbit loop (s , rest) ] holdsIn (posState q) A ≡ false
-      onStem (ful z mz ez) = fromStretch (∈-stretchStates⁻ (s , rest) mz)
-        where
-          fromStretch : (∃[ q ∈ stretch (s , rest) ] posState q ≡ z)
-                -> ∃[ q ∈ orbit loop (s , rest) ] holdsIn (posState q) A ≡ false
-          fromStretch (q , mq , eq) =
-            place q (stretch⊆orbit loop (s , rest) q mq) eq ez
-
-      -- still pending at b: fairness fulfils it on the cycle
-      onCycle : holdsIn b (□ A) ≡ false
-             -> ∃[ q ∈ orbit loop (s , rest) ] holdsIn (posState q) A ≡ false
-      onCycle pb = fromFul (fair A mA pb)
-        where
-          fromFul : Fulfil A b (stretchStates loop)
-                 -> ∃[ q ∈ orbit loop (s , rest) ] holdsIn (posState q) A ≡ false
-          fromFul (ful z mz ez) =
-            fromStretch (∈-stretchStates⁻ loop (∷-⊆ (endOnCycle cy) ⊆-refl z mz))
-            where
-              fromStretch : (∃[ q ∈ stretch loop ] posState q ≡ z)
-                    -> ∃[ q ∈ orbit loop (s , rest) ]
-                                        holdsIn (posState q) A ≡ false
-              fromStretch (q , mq , eq) =
-                place q (cycle⊆orbit loop (s , rest) q mq) eq ez
 
 ------------------------------------------------------------------------
 -- Reading (S2) off a state of Ust
@@ -93,64 +45,94 @@ module _ (cy : Cycle) (fair : Fair cy) where
         (inStates-s2 (ustInStates s m) B mb) e
 
 ------------------------------------------------------------------------
--- (T2) along the run, and its consequence at every position of an orbit
+-- The lemmas below share the fair circuit of a lasso, at r.
 
--- The lemmas below share the cycle of a lasso.
+module _ {r : Val} (c : Circuit Ust evPreds r) where
 
-module _ (cy : Cycle) where
+  private
+    lp : Loop Ust r
+    lp = Circuit.loop c
 
-  open Cycle cy
+    loop : Pos
+    loop = loopPos lp
+
+  ------------------------------------------------------------------------
+  -- Fulfilment along the orbit
+  --
+  -- A valid position (s , rest) carries a walk from s to r.  trailPersist
+  -- along it gives either a failure of A among s ∷ rest, or the eventuality
+  -- still pending at r, where circuitFair finds one on the cycle.  Both
+  -- stretches lie in the orbit, so stem and cycle need no separate cases.
+
+  globalFulfil : {pos : Pos} -> ValidPos r pos
+              -> (A : Formula) -> A ∈ boxes
+              -> holdsIn (posState pos) (□ A) ≡ false
+              -> ∃[ q ∈ orbit loop pos ] holdsIn (posState q) A ≡ false
+  globalFulfil (vpos s rest wk subset) A mA pend =
+    [ onOrbit (s , rest) (stretch⊆orbit loop (s , rest))
+    , (λ pr -> onOrbit loop (cycle⊆orbit loop (s , rest)) (circuitFair c A mA pr)) ]
+      (trailPersist A mA wk pend)
+    where
+      -- a state of a stretch inside the orbit, where A fails, is a witness
+      onOrbit : (p : Pos) -> stretch p ⊆ orbit loop (s , rest)
+             -> (∃[ z ∈ stretchStates p ] holdsIn z A ≡ false)
+             -> ∃[ q ∈ orbit loop (s , rest) ] holdsIn (posState q) A ≡ false
+      onOrbit p inOrbit (z , mz , ez) with ∈-stretchStates⁻ p mz
+      ... | q , mq , refl = q , inOrbit q mq , ez
+
+  ------------------------------------------------------------------------
+  -- (T2) along the run, and its consequence at every position of an orbit
 
   □Along : (B : Formula) -> B ∈ boxes
-        -> (pos : Pos) (t : Nat) -> ValidPos b pos
+        -> (pos : Pos) (t : Nat) -> ValidPos r pos
         -> holdsIn (posState pos) (□ B) ≡ true
         -> holdsIn (posState (posIter loop pos t)) (□ B) ≡ true
   □Along B mb pos zero    vp e = e
   □Along B mb pos (suc t) vp e =
     carry (posState (posIter loop pos t)) (posState (posIter loop pos (suc t)))
-          B mb (snd (posStep cy (posIterValid cy pos t vp)))
+          B mb (snd (posStep lp (posIterValid lp pos t vp)))
           (□Along B mb pos t vp e)
 
   □True : (B : Formula) -> B ∈ boxes
-       -> (pos q : Pos) -> ValidPos b pos -> q ∈ orbit loop pos
+       -> (pos q : Pos) -> ValidPos r pos -> q ∈ orbit loop pos
        -> holdsIn (posState pos) (□ B) ≡ true
        -> holdsIn (posState q) B ≡ true
   □True B mb pos q vp m e =
-    orbit-all loop (λ r -> holdsIn (posState r) B ≡ true) pos
+    orbit-all loop (λ p -> holdsIn (posState p) B ≡ true) pos
       (λ t -> □S2 (posState (posIter loop pos t))
-                  (posIn b (posIterValid cy pos t vp))
+                  (posIn r (posIterValid lp pos t vp))
                   B mb (□Along B mb pos t vp e))
       q m
 
   ------------------------------------------------------------------------
   -- Hintikka's lemma
 
-  hintikka : Fair cy -> (A : Formula) -> A ∈ sub P
-          -> (pos : Pos) -> ValidPos b pos
+  hintikka : (A : Formula) -> A ∈ sub P
+          -> (pos : Pos) -> ValidPos r pos
           -> holdsIn (posState pos) A ≡ evalAt loop A pos
 
-  hintikka fair (var n) mA pos vp = refl
+  hintikka (var n) mA pos vp = refl
 
-  hintikka fair (¬ B) mA pos vp =
-    cong ¬ᵇ_ (hintikka fair B (sub-¬ P mA) pos vp)
+  hintikka (¬ B) mA pos vp =
+    cong ¬ᵇ_ (hintikka B (sub-¬ P mA) pos vp)
 
-  hintikka fair (B ⇒ C) mA pos vp =
-    cong₂ _⇒ᵇ_ (hintikka fair B (sub-⇒L P mA) pos vp)
-               (hintikka fair C (sub-⇒R P mA) pos vp)
+  hintikka (B ⇒ C) mA pos vp =
+    cong₂ _⇒ᵇ_ (hintikka B (sub-⇒L P mA) pos vp)
+               (hintikka C (sub-⇒R P mA) pos vp)
 
-  hintikka fair (○ B) mA pos vp =
+  hintikka (○ B) mA pos vp =
     trans (⇔ᵇ-sound (holdsIn (posState pos) (○ B))
                     (holdsIn (posState (nextPos loop pos)) B)
                     (stepT1 (posState pos) (posState (nextPos loop pos))
-                            (snd (posStep cy vp)) (nextIn mA)))
-          (hintikka fair B (sub-○ P mA)
-                    (nextPos loop pos) (fst (posStep cy vp)))
+                            (snd (posStep lp vp)) (nextIn mA)))
+          (hintikka B (sub-○ P mA)
+                    (nextPos loop pos) (fst (posStep lp vp)))
 
-  hintikka fair (□ B) mA pos vp = by□
+  hintikka (□ B) mA pos vp = by□
     where
-      ih : (q : Pos) -> ValidPos b q
+      ih : (q : Pos) -> ValidPos r q
         -> holdsIn (posState q) B ≡ evalAt loop B q
-      ih q vq = hintikka fair B (sub-□ P mA) q vq
+      ih q vq = hintikka B (sub-□ P mA) q vq
 
       -- □ B holds: (T2) carries it, (S2) delivers B at every stage
       □Holds : holdsIn (posState pos) (□ B) ≡ true
@@ -160,36 +142,30 @@ module _ (cy : Cycle) where
         where
           atQ : ∀[ q ∈ orbit loop pos ] evalAt loop B q ≡ true
           atQ q m =
-            trans (sym (ih q (orbitValid cy pos q vp m)))
+            trans (sym (ih q (orbitValid lp pos q vp m)))
                   (□True B (boxIn mA) pos q vp m e)
 
       -- □ B fails: globalFulfil supplies the false conjunct
-      allFalse : holdsIn (posState pos) (□ B) ≡ false
-              -> evalAt loop (□ B) pos ≡ false
-      allFalse e =
-        fromGF (globalFulfil cy fair vp B (boxIn mA) e)
+      □Fails : holdsIn (posState pos) (□ B) ≡ false
+            -> evalAt loop (□ B) pos ≡ false
+      □Fails e =
+        fromGF (globalFulfil vp B (boxIn mA) e)
         where
           fromGF : (∃[ q ∈ orbit loop pos ] holdsIn (posState q) B ≡ false)
                 -> evalAt loop (□ B) pos ≡ false
           fromGF (q , mq , eq) =
             eval□-false-intro loop B pos
-              (q , mq , trans (sym (ih q (orbitValid cy pos q vp mq))) eq)
+              (q , mq , trans (sym (ih q (orbitValid lp pos q vp mq))) eq)
 
       by□ : holdsIn (posState pos) (□ B) ≡ evalAt loop (□ B) pos
       by□ with holdsIn (posState pos) (□ B) in e
       ... | true  = sym (□Holds e)
-      ... | false = sym (allFalse e)
+      ... | false = sym (□Fails e)
 
 ------------------------------------------------------------------------
--- Hintikka's lemma on a lasso, at every stage and at the start
+-- Hintikka's lemma on a lasso, at its start
 
-hintikkaLasso : (v0 : Val) (l : Lasso v0) (A : Formula) -> A ∈ sub P
-       -> (i : Nat) -> holdsIn (stateAt v0 l i) A ≡ eval v0 l A i
-hintikkaLasso v0 (mkLasso cy fair rest sv) A mA i =
-  hintikka cy fair A mA (posIter (Cycle.loop cy) (v0 , rest) i)
-           (posIterValid cy (v0 , rest) i sv)
-
-hintikkaStart : (v0 : Val) (l : Lasso v0) -> ∀[ A ∈ sub P ]
-            holdsIn v0 A ≡ eval v0 l A 0
-hintikkaStart v0 (mkLasso cy fair rest sv) A mA =
-  hintikka cy fair A mA (v0 , rest) sv
+hintikkaStart : (v0 : Val) -> v0 ∈ Ust -> (l : Lasso v0)
+             -> ∀[ A ∈ sub P ] holdsIn v0 A ≡ eval v0 l A 0
+hintikkaStart v0 mv0 l A mA =
+  hintikka (FairLoop.fairCircuit l) A mA (v0 , lassoRest l) (startValid mv0 l)

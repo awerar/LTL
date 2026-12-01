@@ -2,11 +2,12 @@
 
 -- LTL.5-States.StepLemma -- the step lemma:
 --
---   stepLemma : ⊢ (chi v) ⇒ ○ (beta (succs allStates v))
+--   stepLemma : ⊢ (chi v) ⇒ ○ (beta (outs allStates v))
 --
 -- State completeness and (D1) give ⊢ ○ (beta allStates), hence a disjunction
 -- of ○ chi_w by (D4); the w that are not successors of v are refuted and
--- dropped; (D4) carries the rest back under a single ○.  The refutations use
+-- dropped; (D4) carries the rest back under a single ○.  The successors of
+-- v inside allStates are  outs allStates v  of the state graph.  The refutations use
 -- the conjunction  (chi v) ∧ ○ (chi w)  as antecedent, so every case sits
 -- at one level where ∧Fst and ∧Snd give both halves.
 
@@ -18,8 +19,9 @@ open import LTL.5-States.Common
 open import LTL.5-States.Valuation P
 open import LTL.5-States.State P
 open import LTL.5-States.Step P
+open import LTL.5-States.StateGraph P using (outs)
 open import LTL.5-States.CompletePC P
-open import LTL.5-States.Taut using (tautProj)
+open import LTL.5-States.Taut P using (tautProj)
 
 ------------------------------------------------------------------------
 -- The literal of any subformula, out of chi.  Every refutation of a state
@@ -28,7 +30,7 @@ open import LTL.5-States.Taut using (tautProj)
 -- pc node (tautProj) rather than a projection.
 
 chiProj : (v : Val) -> ∀ⁱ[ A ∈ sub P ] ⊢ (chi v) ⇒ (litOf v A)
-chiProj v m = pcTaut (tautProj P v m)
+chiProj v m = pcTaut (tautProj v m)
 
 ------------------------------------------------------------------------
 -- Refuting a non-successor
@@ -112,30 +114,32 @@ badSucc : (v w : Val)
 badSucc v w e = mp dne (notSucc v w e)
 
 ------------------------------------------------------------------------
--- Dropping the non-successors under the antecedent chi v
+-- Dropping the non-successors under an antecedent R (chi v, at the use).
+-- Recall that  ⋁ (C ∷ Cs)  is  ¬ C ⇒ ⋁ Cs , so each disjunct ○ (chi w) of
+-- the list is met as the antecedent  ¬ ○ (chi w)  of the rest.
 
-filter⇒ : (v : Val) (Q : Formula) (ws : List Val)
-       -> ((w : Val) -> step v w ≡ false -> ⊢ Q ⇒ ¬ ○ (chi w))
-       -> ⊢ Q ⇒ ⋁ (map ○_ (map chi ws))
+filter⇒ : (v : Val) (R : Formula) (ws : List Val)
+       -> ((w : Val) -> step v w ≡ false -> ⊢ R ⇒ ¬ ○ (chi w))
+       -> ⊢ R ⇒ ⋁ (map ○_ (map chi ws))
                 ⇒ ⋁ (map ○_ (map chi
                          (filter (step v) ws)))
-filter⇒ v Q []       bad = liftP ⇒Refl
-filter⇒ v Q (w ∷ ws) bad with step v w in e
--- kept: compose under the same antecedent ¬ ○ (chi w)
+filter⇒ v R []       bad = liftP ⇒Refl
+filter⇒ v R (w ∷ ws) bad with step v w in e
+-- kept: both sides start with the antecedent ¬ ○ (chi w); compose under it
 ... | true  =
-  mpU (liftP p2) (⇒Trans (filter⇒ v Q ws bad) p1)
--- dropped: ¬ ○ (chi w) is available, so that antecedent can be discharged
+  mpU (liftP p2) (⇒Trans (filter⇒ v R ws bad) p1)
+-- dropped: R gives ¬ ○ (chi w), which discharges the left side's antecedent
 ... | false =
   ⇒TransU (⇒Trans (bad w e) (⇒Swap ⇒Refl))
-          (filter⇒ v Q ws bad)
+          (filter⇒ v R ws bad)
 
 ------------------------------------------------------------------------
 -- The step lemma
 
-stepLemma : (v : Val) -> ⊢ (chi v) ⇒ ○ (beta (succs allStates v))
+stepLemma : (v : Val) -> ⊢ (chi v) ⇒ ○ (beta (outs allStates v))
 stepLemma v =
   ⇒Trans (mpU (filter⇒ v (chi v) allStates (badSucc v)) start)
-           (○⋁Join (map chi (succs allStates v)))
+           (○⋁Join (map chi (outs allStates v)))
   where
 
     start : ⊢ (chi v) ⇒ ⋁ (map ○_ (map chi allStates))

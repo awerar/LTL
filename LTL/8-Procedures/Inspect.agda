@@ -19,11 +19,11 @@ open import LTL.6-Countermodel.Lasso
 
 -- The states after the start: the stem followed by the cycle (see cmShape).
 cmRest : (Q : Formula) -> LassoCountermodel Q -> List (Val (¬ Q))
-cmRest Q c = Lasso.rest (LassoCountermodel.lasso c)
+cmRest Q c = lassoRest (¬ Q) (LassoCountermodel.lasso c)
 
 -- The states of the cycle, which the run repeats forever.
 cmCycle : (Q : Formula) -> LassoCountermodel Q -> List (Val (¬ Q))
-cmCycle Q c = stretchStates (¬ Q) (Lasso.loop (LassoCountermodel.lasso c))
+cmCycle Q c = stretchStates (¬ Q) (lassoLoop (¬ Q) (LassoCountermodel.lasso c))
 
 ------------------------------------------------------------------------
 -- Looking at a derivation.  One pass over the tree counts the nodes, and how

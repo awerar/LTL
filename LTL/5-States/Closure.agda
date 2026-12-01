@@ -6,16 +6,16 @@
 -- state completeness.  The searches are computed, so they run on a smaller
 -- set Ust with three properties:
 --
---   ustInAllStates      every member is a state;
---   ustSeed    every state containing P is a member;
---   ustClosed  the successors of a member are members.
+--   ustInStates  every member is a state;
+--   ustSeed      every state containing P is a member;
+--   ustClosed    the successors of a member are members.
 --
 -- ustClosed lets a refutation of u use all state-successors of u; ustSeed lets
 -- a state outside Ust be disposed of without the search, since it cannot
 -- contain P.
 --
 -- Ust is the successor closure of the states containing P, by the growing
--- search of LTL.1-Lib.Graph over allStates.  That search GROWS its
+-- search closure of the state graph (LTL.5-States.StateGraph) over allStates.  That search GROWS its
 -- accumulator, so it recurses on a Finiteᵛ proof rather than a length: the
 -- states are a finite set (statesFinite), and allStates lies in it.
 
@@ -28,10 +28,7 @@ open import LTL.5-States.Valuation P
 open import LTL.5-States.RowFinite using (subsetsFinite)
 open import LTL.5-States.State P
 open import LTL.5-States.Step P
-
--- The growing search, at the edge test step.  LTL.6-Countermodel.Walk makes
--- the application the other P-modules see; this one stays private.
-open import LTL.1-Lib.Graph valEq step
+open import LTL.5-States.StateGraph P
   using (closure; closureIn; closureSeed; closureClosed)
 
 ------------------------------------------------------------------------
