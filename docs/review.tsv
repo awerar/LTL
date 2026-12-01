@@ -310,6 +310,7 @@ LTL.3-Rules.PropList.AllInto	d37587a59cd1	2026-11-27
 LTL.3-Rules.PropList.allInto-map	b30f7ec4252d	2026-11-27	
 LTL.3-Rules.PropList.caseU	8d394216e594	2026-11-27	
 LTL.3-Rules.PropList.mpU2	18789404f410	2026-11-27	
+LTL.3-Rules.PropList.refute	f3745469b460	2026-11-30	
 LTL.3-Rules.PropList.¬IntroU	6b5c6f7b7e48	2026-11-27	
 LTL.3-Rules.PropList.∧Fst	14574f289b8b	2026-11-27	
 LTL.3-Rules.PropList.∧Pair	5c31f2587cb5	2026-11-27	
@@ -321,6 +322,7 @@ LTL.3-Rules.Temporal.expConv	f88b7b93f0f5	2026-11-27
 LTL.3-Rules.Temporal.indRule	b1d2fad913f5	2026-11-27	
 LTL.3-Rules.Temporal.linBwd	1f01bf0f3ce1	2026-11-27	
 LTL.3-Rules.Temporal.linFwd	450c42e17279	2026-11-27	
+LTL.3-Rules.Temporal.refute○	c5092d9f1cc8	2026-11-30	
 LTL.3-Rules.Temporal.□Elim	b56bbe0759bc	2026-11-27	
 LTL.3-Rules.Temporal.□Mono	1344a8d61afb	2026-11-27	
 LTL.3-Rules.Temporal.□○	b72bb41bd704	2026-11-27	
@@ -367,6 +369,15 @@ LTL.4-Semantics.OrbitEval.expSound	04aa9a6552fb	2026-11-23
 LTL.4-Semantics.OrbitEval.indSound	3bf527d65343	2026-11-23	
 LTL.4-Semantics.OrbitEval.k□Sound	c557097c8ae9	2026-11-23	
 LTL.4-Semantics.OrbitEval.sound	a60e619d0122	2026-11-24	
+LTL.5-States.Closure.Ust	817d3e6427e1	2026-11-30	
+LTL.5-States.Closure.allStatesAreStates	6a773808774f	2026-11-30	
+LTL.5-States.Closure.containsP	f2e0ca08d5ec	2026-11-30	
+LTL.5-States.Closure.open Graph	b4c181cf3f0d	2026-11-30	
+LTL.5-States.Closure.stateFinite	e899ef9d8a77	2026-11-30	
+LTL.5-States.Closure.ustClosed	a05d18dc749e	2026-11-30	
+LTL.5-States.Closure.ustInAllStates	22e5e37aa1f6	2026-11-30	
+LTL.5-States.Closure.ustSeed	326e801f0025	2026-11-30	
+LTL.5-States.Closure.ustState	0869cc97729c	2026-11-30	
 LTL.5-States.State.allStates	aa874c12527d	2026-11-27	
 LTL.5-States.State.beta	686d233a334d	2026-11-27	
 LTL.5-States.State.chi	c0f71fc419fc	2026-11-27	

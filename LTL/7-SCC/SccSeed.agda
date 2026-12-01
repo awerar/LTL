@@ -24,7 +24,7 @@ ustSeedTo : ∀[ w ∈ Ust ] Seeded containsP Ust w
 ustSeedTo w m =
   seededBy seed mu seedHolds (reachesInto ustClosed mu reaches)
   where
-    open Seeded (closureSeeded containsP allStates allStatesInPool stateFinite w m)
+    open Seeded (closureSeeded containsP allStates allStatesAreStates stateFinite w m)
 
     mu : seed ∈ Ust
     mu = ustSeed seedIn seedHolds

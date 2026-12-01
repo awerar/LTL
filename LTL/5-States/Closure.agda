@@ -16,8 +16,8 @@
 --
 -- Ust is the successor closure of the states containing P, by the growing
 -- search of LTL.1-Lib.Graph over allStates.  That search GROWS its
--- accumulator, so it recurses on a Finiteᵛ proof (stateFinite) rather than
--- a length.
+-- accumulator, so it recurses on a Finiteᵛ proof rather than a length: the
+-- states are a finite set (stateFinite), and allStates lies in it.
 
 open import LTL.2-Syntax.Formula using (Formula)
 
@@ -35,48 +35,40 @@ open import LTL.1-Lib.Graph valEq step
   using (closure; closureIn; closureSeed; closureClosed)
 
 ------------------------------------------------------------------------
--- The successor closure of the states containing P: the growing search
--- closure of LTL.1-Lib.Graph, seeded by "contains P", over allStates.  Each
--- round adds a new valuation, and stateFinite says that cannot go on
--- forever.  Its pool is every valuation, so allStates lies in it trivially
--- (allStatesInPool).
+-- The pool of the search: the states.  Each round picks a new one, and
+-- stateFinite says that cannot go on forever; every set of rows is finite
+-- (LTL.5-States.RowFinite), so this is the guarded proof at isState.
 
-anyVal : Pred
-anyVal v = true
+stateFinite : Finiteᵛ isState
+stateFinite = guardedRowFinite (atoms P) isState
 
-stateFinite : Finiteᵛ anyVal
-stateFinite = guardedRowFinite (atoms P) anyVal
+-- Named rather than applied inline: giving filter-prop its list argument
+-- against the folded  allStates  keeps the elaborator from unfolding Ust.
+
+allStatesAreStates : All isState allStates
+allStatesAreStates v m = filter-prop isState (rows (atoms P)) v m
 
 containsP : Val -> Bool
 containsP v = holdsIn v P
-
-allStatesInPool : All anyVal allStates
-allStatesInPool x m = refl
 
 -- Ust P: the successor closure of the states that contain P.  Every search
 -- runs on it.
 
 Ust : Subgraph
-Ust = closure containsP allStates allStatesInPool stateFinite
+Ust = closure containsP allStates allStatesAreStates stateFinite
 
 ustInAllStates : ∀ⁱ[ v ∈ Ust ] v ∈ allStates
-ustInAllStates {v} m = closureIn containsP allStates allStatesInPool stateFinite v m
-
--- Named rather than applied inline: giving filter-prop its list argument
--- against the folded  allStates  keeps the elaborator from unfolding Ust.
-
-allStatesAreStates : ∀ⁱ[ v ∈ allStates ] isState v ≡ true
-allStatesAreStates {v} m = filter-prop isState (rows (atoms P)) v m
+ustInAllStates {v} m = closureIn containsP allStates allStatesAreStates stateFinite v m
 
 -- Every member is a state, so (S2) can be read off it.
 
-ustState : ∀ⁱ[ v ∈ Ust ] isState v ≡ true
-ustState m = allStatesAreStates (ustInAllStates m)
+ustState : ∀ⁱ[ v ∈ Ust ] v ∈ᵖ isState
+ustState {v} m = allStatesAreStates v (ustInAllStates m)
 
 ustSeed : {v : Val}
        -> v ∈ allStates -> holdsIn v P ≡ true -> v ∈ Ust
-ustSeed m e = closureSeed containsP allStates allStatesInPool stateFinite m e
+ustSeed m e = closureSeed containsP allStates allStatesAreStates stateFinite m e
 
 ustClosed : Closed[ step ▷ allStates ] Ust
 ustClosed mv mw st =
-  closureClosed containsP allStates allStatesInPool stateFinite mv mw st
+  closureClosed containsP allStates allStatesAreStates stateFinite mv mw st

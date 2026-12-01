@@ -53,10 +53,11 @@ derivation or a certified finite lasso countermodel.
   `∀[ x ∈ C ] (H -> B)` (as in `Closed`, `Fair`); a definition's own
   telescope with more premises stays written out. Elements that are private
   variables have no binder to replace. `x ∈ᵖ E`, `x ∉ᵖ E` and `∀[ x ∈ᵖ E ]` are
-  for predicates that the code treats as sets: pools and their `∩ ∪ ⁻¹ ⊆ᵖ`,
+  for predicates that the code treats as sets: pools and their `∩ ∪ ⁻¹ ⊆ᵖ`
+  (`isState`, the pool of `Ust`'s search),
   `Apart x`, fairness sets (`fs`, `evPred A`, `None f C`), and the generic
   test of `filter`/`any`/`all`; a named test only ever evaluated at a point
-  (`isState v`, `hasOut ws x`, `missing acc x`, `evalAt A q`) is written
+  (`hasOut ws x`, `missing acc x`, `evalAt A q`) is written
   `… ≡ true`.
   Boolean-valued operators carry a superscript naming their domain:
   connectives `∧ᵇ ∨ᵇ ¬ᵇ ⇒ᵇ ⇔ᵇ ≢ᵇ` on Bool (the plain symbols are the LTL
