@@ -20,6 +20,10 @@ implemented.**
   ([LaTeX](docs/m4.tex)): the state-elimination argument.
 - [The SCC decision procedure](docs/m5.pdf)
   ([LaTeX](docs/m5.tex)): the graph certificate argument and comparison.
+- [The shape of the proof](docs/proof-shape.pdf)
+  ([LaTeX](docs/proof-shape.tex)): how the Agda proof is put together, read
+  top down from the specification, and where it differs from the two notes
+  above.
 - [LTL/Statement.agda](LTL/Statement.agda): the specification, a small
   hand-checked module stating the LTL semantics and what a decision procedure
   must prove. [LTL/8-Procedures/Correct.agda](LTL/8-Procedures/Correct.agda) proves it for the

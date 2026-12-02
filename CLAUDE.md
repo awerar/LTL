@@ -171,6 +171,10 @@ derivation or a certified finite lasso countermodel.
   (§2), elimination (§3), extraction Thm 4.1 (§4), lasso branch (§5),
   decidability Thm 6.1 (§6).
 - `docs/m5.tex` — SCC / fair-graph certificate procedure and comparison with m4.
+- `docs/proof-shape.tex` — the proof as the code has it, top down from
+  `Statement`: reduction to `decide`, states, the graph theorem, the two
+  branches, and the differences from m4/m5. Build with `lualatex` (Unicode
+  Agda names); update it when a name it cites changes.
 - `docs/methodology.md` — how the project is worked on, and how AI is used.
 
 ## Module index (`LTL/`, in dependency order)
