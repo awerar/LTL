@@ -159,7 +159,7 @@ scc-◇P = refl
 -- LTL.8-Procedures.Decide
 
 -- Ben-Ari's formula and  □ p ⇒ □ ○ p  are valid: the answer is a derivation.
--- Both derivations are produced, so the search, certAll, extractR1 and
+-- Both derivations are produced, so the search, certBlocks, extractR1 and
 -- extractBlock all run.
 
 decide-benAri : isProof (decide benAri) ≡ true
@@ -174,14 +174,14 @@ decide-bnb = refl
 bnbProof : ⊢ bnb
 bnbProof = proofFrom (decide bnb) refl
 
--- The certificates are short.  For (S),  □ p ⇒ p , the derivation has 55
--- constructors, 5 of them pc nodes: state completeness is one pc node and one
--- modus ponens per eventuality (stateCompletePC), (L5) over the states one
--- more (betaElimPC), and each state is one pc node or a refutation.
+-- The certificates are short.  For (S),  □ p ⇒ p , Ust (¬ (□ p ⇒ p)) is
+-- empty, so the derivation is the closing pc node (closePC) with its one
+-- state instance discharged by □Elim, then double negation: 9
+-- constructors, 4 of them pc nodes.
 
 axT-size : derivSize (proofFrom (decide (□ var zero ⇒ var zero)) refl)
            ∷ derivPC (proofFrom (decide (□ var zero ⇒ var zero)) refl)
-           ∷ [] ≡ 55 ∷ 5 ∷ []
+           ∷ [] ≡ 9 ∷ 4 ∷ []
 axT-size = refl
 
 -- ◇ p is not valid, and the answer is a lasso.  The procedure runs on
@@ -283,10 +283,11 @@ c5-q = refl
 ------------------------------------------------------------------------
 -- LTL.Pretty
 
--- The printer on the identity (L1), on the abbreviations, and on a
--- countermodel.
+-- The printer on the identity p ⇒ p derived from (P1) and (P2) (the
+-- combinator SKK), on the abbreviations, and on a countermodel.
 
-pretty-identity : renderDeriv (⇒Refl {var zero}) ≡
+pretty-identity : renderDeriv (mp (mp p2 (p1 {var zero} {var zero ⇒ var zero}))
+                                  (p1 {var zero} {var zero})) ≡
   "⊢ p ⇒ p\n\n1  P2       (p ⇒ (p ⇒ p) ⇒ p) ⇒ (p ⇒ p ⇒ p) ⇒ p ⇒ p\n2  P1       p ⇒ (p ⇒ p) ⇒ p\n3  MP 1, 2  (p ⇒ p ⇒ p) ⇒ p ⇒ p\n4  P1       p ⇒ p ⇒ p\n5  MP 3, 4  p ⇒ p\n"
 pretty-identity = refl
 

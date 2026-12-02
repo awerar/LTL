@@ -10,8 +10,8 @@
 -- "□ A at the successor"; the state condition is the remaining half
 -- (LTL.5-States.State).  Keeping them here lets
 -- sub P stand in for a closure, and makes persistence hold by definition.
--- Each condition runs over its own list (nexts, boxes), so a failed
--- step names the condition and formula that failed (StepFails).
+-- Each condition runs over its own list (nexts, boxes); what they demand
+-- of a successor is read off as literals (nextDemand, boxDemand).
 
 open import LTL.2-Syntax.Formula using (Formula)
 
@@ -68,33 +68,29 @@ stepT3 v w A m st =
   all-true (t3At v w) boxes
            (snd (∧ᵇ-split (t2All v w) (t3All v w) (stepT23 v w st))) A m
 
--- A failed step fails one condition at one formula.
+------------------------------------------------------------------------
+-- What a step from v demands of its successor, as literals: the step lemma
+-- (LTL.5-States.StepLemma) derives each under ○, and any state meeting
+-- them all is a successor (stepDemands, LTL.5-States.Taut).
+--
+--   (T1)       for B in nexts, B with the bit of ○ B at v;
+--   (T2), (T3) for A in boxes, □ A with its bit at v, unless both □ A and A
+--              fail at v (demandedBoxes), where neither condition applies.
 
-data StepFails (v w : Val) : Set where
-  failsT1 : (B : Formula) -> B ∈ nexts         -> t1At v w B ≡ false -> StepFails v w
-  failsT2 : (A : Formula) -> A ∈ boxes -> t2At v w A ≡ false -> StepFails v w
-  failsT3 : (A : Formula) -> A ∈ boxes -> t3At v w A ≡ false -> StepFails v w
+nextDemand : Val -> Formula -> Formula
+nextDemand v B = lit B (holdsIn v (○ B))
 
-stepFails : (v w : Val) -> step v w ≡ false -> StepFails v w
-stepFails v w e =
-  [ (λ e1 -> fromT1 (all-false (t1At v w) nexts e1))
-  , (λ e23 -> [ (λ e2 -> fromT2 (all-false (t2At v w) boxes e2))
-              , (λ e3 -> fromT3 (all-false (t3At v w) boxes e3))
-              ] (∧ᵇ-false (t2All v w) (t3All v w) e23))
-  ] (∧ᵇ-false (t1All v w) (t2All v w ∧ᵇ t3All v w) e)
-  where
-    fromT1 : (∃[ B ∈ nexts ] t1At v w B ≡ false) -> StepFails v w
-    fromT1 (B , m , q) = failsT1 B m q
+boxDemanded : Val -> Formula -> Bool
+boxDemanded v A = holdsIn v (□ A) ∨ᵇ holdsIn v A
 
-    fromT2 : (∃[ A ∈ boxes ] t2At v w A ≡ false) -> StepFails v w
-    fromT2 (A , m , q) = failsT2 A m q
+demandedBoxes : Val -> List Formula
+demandedBoxes v = filter (boxDemanded v) boxes
 
-    fromT3 : (∃[ A ∈ boxes ] t3At v w A ≡ false) -> StepFails v w
-    fromT3 (A , m , q) = failsT3 A m q
+boxDemand : Val -> Formula -> Formula
+boxDemand v A = lit (□ A) (holdsIn v (□ A))
 
 ------------------------------------------------------------------------
--- (T2), read off.  The step lemma uses it to refute a successor dropping a
--- box, and Hintikka's lemma to carry  □ A  along a run.  (T3), read off the
+-- (T2), read off.  Hintikka's lemma uses it to carry  □ A  along a run.  (T3), read off the
 -- same way, is persistence of an eventuality (LTL.5-States.Eventuality).
 
 carry : (v w : Val) (A : Formula)

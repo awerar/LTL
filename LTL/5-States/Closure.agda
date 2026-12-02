@@ -2,9 +2,8 @@
 
 -- LTL.5-States.Closure -- Ust P, the set of states the searches explore.
 --
--- allStates is what the derivations quantify over: ⊢ beta allStates is
--- state completeness.  The searches are computed, so they run on a smaller
--- set Ust with three properties:
+-- allStates is every state.  The searches are computed, so they run on a
+-- smaller set Ust with three properties:
 --
 --   ustInStates  every member is a state;
 --   ustSeed      every state containing P is a member;

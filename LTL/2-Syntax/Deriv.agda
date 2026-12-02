@@ -10,9 +10,10 @@
 -- the decidable test isTaut (isTaut-sound, through pcTaut), and soundness reads
 -- it back at one compositional reading (tautologyHolds).
 --
--- Propositional reasoning uses (P1)-(P3), so everything in LTL.3-Rules is
--- derived without (PC).  (PC) is used only by LTL.5-States.CompletePC and
--- LTL.8-Procedures.Decide, where it keeps the certificates short.
+-- (PC) is what keeps the generated derivations short: every propositional
+-- step is one pc node, at an instance of a scheme (pcScheme) or at a
+-- tautology about chi and beta (LTL.5-States.Taut), and only the temporal
+-- axioms and rules appear as themselves.
 
 module LTL.2-Syntax.Deriv where
 
@@ -30,6 +31,14 @@ open S public
 
 pcTaut : {A : Formula} -> isTaut A ≡ true -> ⊢ A
 pcTaut {A} e = pc (isTaut-sound A e)
+
+-- (PC) at an instance of a scheme S (LTL.2-Syntax.Skel): S is checked once,
+-- and the instance is one pc node.  Every propositional rule of
+-- LTL.3-Rules.Prop is one, with S checked by refl.
+
+pcScheme : (σ : List Formula) (S : Formula) -> isTaut S ≡ true
+        -> ⊢ instantiate σ S
+pcScheme σ S e = pc (instantiate-taut σ S (isTaut-sound S e))
 
 -- A Tautology is true under any reading f compositional on ¬ and ⇒, since
 -- f is its own evalSkel.

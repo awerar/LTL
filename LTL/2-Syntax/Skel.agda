@@ -225,3 +225,31 @@ isTaut-sound A e ρ =
 isTaut-complete : (A : Formula) -> Tautology A -> isTaut A ≡ true
 isTaut-complete A t =
   all-intro (λ r -> evalSkel (readingOf r) A) (rows (atoms A)) (λ r m -> t (readingOf r))
+
+------------------------------------------------------------------------
+-- Schemes.  A scheme is a formula over the variables var 0, var 1, ...,
+-- and instantiate σ S puts the i-th formula of σ for var i.  An instance of
+-- a tautology is a tautology: read by ρ, it is the scheme read by ρ after
+-- instantiation.  So one isTaut check of a small scheme covers all its
+-- instances (pcScheme, LTL.2-Syntax.Deriv).
+
+instantiate : List Formula -> Formula -> Formula
+instantiate σ (var n) = nth σ n (var n)
+instantiate σ (¬ A)   = ¬ instantiate σ A
+instantiate σ (A ⇒ B) = instantiate σ A ⇒ instantiate σ B
+instantiate σ (○ A)   = ○ instantiate σ A
+instantiate σ (□ A)   = □ instantiate σ A
+
+evalSkel-instantiate : (ρ : Formula -> Bool) (σ : List Formula) (A : Formula)
+                    -> evalSkel ρ (instantiate σ A)
+                     ≡ evalSkel (λ X -> evalSkel ρ (instantiate σ X)) A
+evalSkel-instantiate ρ σ (var n) = refl
+evalSkel-instantiate ρ σ (¬ A)   = cong ¬ᵇ_ (evalSkel-instantiate ρ σ A)
+evalSkel-instantiate ρ σ (A ⇒ B) =
+  cong₂ _⇒ᵇ_ (evalSkel-instantiate ρ σ A) (evalSkel-instantiate ρ σ B)
+evalSkel-instantiate ρ σ (○ A)   = refl
+evalSkel-instantiate ρ σ (□ A)   = refl
+
+instantiate-taut : (σ : List Formula) (A : Formula)
+                -> Tautology A -> Tautology (instantiate σ A)
+instantiate-taut σ A t ρ = trans (evalSkel-instantiate ρ σ A) (t _)

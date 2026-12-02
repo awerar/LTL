@@ -45,7 +45,8 @@ A ∨ B = ¬ A ⇒ B
 
 -- Signed occurrences, and conjunction and disjunction over a list: the
 -- pieces of the characteristic formula chi v (LTL.5-States.State).  The empty
--- conjunction is ⊤ and the empty disjunction is ⊥.
+-- conjunction is ⊤ and the empty disjunction is ⊥; a one-element list is its
+-- element, so a non-empty list carries no ⊤ or ⊥ at its end.
 
 lit : Formula -> Bool -> Formula
 lit A b = if b then A else ¬ A
@@ -53,12 +54,14 @@ lit A b = if b then A else ¬ A
 infix 30 ⋀_ ⋁_
 
 ⋀_ : List Formula -> Formula
-⋀ []       = ⊤
-⋀ (A ∷ As) = A ∧ ⋀ As
+⋀ []           = ⊤
+⋀ (A ∷ [])     = A
+⋀ (A ∷ B ∷ As) = A ∧ ⋀ (B ∷ As)
 
 ⋁_ : List Formula -> Formula
-⋁ []       = ⊥
-⋁ (A ∷ As) = A ∨ ⋁ As
+⋁ []           = ⊥
+⋁ (A ∷ [])     = A
+⋁ (A ∷ B ∷ As) = A ∨ ⋁ (B ∷ As)
 
 ------------------------------------------------------------------------
 -- Decidable equality.  All twenty-five cases are written out: --exact-split

@@ -299,6 +299,10 @@ refuteTrue false no = refl
 ¬ᵇ⇒ᵇ-introˡ true  b e = refl
 ¬ᵇ⇒ᵇ-introˡ false b ()
 
+¬ᵇ⇒ᵇ-true : (a b : Bool) -> ¬ᵇ a ⇒ᵇ b ≡ true -> a ≡ true ⊎ b ≡ true
+¬ᵇ⇒ᵇ-true true  b e = inl refl
+¬ᵇ⇒ᵇ-true false b e = inr e
+
 ¬ᵇ⇒ᵇ¬ᵇ-intro : (a b : Bool) -> a ≡ true -> b ≡ true -> ¬ᵇ (a ⇒ᵇ ¬ᵇ b) ≡ true
 ¬ᵇ⇒ᵇ¬ᵇ-intro true  true  ea eb = refl
 ¬ᵇ⇒ᵇ¬ᵇ-intro true  false ea ()

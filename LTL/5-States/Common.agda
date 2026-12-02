@@ -5,8 +5,8 @@
 -- The modules from LTL.5-States.State to LTL.7-SCC.SccSeed are parameterised by
 -- the formula P.  What they share that does not mention P is opened from
 -- here, so that an importer who opens them unapplied does not see a spurious
--- P argument: the derived rules (LTL.3-Rules.Temporal, with the refutation
--- lemmas refute and refute○), the skeleton lemmas behind the pc nodes
+-- P argument: the derived rules (LTL.3-Rules.Temporal, with the
+-- propositional ones of LTL.3-Rules.Prop), the skeleton lemmas behind the pc nodes
 -- (LTL.2-Syntax.SkelLemmas) and the set layer (LTL.1-Lib.ListTests,
 -- LTL.1-Lib.Subsets, LTL.1-Lib.Exhaustible).  The module only re-exports.
 -- The valuations of P, with positions over them, are LTL.5-States.Valuation,

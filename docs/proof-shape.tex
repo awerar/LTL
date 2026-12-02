@@ -327,8 +327,12 @@ unfolding into the transition relation means no closure of $\Sub(P)$ under
 $\Always A\mapsto\Next\Always A$ is needed.  (T3) is \emph{persistence}
 (\agda{persist}, in \texttt{5-States/Eventuality}): a pending eventuality
 stays pending until it is fulfilled.
-(T2) is \agda{carry}.  A failing step names the condition and formula that
-fail (\agda{StepFails}), which is what the step lemma refutes.
+(T2) is \agda{carry}.  Read from $v$, the conditions are literals demanded of
+the successor: $B$ with the bit of $\Next B$ at $v$ for $B$ in \agda{nexts}
+(\agda{nextDemand}), and $\Always A$ with its bit at $v$ for $A$ in
+\agda{boxes}, unless both $\Always A$ and $A$ fail at $v$
+(\agda{boxDemand}, \agda{demandedBoxes}).  A state is a successor of $v$
+exactly when it meets them; this is what the step lemma derives.
 
 \texttt{5-States/StateGraph} instantiates the graph layer of
 Section~\ref{sec:graph} at $G=\agda{step}$, so the successors of $v$ inside a
@@ -336,7 +340,7 @@ list $U$ are $\outs_U(v)$ (\agda{outs}\,$U$\,$v$), and $v$ is a \agda{Sink} in
 $U$ when there are none.
 
 \paragraph{The explored states} (\texttt{5-States/Closure}).
-Derivations quantify over \agda{allStates}.  The search runs on a smaller list,
+The step lemma speaks of all state-successors.  The search runs on a smaller list,
 $\Ust$ (\agda{Ust}): the states reachable by steps from a state containing
 $P$, computed by the growing search of Section~\ref{sec:graph} seeded with
 \agda{withP} (applied once, as \agda{UstSearch}).  Three properties are all
@@ -456,24 +460,26 @@ Read as data, $\Cert$ is an order of removal.  Read as a proof, it is an
 induction principle.  Write \agda{HoldsOutside}\,$R\,W$ for ``$R$ holds at every
 node not in $W$''.
 
-\begin{lemma}[\agda{certAll}]
-Let $R$ be a property of nodes, and suppose
+\begin{lemma}[\agda{certBlocks}]
+Let $R$ be a property of nodes and $S$ one of lists of nodes, with $S(C)$
+giving $R$ throughout $C$, and suppose
 \begin{itemize}
 \item[(sink)] for every $W$ and $x\in W$ with no successor in $W$: if $R$ holds
-  outside $W$ then $R(x)$;
+  outside $W$ then $S([x])$;
 \item[(block)] for every $W$, every $C$ closed under successors inside $W$ and
   every $f\in\mathit{fs}$ with no member in $C$: if $R$ holds outside $W$ then
-  $R$ holds throughout $C$.
+  $S(C)$.
 \end{itemize}
-Then from $\Cert\,\mathit{fs}\,W$ and $R$ outside $W$ follows $R$ everywhere.
+Then from $\Cert\,\mathit{fs}\,W$ and $R$ outside $W$ follow lists
+$C_1,\dots,C_k$ covering $W$, each with $S(C_i)$ (\agda{Blocks}).
 \end{lemma}
 \begin{proof}
-Induction on the certificate.  At \agda{cNil} nothing is left, so the
-hypothesis covers every node.  At \agda{cRemove}\,$t$, the reason gives $R$ on
-the removed component (\agda{removedHolds}: by (sink) at its only vertex, or by
-(block) with $C$ the component), and then $R$ holds outside
-$W\setminus\scc_W(r)$ (\agda{dropOutside}), which is the hypothesis for the
-rest of the certificate.
+Induction on the certificate.  At \agda{cNil} nothing is left to cover.  At
+\agda{cRemove}\,$t$, the reason gives a block containing the removed component
+(\agda{removedBlock}: $[r]$ by (sink), since a sink's component is $r$ alone,
+or the component by (block)), hence $R$ on the component, and then $R$ holds
+outside $W\setminus\scc_W(r)$ (\agda{dropOutside}), which is the hypothesis for
+the rest of the certificate.
 \end{proof}
 
 The two hypotheses ask only for what the refutations of
@@ -484,7 +490,7 @@ They mention no component.
 The textbook SCC argument says that an infinite path in a finite graph
 eventually stays inside one component.  Nothing of the kind is used here.  The
 negative answer is never stated as ``there is no fair path''; it is a finite
-object, and the only thing done with it is the induction of \agda{certAll}.
+object, and the only thing done with it is the induction of \agda{certBlocks}.
 That the two answers exclude each other is not proved in the graph layer at
 all: it follows, for the instance that matters, from soundness
 (\agda{cmUnderivable}, Section~\ref{sec:correct}).
@@ -533,24 +539,18 @@ for every state.
 
 \subsection*{Propositional bookkeeping, by (PC)}
 
-Three facts about $\chi$ and $\beta$ are propositional, and each is one (PC)
-node plus a few modus ponens (\texttt{5-States/CompletePC}).
+Every propositional step is one (PC) node.  The rules of
+\texttt{3-Rules/Prop} are instances of small schemes over the variables
+$a,b,c,d$ (\agda{pcScheme}: the scheme is checked once, by \agda{refl}, and an
+instance of a tautology is a tautology), closed by modus ponens.  The facts
+about $\chi$ and $\beta$ are tautologies proved under an arbitrary reading
+(\texttt{5-States/Taut}), each discharged by modus ponens
+(\texttt{5-States/CompletePC}):
 
-\begin{lemma}[State completeness, \agda{stateCompletePC}]
-$\proves\beta_{\agda{allStates}}$.
-\end{lemma}
-\begin{proof}
-The formula $(\Always A_1\to A_1)\to\cdots\to(\Always A_m\to A_m)\to
-\beta_{\agda{allStates}}$, over the $A_i$ in \agda{boxes}, is a tautology: a
-reading $\rho$ of the atoms that satisfies the premises is itself a state
-(\agda{skelRow}), and its $\chi$ is a true disjunct.  Each premise is an
-instance of $\proves\Always A\to A$ (\agda{□Elim}, from (Exp)), discharged by
-modus ponens (\agda{mpChain}).
-\end{proof}
-
-\begin{lemma}[(L5) for $\beta$: \agda{betaElimPC}, \agda{betaIntro}]
-If $\proves\chi_w\to C$ for every $w\in U$ then $\proves\beta_U\to C$; and
-$\proves\chi_w\to\beta_U$ for $w\in U$.
+\begin{lemma}[(L5) for $\beta$: \agda{betaElimPC}, \agda{betaIntro}, \agda{¬Beta}]
+If $\proves\chi_w\to C$ for every $w\in U$ then $\proves\beta_U\to C$;
+$\proves\chi_w\to\beta_U$ for $w\in U$; and if $\proves\neg\chi_w$ for every
+$w\in U$ then $\proves\neg\beta_U$.
 \end{lemma}
 
 \subsection*{The step lemma}
@@ -560,37 +560,40 @@ For every valuation $v$,
 $\ \proves\chi_v\to\Next\beta_{\outs_{\agda{allStates}}(v)}$.
 \end{lemma}
 \begin{proof}
-State completeness under $\Next$ (D1) gives $\proves\Next\beta_{\agda{allStates}}$,
-hence $\proves\bigvee_{w}\Next\chi_w$ over all states $w$ (D4,
-\agda{○⋁Split}).  For each $w$ that is not a successor of $v$,
-$\proves\neg(\chi_v\wedge\Next\chi_w)$ (\agda{notSucc}), by cases on which
-condition fails, using \agda{chiProj} on both sides:
+The successors are not enumerated.  Let $X_1,\dots,X_n$ be the state
+instances $\Always A\to A$ and the literals a step from $v$ demands.  Then
+$X_1\to\cdots\to X_n\to\beta_{\outs(v)}$ is a tautology (\agda{tautStep}): a
+reading satisfying the premises is a state (\agda{skelRow}) and a successor
+of $v$ (\agda{stepSkel}), and its $\chi$ is a true disjunct.  (D1) puts this
+one (PC) node under $\Next$, and each premise is discharged under $\Next$ by
+(K$\Next$), from $\proves\chi_v\to\Next X_i$:
 \begin{itemize}
-\item (T1) fails at $B$: $\chi_v$ gives one literal of $\Next B$ and
-  $\Next\chi_w$ the opposite one under $\Next$; (Lin) (\agda{refute○}).
-\item (T2) fails at $A$: $\chi_v\to\Always A\to\Next\Always A$ (Exp), while
-  $\Next\chi_w\to\Next\neg\Always A\to\neg\Next\Always A$ (Lin).
-\item (T3) fails at $A$: $\chi_v$ gives $A$ and $\neg\Always A$, and
-  $\Next\chi_w$ gives $\Next\Always A$; (D6) (\agda{expConv}) turns
-  $A\wedge\Next\Always A$ into $\Always A$.
+\item a state instance: (D1) on \agda{□Elim};
+\item (T1) at $B$: \agda{chiProj} gives the literal of $\Next B$, which is
+  $\Next$ of the literal of $B$, by (Lin) when negative (\agda{lit○});
+\item (T2) at $A$: $\chi_v\to\Always A\to\Next\Always A$ (Exp);
+\item (T3) at $A$: $\chi_v$ gives $\neg\Always A$ and $A$, and (D6)
+  contraposed gives $\Next\neg\Always A$ (\agda{¬□Persist}).
 \end{itemize}
-These disjuncts are dropped under the antecedent $\chi_v$ (\agda{filter⇒}),
-and (D4) collects the rest under one $\Next$ (\agda{○⋁Join}).
+The derivation grows with $\Sub(P)$, not with the number of states.
 \end{proof}
 
 The step lemma is the only place where the transition relation meets the
-proof system.  (T3) is in the transition relation precisely because its
-failure is what (D6) refutes.
+proof system.  (T3) is in the transition relation precisely because (D6)
+derives it.
 
 \subsection*{The induction}
 
-The property established by \agda{certAll} is
+The properties established by \agda{certBlocks} are
 \[
   \agda{UstRef}\,u \;:=\; u\in\Ust\ \Rightarrow\ \proves\neg\chi_u ,
   \qquad
+  \agda{BlockRef}\,C \;:=\; \proves\neg\beta_{C\cap\Ust} ,
+  \qquad
   \agda{Refuted}\,W := \agda{HoldsOutside}\;\agda{UstRef}\;W ,
 \]
-relativised to $\Ust$ because \agda{HoldsOutside} ranges over every valuation.
+relativised to $\Ust$ because \agda{HoldsOutside} ranges over every valuation;
+a refuted block refutes each of its states in $\Ust$ (\agda{fromBlock}).
 The induction starts from $\agda{Refuted}\,\Ust$, which holds vacuously
 (\agda{ustRefuted}).
 
@@ -605,61 +608,60 @@ $\proves\neg\beta_{\outs(u)}$ (\agda{¬Beta}), then
 $\proves\Next\neg\beta_{\outs(u)}$ (D1) and $\proves\neg\Next\beta_{\outs(u)}$
 (Lin), which contradicts the step lemma.  When $u$ has no state-successor at
 all, $\beta_{\outs(u)}=\bot$ and the argument is the same.
+\agda{sinkBlock} turns this into $\agda{BlockRef}\,[u]$.
 \end{proof}
 
 \begin{lemma}[Block case, \agda{extractBlock}]
-Let $C\subseteq\Ust$ be closed under successors inside $W$, let $A$ be in
-\agda{boxes}, and suppose $A\in z$ for every $z\in C$.  If $\agda{Refuted}\,W$,
-then $\proves\neg\chi_u$ for every $u\in C$ at which the eventuality
-$\neg\Always A$ is pending ($\agda{Pending}\,u\,A$).
+Let $D\subseteq\Ust$ be closed under successors inside $W$, let $A$ be in
+\agda{boxes}, and suppose that at every $z\in D$, $A\in z$ and the
+eventuality $\neg\Always A$ is pending ($\agda{Pending}\,z\,A$).  If
+$\agda{Refuted}\,W$, then $\proves\neg\beta_D$.
 \end{lemma}
 \begin{proof}
-Take the invariant $B:=\beta_C$.
+Take the invariant $B:=\beta_D$.
 \begin{itemize}
 \item[(i)] $\proves B\to A$: each $\chi_z$ gives $A$ by \agda{chiProj};
   \agda{betaElimPC}.
-\item[(ii)] $\proves B\to\Next B$: for $z\in C$, the step lemma gives
+\item[(ii)] $\proves B\to\Next B$: for $z\in D$, the step lemma gives
   $\chi_z\to\Next\beta_{\outs(z)}$.  A successor $w$ outside $W$ is refuted by
-  hypothesis (it is in $\Ust$ by \agda{ustClosed}); one inside $W$ is in $C$ by
+  hypothesis (it is in $\Ust$ by \agda{ustClosed}); one inside $W$ is in $D$ by
   closure, so $\chi_w\to B$.  Hence $\beta_{\outs(z)}\to B$, and under $\Next$
   (D2).
 \item[(iii)] $\proves B\to\Always A$: (Ind) through (D5) (\agda{indRule}) gives
   $B\to\Always B$, and (D3) with (i) gives $\Always B\to\Always A$.
 \end{itemize}
-So $\chi_u\to B\to\Always A$, while $\chi_u\to\neg\Always A$ by
-\agda{chiProj}.
+And $\proves B\to\neg\Always A$, since each $\chi_z$ gives $\neg\Always A$ by
+\agda{chiProj}; \agda{betaElimPC}.
 \end{proof}
 
-One use of (Ind) refutes every state of the block at once.  \agda{blockStep}
-adapts the lemma to \agda{certAll}'s (block) hypothesis: the missed fairness
+One use of (Ind) refutes the whole block, once.  \agda{blockStep}
+adapts the lemma to \agda{certBlocks}'s (block) hypothesis: the missed fairness
 set is read back as some $\agda{evPred}\,A$ (\agda{∈-evPreds⁻}); missing it
 gives, at each $z$, that the eventuality is pending and $A\in z$
 (\agda{evMiss}); and since
-\agda{certAll} knows nothing of $\Ust$, the block is cut down to $C\cap\Ust$,
+\agda{certBlocks} knows nothing of $\Ust$, the block is cut down to $D=C\cap\Ust$,
 which is still closed because $\Ust$ is.
 
-\begin{corollary}[\agda{ustCertRefuted}]
-A certificate $\Cert\,\agda{evPreds}\,\Ust$ gives $\proves\neg\chi_z$ for every
-$z\in\Ust$.
-\end{corollary}
+\subsection*{Closing: \agda{certRefutesP} and \agda{provableSCC}}
+
+\begin{lemma}[\at{closePC}{5-States/CompletePC}]
+If $C_1,\dots,C_k$ cover $\Ust$ and $\proves\neg\beta_{C_i\cap\Ust}$ for each
+$i$, then $\proves\neg P$.
+\end{lemma}
 \begin{proof}
-$\agda{certAll}\;\agda{evPreds}\;\agda{UstRef}\;\agda{extractR1}\;
-\agda{blockStep}$, started from \agda{ustRefuted}.
+The formula $(\Always A_1\to A_1)\to\cdots\to(\Always A_m\to A_m)\to
+\neg\beta_{C_1\cap\Ust}\to\cdots\to\neg\beta_{C_k\cap\Ust}\to\neg P$ is a
+tautology (\agda{tautClose}): a reading $\rho$ satisfying the state instances
+is a state (\agda{skelRow}); if it made $P$ true, that state would contain
+$P$, so lie in $\Ust$ (\agda{ustSeed}), so in some $C_i$, whose $\beta$ it
+makes true.  Each state instance is discharged by \agda{□Elim}
+(\agda{mpChain}), and each block by its refutation.
 \end{proof}
 
-\subsection*{Closing: \agda{provableSCC}}
-
-For every state $w$, $\proves\chi_w\to Q$ (\agda{provableEachSCC}):
-\begin{itemize}
-\item if $w\notin\Ust$, then $w$ does not contain $\neg Q$ (else
-  \agda{ustSeed} would put it in $\Ust$), so it contains $Q$, and
-  $\chi_w\to Q$ is one (PC) node (\agda{tautProj});
-\item if $w\in\Ust$, $\proves\neg\chi_w$ by the corollary, and $\neg\chi_w\to
-  \chi_w\to Q$ (\agda{¬Elim}).
-\end{itemize}
-Then $\agda{betaElimPC}$ over \agda{allStates} gives
-$\proves\beta_{\agda{allStates}}\to Q$, and state completeness gives
-$\proves Q$.  This branch never mentions a lasso.
+This is state completeness relativised to $\Ust$: no state outside $\Ust$
+appears in the derivation.  \agda{certRefutesP} applies it to the blocks of
+\agda{certBlocks}, and at $P=\neg Q$, \agda{provableSCC} concludes $\proves Q$
+by double negation.  This branch never mentions a lasso.
 
 \section{The countermodel branch: a fair circuit gives a lasso}\label{sec:lasso}
 
@@ -761,17 +763,19 @@ checked.
   (\agda{chiProj} recovers the others).
 \item \emph{(PC) is a rule.}  \texttt{m4} replaces (PC) by (P1)--(P3) and the
   schemes (L0)--(L7).  \agda{Statement}'s $\proves$ has both, and the code uses
-  (PC) for the propositional bookkeeping: state completeness (one node, not an
-  induction with (L6)), the elimination of $\beta$ (L5), \agda{chiProj}, and the
-  states outside $\Ust$ in \agda{provableSCC}.  This keeps derivations short.
+  (PC) for every propositional step: the rules of \texttt{3-Rules/Prop}, each an
+  instance of a scheme, the elimination of $\beta$ (L5), \agda{chiProj}, the
+  step lemma's successors (one node, not a refutation of each non-successor),
+  and the closing, which takes in the states outside $\Ust$ (one node, not an
+  induction with (L6)).  This keeps derivations short.
 \item \emph{No elimination procedure.}  The rounds $U_k$, the conditions
   (R1)/(R2), $U_\infty$, the extraction theorem of \texttt{m4}~\S3--4, its
   rounds and pigeonhole in \S5, and \texttt{m5}'s trap lemma and comparison
   section are not formalised.  The SCC search replaces the elimination; the
   certificate's (sink) and (block) cases are what (R1) and (R2) become.
 \item \emph{$\Ust$ instead of $\St$.}  The search runs on the states reachable
-  from a state containing $\neg Q$; derivations still quantify over all states.
-  \agda{ustSeed} handles the states outside.
+  from a state containing $\neg Q$, and so do the derivations: the states
+  outside are handled inside one tautology, by \agda{ustSeed}.
 \item \emph{The lasso branch is direct.}  \texttt{m4} builds a fulfilling lasso
   in $U_\infty$ by rounds and unwinds it into an infinite sequence; \texttt{m5}
   moves the fair lasso into $U_\infty$ by the trap lemma.  Here the
@@ -803,21 +807,23 @@ Growing search, reachability & \agda{closure}, \agda{reachable} & \texttt{1-Lib/
 Terminal component & \agda{TerminalIn}, \agda{findTerminal} & \texttt{1-Lib/FairGraph}\\
 Fair circuit / certificate & \agda{Circuit}, \agda{FairIn}, \agda{Cert} & \texttt{1-Lib/FairGraph}\\
 The graph theorem & \agda{fairOrCert} & \texttt{1-Lib/FairGraph}\\
-Certificate induction & \agda{certAll} & \texttt{1-Lib/FairGraph}\\
-Tautology test for (PC) & \agda{isTaut} & \texttt{2-Syntax/Skel}\\
-Derived rules (D1)--(D6) & \agda{○Gen}, \agda{indRule}, \agda{expConv}, \dots & \texttt{3-Rules/Temporal}\\
+Certificate induction & \agda{certBlocks} & \texttt{1-Lib/FairGraph}\\
+Tautology test for (PC), schemes & \agda{isTaut}, \agda{instantiate} & \texttt{2-Syntax/Skel}\\
+Propositional rules & \agda{⇒Trans}, \agda{refute}, \dots & \texttt{3-Rules/Prop}\\
+Derived rules (D1)--(D6) & \agda{○Gen}, \agda{indRule}, \agda{expConv}, \agda{¬□Persist}, \dots & \texttt{3-Rules/Temporal}\\
 Orbits & \agda{orbit}, \agda{orbit-split}, \agda{orbit-all} & \texttt{4-Semantics/Orbit}\\
 Soundness on lassos & \agda{sound} & \texttt{4-Semantics/OrbitEval}\\
 Valuations & \agda{Val}, \agda{holdsIn} & \texttt{5-States/Valuation}\\
 States, $\chi$, $\beta$ & \agda{isState}, \agda{chi}, \agda{beta} & \texttt{5-States/State}\\
-Transitions (T1)--(T3) & \agda{step}, \agda{carry} & \texttt{5-States/Step}\\
+Transitions (T1)--(T3) & \agda{step}, \agda{carry}, \agda{nextDemand} & \texttt{5-States/Step}\\
 Eventualities, persistence, fairness sets & \agda{Pending}, \agda{persist}, \agda{trailPersist}, \agda{evPred} & \texttt{5-States/Eventuality}\\
 Explored states & \agda{Ust}, \agda{ustSeed}, \agda{ustClosed} & \texttt{5-States/Closure}\\
-State completeness, (L5) & \agda{stateCompletePC}, \agda{betaElimPC} & \texttt{5-States/CompletePC}\\
+Tautologies about $\chi$, $\beta$ & \agda{tautStep}, \agda{tautClose} & \texttt{5-States/Taut}\\
+(L5), closing & \agda{betaElimPC}, \agda{closePC} & \texttt{5-States/CompletePC}\\
 Step lemma & \agda{stepLemma}, \agda{chiProj} & \texttt{5-States/StepLemma}\\
 Lassos & \agda{Lasso}, \agda{circuitFair} & \texttt{6-Countermodel/Lasso}\\
 Hintikka's lemma & \agda{globalFulfil}, \agda{hintikka} & \texttt{6-Countermodel/Hintikka}\\
-Refutation by certificate & \agda{extractR1}, \agda{extractBlock}, \agda{ustCertRefuted} & \texttt{7-SCC/SccExtract}\\
+Refutation by certificate & \agda{extractR1}, \agda{extractBlock}, \agda{certRefutesP} & \texttt{7-SCC/SccExtract}\\
 Seeds & \agda{ustSeedTo} & \texttt{7-SCC/SccSeed}\\
 The procedure & \agda{provableSCC}, \agda{decide} & \texttt{8-Procedures/Decide}\\
 Bridge to \agda{Statement} & \agda{⊢-valid}, \agda{toCountermodel} & \texttt{8-Procedures/Correct}\\

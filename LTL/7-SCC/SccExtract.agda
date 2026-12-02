@@ -1,26 +1,29 @@
 {-# OPTIONS --safe --without-K --exact-split #-}
 
--- LTL.7-SCC.SccExtract -- a certificate refutes every state of Ust.
+-- LTL.7-SCC.SccExtract -- a certificate refutes P.
 --
---     ustCertRefuted : Cert evPreds Ust -> ∀[ z ∈ Ust ] ⊢ ¬ (chi z)
+--     certRefutesP : Cert evPreds Ust -> ⊢ ¬ P
 --
 -- The graph search's NEGATIVE answer is a Cert: the order in which it removed
 -- the vertices, each a sink or a block (a closed component missing some
--- fairness set).  certAll turns it into an induction whose hypothesis,
--- Refuted ws, says that every state of Ust outside ws is refuted:
+-- fairness set).  certBlocks turns it into an induction whose hypothesis,
+-- Refuted ws, says that every state of Ust outside ws is refuted, and
+-- whose answer is each removed component with a refutation of its beta:
 --
 --   sink   (R1): x has no successor inside ws.  extractR1 refutes x by the
 --          step lemma, every successor lying outside ws.
 --   block  the component C misses  evPred A , i.e. at every state of C the
---          eventuality ¬ □ A is pending and A holds.  extractBlock refutes the
---          whole of C with one use of (Ind), the invariant being beta of C.
+--          eventuality ¬ □ A is pending and A holds.  extractBlock refutes
+--          beta of all of C with one use of (Ind), the invariant being beta
+--          of C.
 --
--- The hypothesis ranges over Ust, not allStates: the step lemma offers ALL
--- state-successors, and ustClosed puts those of a member of Ust back in Ust,
--- where the hypothesis applies.  certAll knows nothing of Ust, so a block is
--- intersected with Ust on the spot (D below).  provableSCC
--- (LTL.8-Procedures.Decide) turns the refutations into a derivation of Q at
--- P = ¬ Q.
+-- closePC (LTL.5-States.CompletePC) then refutes P with one pc node, the
+-- blocks covering Ust.  Each block is refuted once, as a whole, so the
+-- derivation holds one copy of each invariant.  The hypothesis ranges over
+-- Ust, not allStates: the step lemma offers ALL state-successors, and
+-- ustClosed puts those of a member of Ust back in Ust, where the hypothesis
+-- applies.  certBlocks knows nothing of Ust, so a block is intersected with
+-- Ust on the spot (D below).
 
 open import LTL.2-Syntax.Formula using (Formula)
 
@@ -38,13 +41,21 @@ open import LTL.5-States.Eventuality P
 
 ------------------------------------------------------------------------
 -- The induction hypothesis: refutability, relativised to Ust because
--- HoldsOutside covers every valuation outside ws.
+-- HoldsOutside covers every valuation outside ws.  A block is refuted as a
+-- whole, through its part in Ust, and that refutes each of its states
+-- (fromBlock).
 
 UstRef : Val -> Set
 UstRef u = u ∈ Ust -> ⊢ ¬ (chi u)
 
 Refuted : Subgraph -> Set
 Refuted ws = HoldsOutside UstRef ws
+
+BlockRef : List Val -> Set
+BlockRef C = ⊢ ¬ (beta (C ∩ˡ Ust))
+
+fromBlock : (C : List Val) -> BlockRef C -> ∀[ z ∈ C ] UstRef z
+fromBlock C r z mz mzU = modusTollens (betaIntro (C ∩ˡ Ust) (∈-∩ˡ⁺ Ust mz mzU)) r
 
 -- The base of the induction: nothing of Ust is outside Ust.
 
@@ -56,14 +67,6 @@ ustRefuted u e mu = emptyElim (∈ᵛ-false Ust u e mu)
 -- allStates; one inside ws would be an out-neighbour of u in ws, and u is a
 -- sink there.  So every disjunct of beta is refuted by the hypothesis, (D1)
 -- puts the refutation under ○, and (Lin) brings the negation out.
-
-¬Beta : (ws : List Val)
-     -> (∀[ w ∈ ws ] ⊢ ¬ (chi w))
-     -> ⊢ ¬ (beta ws)
-¬Beta ws h =
-  refute {beta ws} {⊤}
-         (liftP deriv⊤)
-         (betaElimPC ws (λ w m -> mp ¬Elim (h w m)))
 
 extractR1 : (ws : Subgraph) (u : Val) -> Sink ws u -> Refuted ws -> UstRef u
 extractR1 ws u isSink ih mu =
@@ -79,78 +82,90 @@ extractR1 ws u isSink ih mu =
                     (ustClosed mu (fst (∈-outs⁻ allStates u m))
                                   (snd (∈-outs⁻ allStates u m)))
 
-------------------------------------------------------------------------
--- The block case: in a component C, closed inside ws, with A holding at every
--- state, each u where the eventuality ¬ □ A is pending is refuted by (Ind)
--- with the invariant B = beta C:
--- (i) B ⇒ A by (L2) and (L5); (ii) B ⇒ ○ B by the step lemma, dropping the
--- successors outside ws by the induction hypothesis and keeping the rest by
--- closure; (iii) B ⇒ □ A by (Ind).
+-- certBlocks's sink hypothesis: the block [ x ].
 
-extractBlock : (ws : Subgraph) (C : List Val) -> Refuted ws
+sinkBlock : (ws : Subgraph) (x : Val) -> Sink ws x -> Refuted ws
+         -> BlockRef (x ∷ [])
+sinkBlock ws x isSink ih = ¬Beta ((x ∷ []) ∩ˡ Ust) each
+  where
+    each : ∀[ w ∈ (x ∷ []) ∩ˡ Ust ] ⊢ ¬ (chi w)
+    each w m with ∩ˡ-fst (x ∷ []) Ust w m
+    ... | here     = extractR1 ws x isSink ih (∩ˡ-snd (x ∷ []) Ust w m)
+    ... | there ()
+
+------------------------------------------------------------------------
+-- The block case: a list D, closed inside ws, where at every state A holds
+-- and the eventuality ¬ □ A is pending, is refuted by (Ind) with the
+-- invariant B = beta D:
+-- (i) B ⇒ A by (L5); (ii) B ⇒ ○ B by the step lemma, dropping the
+-- successors outside ws by the induction hypothesis and keeping the rest by
+-- closure; (iii) B ⇒ □ A by (Ind), while B ⇒ ¬ □ A by (L5).
+
+extractBlock : (ws : Subgraph) (D : List Val) -> Refuted ws
             -> (A : Formula) -> □ A ∈ sub P
-            -> C ⊆ Ust
-            -> Closed[ step ▷ allStates ∩ˡ ws ] C
-            -> (∀[ z ∈ C ] holdsIn z A ≡ true)
-            -> ∀[ u ∈ C ] (Pending u A -> ⊢ ¬ (chi u))
-extractBlock ws C ih A mbox cUst cCl cHold u mc pend = refute chi□ chi¬□
+            -> D ⊆ Ust
+            -> Closed[ step ▷ allStates ∩ˡ ws ] D
+            -> (∀[ z ∈ D ] holdsIn z A ≡ true)
+            -> (∀[ z ∈ D ] Pending z A)
+            -> ⊢ ¬ (beta D)
+extractBlock ws D ih A mbox dUst dCl dHold dPend = refute beta□ beta¬□
   where
     -- (i)
-    betaA : ⊢ (beta C) ⇒ A
-    betaA = betaElimPC C eachA
+    betaA : ⊢ (beta D) ⇒ A
+    betaA = betaElimPC D eachA
       where
-        eachA : ∀[ w ∈ C ] ⊢ (chi w) ⇒ A
-        eachA w m = subst (λ b -> ⊢ (chi w) ⇒ (lit A b)) (cHold w m)
+        eachA : ∀[ w ∈ D ] ⊢ (chi w) ⇒ A
+        eachA w m = subst (λ b -> ⊢ (chi w) ⇒ (lit A b)) (dHold w m)
                           (chiProj w (sub-□ P mbox))
 
     -- (ii)
-    intoC : ∀[ w ∈ C ] ⊢ (beta (outs allStates w)) ⇒ (beta C)
-    intoC w m = betaElimPC (outs allStates w) eachS
+    intoD : ∀[ w ∈ D ] ⊢ (beta (outs allStates w)) ⇒ (beta D)
+    intoD w m = betaElimPC (outs allStates w) eachS
       where
-        eachS : ∀[ w' ∈ outs allStates w ] ⊢ (chi w') ⇒ (beta C)
+        eachS : ∀[ w' ∈ outs allStates w ] ⊢ (chi w') ⇒ (beta D)
         eachS w' m' = by∈ᵛ
           where
             pr : w' ∈ allStates × step w w' ≡ true
             pr = ∈-outs⁻ allStates w m'
 
-            by∈ᵛ : ⊢ (chi w') ⇒ (beta C)
+            by∈ᵛ : ⊢ (chi w') ⇒ (beta D)
             by∈ᵛ with w' ∈ᵛ ws in eb
             ... | false =
-              mp ¬Elim (ih w' eb (ustClosed (cUst w m) (fst pr) (snd pr)))
+              mp ¬Elim (ih w' eb (ustClosed (dUst w m) (fst pr) (snd pr)))
             ... | true  =
-              betaIntro C (cCl m (∈-∩ˡ⁺ ws (fst pr) (∈ᵛ-sound ws w' eb)) (snd pr))
+              betaIntro D (dCl m (∈-∩ˡ⁺ ws (fst pr) (∈ᵛ-sound ws w' eb)) (snd pr))
 
-    betaNext : ⊢ (beta C) ⇒ ○ (beta C)
-    betaNext = betaElimPC C eachN
+    betaNext : ⊢ (beta D) ⇒ ○ (beta D)
+    betaNext = betaElimPC D eachN
       where
-        eachN : ∀[ w ∈ C ] ⊢ (chi w) ⇒ ○ (beta C)
-        eachN w m = ⇒Trans (stepLemma w) (○Mono (intoC w m))
+        eachN : ∀[ w ∈ D ] ⊢ (chi w) ⇒ ○ (beta D)
+        eachN w m = ⇒Trans (stepLemma w) (○Mono (intoD w m))
 
     -- (iii)
-    chi□ : ⊢ (chi u) ⇒ □ A
-    chi□ = ⇒Trans (betaIntro C mc) (⇒Trans (indRule betaNext) (□Mono betaA))
+    beta□ : ⊢ (beta D) ⇒ □ A
+    beta□ = ⇒Trans (indRule betaNext) (□Mono betaA)
 
-    chi¬□ : ⊢ (chi u) ⇒ ¬ □ A
-    chi¬□ = subst (λ b -> ⊢ (chi u) ⇒ (lit (□ A) b)) pend
-                        (chiProj u mbox)
+    beta¬□ : ⊢ (beta D) ⇒ ¬ □ A
+    beta¬□ = betaElimPC D each¬□
+      where
+        each¬□ : ∀[ u ∈ D ] ⊢ (chi u) ⇒ ¬ □ A
+        each¬□ u m = subst (λ b -> ⊢ (chi u) ⇒ (lit (□ A) b)) (dPend u m)
+                           (chiProj u mbox)
 
 ------------------------------------------------------------------------
--- certAll's block hypothesis, at R = UstRef, so that its hypothesis
--- HoldsOutside UstRef ws is Refuted ws; extractR1 is its sink hypothesis as
--- it stands.  The fairness set is read back as an eventuality
--- (∈-evPreds⁻), missing it on C gives the two hypotheses (evMiss), and the
--- component is intersected with Ust P.
+-- certBlocks's block hypothesis, at R = UstRef, so that its hypothesis
+-- HoldsOutside UstRef ws is Refuted ws.  The fairness set is read back as
+-- an eventuality (∈-evPreds⁻), missing it on C gives the two hypotheses
+-- (evMiss), and the component is intersected with Ust.
 
 blockStep : (ws : Subgraph) (C : List Val) (f : Subset Val) -> f ∈ evPreds
          -> Closed[ step ▷ ws ] C -> None f C
-         -> Refuted ws -> ∀[ z ∈ C ] UstRef z
-blockStep ws C f mf cl mis ih z mz mzU = isEvPred (∈-evPreds⁻ mf)
+         -> Refuted ws -> BlockRef C
+blockStep ws C f mf cl mis ih = isEvPred (∈-evPreds⁻ mf)
   where
-    isEvPred : (∃[ A ∈ boxes ] f ≡ evPred A)
-       -> ⊢ ¬ (chi z)
+    isEvPred : (∃[ A ∈ boxes ] f ≡ evPred A) -> BlockRef C
     isEvPred (A , mA , ef) =
-      extractBlock ws D ih A (boxSub mA) (∩ˡ-snd C Ust) dCl dHold
-                   z (∈-∩ˡ⁺ Ust mz mzU) pend
+      extractBlock ws D ih A (boxSub mA) (∩ˡ-snd C Ust) dCl dHold dPend
       where
         missA : ∀[ y ∈ C ] y ∉ˢ evPred A
         missA y my = subst (λ h -> y ∉ˢ h) ef (mis y my)
@@ -169,16 +184,19 @@ blockStep ws C f mf cl mis ih z mz mzU = isEvPred (∈-evPreds⁻ mf)
         dHold : ∀[ y ∈ D ] holdsIn y A ≡ true
         dHold y my = snd (evMiss A y (missA y (∩ˡ-fst C Ust y my)))
 
-        pend : Pending z A
-        pend = fst (evMiss A z (missA z mz))
+        dPend : ∀[ y ∈ D ] Pending y A
+        dPend y my = fst (evMiss A y (missA y (∩ˡ-fst C Ust y my)))
 
 ------------------------------------------------------------------------
--- A certificate for Ust refutes all of it.  The induction starts from
--- ustRefuted.
+-- A certificate for Ust refutes P: certBlocks, from ustRefuted, gives the
+-- removed blocks refuted and covering Ust, and closePC concludes.
 
-ustCertRefuted : Cert evPreds Ust
-              -> ∀[ z ∈ Ust ] ⊢ ¬ (chi z)
-ustCertRefuted c = certAll evPreds UstRef extractR1 blockStep c ustRefuted
+certRefutesP : Cert evPreds Ust -> ⊢ ¬ P
+certRefutesP c = closePC (fst blocks) (snd blocks)
+  where
+    blocks : Σ[ bs ∈ List RefutedBlock ] (∀[ z ∈ Ust ] ∃[ b ∈ bs ] z ∈ fst b)
+    blocks = certBlocks evPreds UstRef BlockRef fromBlock sinkBlock blockStep
+                        c ustRefuted
 
 ------------------------------------------------------------------------
 -- The search, run on the whole state set.  fairOrCert rather than fairGraph:

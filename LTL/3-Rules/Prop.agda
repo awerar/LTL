@@ -1,18 +1,15 @@
 {-# OPTIONS --safe --without-K --exact-split #-}
 
--- LTL.3-Rules.Prop -- the derived propositional rules that need no lists:
--- (L1) identity and transitivity, (L7) ¬ A ⇒ A ⇒ B, (L3) explosion, (L0)
--- ⊥ ⇒ C, double negation and contraposition.
+-- LTL.3-Rules.Prop -- the propositional rules the procedure uses: (L1)
+-- transitivity, (L7) ¬ A ⇒ A ⇒ B, double negation, conjunction, and the
+-- rules that close a refutation.
 --
--- Everything comes from (P1)-(P3) by composition.  There is no deduction
--- theorem; hypothetical reasoning works under a fixed antecedent P with
---
---     ⇒Refl : ⊢ P ⇒ P
---     liftP : ⊢ A -> ⊢ P ⇒ A
---     mpU   : ⊢ P ⇒ A ⇒ B -> ⊢ P ⇒ A -> ⊢ P ⇒ B
---
--- A trailing U in a name (mpU, ⇒TransU, ¬IntroU, caseU, mpU2) marks a rule
--- that works under such an antecedent.
+-- Each rule is one pc node at a scheme (pcScheme, LTL.2-Syntax.Deriv),
+-- closed by modus ponens against its premises: the scheme is a small
+-- formula over the variables a, b, c, d, checked by refl, and Agda reads
+-- the instance off the premises.  So a rule costs its premises and a
+-- constant, which is what keeps the generated derivations short.  liftP
+-- alone is (P1) itself.
 
 module LTL.3-Rules.Prop where
 
@@ -21,75 +18,68 @@ open import LTL.2-Syntax.Deriv public
 -- The formulas the signatures below leave implicit.
 
 private variable
-  P A B C : Formula
+  A B C D : Formula
+
+-- The variables of the schemes.
+
+private
+  a b c d : Formula
+  a = var 0
+  b = var 1
+  c = var 2
+  d = var 3
 
 ------------------------------------------------------------------------
+-- Under an antecedent
+
+-- A theorem holds under any antecedent: (P1) and modus ponens.
+liftP : ⊢ A -> ⊢ C ⇒ A
+liftP e = mp p1 e
+
 -- (L1)
-
--- I = SKK
-⇒Refl : {A : Formula} -> ⊢ A ⇒ A
-⇒Refl {A} = mp (mp p2 (p1 {A} {A ⇒ A})) (p1 {A} {A})
-
--- liftP puts a theorem under an antecedent: it is (P1) and modus ponens.
-liftP : ⊢ A -> ⊢ P ⇒ A
-liftP d = mp p1 d
-
 ⇒Trans : ⊢ A ⇒ B -> ⊢ B ⇒ C -> ⊢ A ⇒ C
-⇒Trans f g = mp (mp p2 (liftP g)) f
+⇒Trans f g =
+  mp (mp (pcScheme (_ ∷ _ ∷ _ ∷ []) ((a ⇒ b) ⇒ (b ⇒ c) ⇒ a ⇒ c) refl) f) g
+
+-- Two consequences of C, combined by a two-premise implication.
+combine : ⊢ C ⇒ A -> ⊢ C ⇒ B -> ⊢ A ⇒ B ⇒ D -> ⊢ C ⇒ D
+combine f g h =
+  mp (mp (mp (pcScheme (_ ∷ _ ∷ _ ∷ _ ∷ [])
+                       ((c ⇒ a) ⇒ (c ⇒ b) ⇒ (a ⇒ b ⇒ d) ⇒ c ⇒ d) refl) f) g) h
 
 ------------------------------------------------------------------------
--- The imp-lifting combinators.  With ⇒Refl and liftP, mpU (modus ponens
--- under the antecedent P) replaces the deduction theorem.
-
-mpU : ⊢ P ⇒ A ⇒ B -> ⊢ P ⇒ A -> ⊢ P ⇒ B
-mpU f g = mp (mp p2 f) g
-
-⇒TransU : ⊢ P ⇒ A ⇒ B -> ⊢ P ⇒ B ⇒ C
-       -> ⊢ P ⇒ A ⇒ C
-⇒TransU f g = mpU (mpU (liftP p2) (⇒Trans g p1)) f
-
-⇒Swap : {A B C : Formula}
-     -> ⊢ A ⇒ B ⇒ C -> ⊢ B ⇒ A ⇒ C
-⇒Swap {A} {B} {C} f = mpU (liftP (mp p2 f)) (p1 {B} {A})
-
-------------------------------------------------------------------------
--- (L7), then (L3)
+-- Negation
 
 -- (L7) first half; p1 is the second.  It turns a refutation ⊢ ¬ chi w into
 -- ⊢ chi w ⇒ C.
 ¬Elim : ⊢ ¬ A ⇒ A ⇒ B
-¬Elim = ⇒Trans p1 p3
+¬Elim = pcScheme (_ ∷ _ ∷ []) (¬ a ⇒ a ⇒ b) refl
 
--- (L3): from A and ¬ A, anything (compare exFalso, from ⊥).
-explode : ⊢ A ⇒ ¬ A ⇒ B
-explode = ⇒Swap ¬Elim
+dne : ⊢ ¬ ¬ A ⇒ A
+dne = pcScheme (_ ∷ []) (¬ ¬ a ⇒ a) refl
 
-------------------------------------------------------------------------
--- ⊤ and ⊥
+-- A formula that implies both B and ¬ B is refuted.
+refute : ⊢ C ⇒ B -> ⊢ C ⇒ ¬ B -> ⊢ ¬ C
+refute f g =
+  mp (mp (pcScheme (_ ∷ _ ∷ []) ((a ⇒ b) ⇒ (a ⇒ ¬ b) ⇒ ¬ a) refl) f) g
 
-deriv⊤ : ⊢ ⊤
-deriv⊤ = ⇒Refl
+-- A formula that implies its own negation is refuted.
+¬Intro : ⊢ A ⇒ ¬ A -> ⊢ ¬ A
+¬Intro f = mp (pcScheme (_ ∷ []) ((a ⇒ ¬ a) ⇒ ¬ a) refl) f
 
--- Double negation: dne eliminates it, dni introduces it.  Under  ¬ ¬ A  we
--- have  ¬ A ⇒ ¬ ⊤  by ¬Elim, hence  ⊤ ⇒ A  by (P3), and ⊤ holds.
-
-dne : {A : Formula} -> ⊢ ¬ ¬ A ⇒ A
-dne {A} = mpU (⇒Trans (¬Elim {¬ A} {¬ ⊤}) (p3 {⊤} {A}))
-              (liftP deriv⊤)
-
-dni : {A : Formula} -> ⊢ A ⇒ ¬ ¬ A
-dni {A} = mp (p3 {A} {¬ ¬ A}) (dne {¬ A})
-
--- (L0), second half: ⊥ is ¬ ⊤.
-exFalso : ⊢ ⊥ ⇒ C
-exFalso = mpU (¬Elim {⊤}) (liftP deriv⊤)
+-- A refutation passes back along an implication.
+modusTollens : ⊢ A ⇒ B -> ⊢ ¬ B -> ⊢ ¬ A
+modusTollens f g =
+  mp (mp (pcScheme (_ ∷ _ ∷ []) ((a ⇒ b) ⇒ ¬ b ⇒ ¬ a) refl) f) g
 
 ------------------------------------------------------------------------
--- Contraposition, used by caseU (LTL.3-Rules.PropList): pass
--- A ⇒ B  through double negation, then apply (P3).
+-- Conjunction.  A ∧ B is ¬ (A ⇒ ¬ B).
 
-contra : {A B : Formula} -> ⊢ (A ⇒ B) ⇒ ¬ B ⇒ ¬ A
-contra {A} {B} = ⇒Trans dnMono (p3 {¬ B} {¬ A})
-  where
-    dnMono : ⊢ (A ⇒ B) ⇒ ¬ ¬ A ⇒ ¬ ¬ B
-    dnMono = ⇒TransU (⇒TransU (liftP dne) ⇒Refl) (liftP dni)
+∧Fst : ⊢ A ∧ B ⇒ A
+∧Fst = pcScheme (_ ∷ _ ∷ []) (a ∧ b ⇒ a) refl
+
+∧Snd : ⊢ A ∧ B ⇒ B
+∧Snd = pcScheme (_ ∷ _ ∷ []) (a ∧ b ⇒ b) refl
+
+∧Intro : ⊢ A ⇒ B ⇒ A ∧ B
+∧Intro = pcScheme (_ ∷ _ ∷ []) (a ⇒ b ⇒ a ∧ b) refl

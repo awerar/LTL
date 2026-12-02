@@ -8,8 +8,8 @@
 -- fixing ρ (the module block below) and reasoning with these lemmas, then
 -- turned into isTaut by isTaut-complete.  Nothing here mentions states; the
 -- facts about chi and beta built on them are LTL.5-States.Taut.
--- taut⋁Elim, the tautology behind (L5), is the one complete pc side
--- condition here.
+-- taut⋁Intro and taut⋁Elim, the tautologies behind ⋁ introduction and (L5),
+-- are the complete pc side conditions here.
 
 module LTL.2-Syntax.SkelLemmas where
 
@@ -41,47 +41,54 @@ module _ (ρ : Formula -> Bool) where
 
   ----------------------------------------------------------------------
   -- ⋁ is true as soon as one disjunct is, ⋀ exactly when all conjuncts are.
-  -- The empty ⋀ is ⊤, which is  var 0 ⇒ var 0 ; the empty ⋁ is ⊥ = ¬ ⊤.
-  -- The skeleton reads C ∨ D = ¬ C ⇒ D and C ∧ D = ¬ (C ⇒ ¬ D).
+  -- The empty ⋀ is ⊤, which is  var 0 ⇒ var 0 ; the empty ⋁ is ⊥ = ¬ ⊤; a
+  -- one-element list is its element.  The skeleton reads C ∨ D = ¬ C ⇒ D
+  -- and C ∧ D = ¬ (C ⇒ ¬ D).
 
   ⋁True : (Cs : List Formula) {C : Formula}
        -> C ∈ Cs -> evalSkel ρ C ≡ true
        -> evalSkel ρ (⋁ Cs) ≡ true
-  ⋁True []       ()        e
-  ⋁True (D ∷ Cs) here      e =
-    ¬ᵇ⇒ᵇ-introˡ (evalSkel ρ D) (evalSkel ρ (⋁ Cs)) e
-  ⋁True (D ∷ Cs) (there m) e =
-    ⇒ᵇ-const (¬ᵇ evalSkel ρ D) (evalSkel ρ (⋁ Cs)) (⋁True Cs m e)
+  ⋁True []           ()         e
+  ⋁True (D ∷ [])     here       e = e
+  ⋁True (D ∷ [])     (there ()) e
+  ⋁True (D ∷ E ∷ Cs) here       e =
+    ¬ᵇ⇒ᵇ-introˡ (evalSkel ρ D) (evalSkel ρ (⋁ (E ∷ Cs))) e
+  ⋁True (D ∷ E ∷ Cs) (there m)  e =
+    ⇒ᵇ-const (¬ᵇ evalSkel ρ D) (evalSkel ρ (⋁ (E ∷ Cs))) (⋁True (E ∷ Cs) m e)
 
   ⋀True : (Cs : List Formula)
        -> (∀ⁱ[ C ∈ Cs ] evalSkel ρ C ≡ true)
        -> evalSkel ρ (⋀ Cs) ≡ true
-  ⋀True []       h = ⇒ᵇ-refl (evalSkel ρ (var zero))
-  ⋀True (D ∷ Cs) h =
-    ¬ᵇ⇒ᵇ¬ᵇ-intro (evalSkel ρ D) (evalSkel ρ (⋀ Cs))
-                  (h here) (⋀True Cs (λ m -> h (there m)))
+  ⋀True []           h = ⇒ᵇ-refl (evalSkel ρ (var zero))
+  ⋀True (D ∷ [])     h = h here
+  ⋀True (D ∷ E ∷ Cs) h =
+    ¬ᵇ⇒ᵇ¬ᵇ-intro (evalSkel ρ D) (evalSkel ρ (⋀ (E ∷ Cs)))
+                  (h here) (⋀True (E ∷ Cs) (λ m -> h (there m)))
 
   ⋀ProjTrue : (Cs : List Formula) {C : Formula}
            -> C ∈ Cs -> evalSkel ρ (⋀ Cs) ≡ true
            -> evalSkel ρ C ≡ true
-  ⋀ProjTrue []       ()        e
-  ⋀ProjTrue (D ∷ Cs) here      e =
-    ¬ᵇ⇒ᵇ¬ᵇ-trueˡ (evalSkel ρ D) (evalSkel ρ (⋀ Cs)) e
-  ⋀ProjTrue (D ∷ Cs) (there m) e =
-    ⋀ProjTrue Cs m (¬ᵇ⇒ᵇ¬ᵇ-trueʳ (evalSkel ρ D) (evalSkel ρ (⋀ Cs)) e)
+  ⋀ProjTrue []           ()         e
+  ⋀ProjTrue (D ∷ [])     here       e = e
+  ⋀ProjTrue (D ∷ [])     (there ()) e
+  ⋀ProjTrue (D ∷ E ∷ Cs) here       e =
+    ¬ᵇ⇒ᵇ¬ᵇ-trueˡ (evalSkel ρ D) (evalSkel ρ (⋀ (E ∷ Cs))) e
+  ⋀ProjTrue (D ∷ E ∷ Cs) (there m)  e =
+    ⋀ProjTrue (E ∷ Cs) m (¬ᵇ⇒ᵇ¬ᵇ-trueʳ (evalSkel ρ D) (evalSkel ρ (⋀ (E ∷ Cs))) e)
 
   -- (L5): walk the disjunction to a true disjunct and use the premise there.
 
   ⋁ElimTrue : (Cs : List Formula) (C : Formula)
            -> (∀ⁱ[ D ∈ Cs ] evalSkel ρ (D ⇒ C) ≡ true)
            -> evalSkel ρ (⋁ Cs) ≡ true -> evalSkel ρ C ≡ true
-  ⋁ElimTrue []       C k e =
+  ⋁ElimTrue []           C k e =
     emptyElim (true≢false (trans (sym e)
                                  (cong ¬ᵇ_ (⇒ᵇ-refl (evalSkel ρ (var zero))))))
-  ⋁ElimTrue (D ∷ Ds) C k e with evalSkel ρ D in eb
-  ... | true  = ⇒ᵇ-mp (evalSkel ρ D) (evalSkel ρ C) (k here) eb
-  -- with D false, e already says that ⋁ Ds holds
-  ... | false = ⋁ElimTrue Ds C (λ m -> k (there m)) e
+  ⋁ElimTrue (D ∷ [])     C k e = ⇒ᵇ-mp (evalSkel ρ D) (evalSkel ρ C) (k here) e
+  ⋁ElimTrue (D ∷ E ∷ Ds) C k e =
+    [ ⇒ᵇ-mp (evalSkel ρ D) (evalSkel ρ C) (k here)
+    , ⋁ElimTrue (E ∷ Ds) C (λ m -> k (there m)) ]
+      (¬ᵇ⇒ᵇ-true (evalSkel ρ D) (evalSkel ρ (⋁ (E ∷ Ds))) e)
 
   -- ⇒Chain: reading a chain as true is assuming its premises.
 
@@ -152,3 +159,10 @@ taut⋁Elim Cs C =
     ⇒Chain ρ (map (C ⇐_) Cs) (⋁ Cs ⇒ C) λ g ->
       ⇒ᵇ-intro (evalSkel ρ (⋁ Cs)) (evalSkel ρ C)
                (⋁ElimTrue ρ Cs C (λ mD -> g (∈-map⁺ (C ⇐_) mD)))
+
+-- ⋁ introduction as one pc node: a disjunct implies the disjunction.
+
+taut⋁Intro : (Cs : List Formula) {C : Formula} -> C ∈ Cs -> isTaut (C ⇒ ⋁ Cs) ≡ true
+taut⋁Intro Cs {C} m =
+  isTaut-complete (C ⇒ ⋁ Cs) λ ρ ->
+    ⇒ᵇ-intro (evalSkel ρ C) (evalSkel ρ (⋁ Cs)) (⋁True ρ Cs m)

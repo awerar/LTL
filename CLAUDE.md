@@ -114,7 +114,7 @@ derivation or a certified finite lasso countermodel.
 - Implicit arguments: a leading implicit that no clause or `where` block
   names is a `private variable`, declared at the top of the module
   (`A B C : Set` and `x y : A` in `Base`/`Prelude`/`ListTests`/`Subsets`/`Exhaustible`, the formulas
-  `A B C P Q : Formula` in `Prop`/`PropList`/`Temporal`, trail endpoints,
+  `A B C D : Formula` in `Prop`/`Temporal`, trail endpoints,
   visited lists, `ws` and the search's pool `Pool` in `Graph`/`FairGraph`), so
   `⇒Trans : ⊢ A ⇒ B -> ⊢ B ⇒ C -> ⊢ A ⇒ C`. A variable is not in scope in the
   body: a definition whose clauses bind its implicits (`∧Fst {A} {B} = …`)
@@ -228,7 +228,8 @@ module name). Folder names never equal a module name.
    `cRemove` removes a `TerminalIn` with its `Reason`, `sink` or `unfair`;
    `decideTerminal`, one step of the search, gives a `FairIn` or a `Reason`;
    the search `fairOrCert`, its form from one vertex `fairGraph`, and
-   `certAll`; largest module).
+   `certBlocks`, the induction a `Cert` supplies, whose answer is the removed
+   components each with a property `S` (`Blocks`); largest module).
    The P-module `StateGraph` applies both at `G = step` and re-exports them, so
    inside the P-modules their names read `Reaches ws`, `Cert fs ws`, and
    outside they take P first, `Cert (¬ Q) fs ws`.
@@ -239,15 +240,22 @@ module name). Folder names never equal a module name.
    `rowOf`, `lits` (each atom signed by its bit; `chi` is their `⋀`), the truth table `rows`; `nub`, `atoms`, `□Arg`/`○Arg` (the A with X = □ A, resp. ○ A, by pattern matching);
    `evalSkel-cong` (readings agreeing on the atoms agree on `sub P`),
    `evalSkel-agree` (a compositional reading is its own `evalSkel`); `isTaut` for (PC),
-   equivalent to `Tautology` by `isTaut-sound`/`isTaut-complete`); `SkelLemmas`
+   equivalent to `Tautology` by `isTaut-sound`/`isTaut-complete`; schemes:
+   `instantiate σ S` puts the i-th formula of σ for `var i`, and an instance
+   of a tautology is one, `instantiate-taut`); `SkelLemmas`
    (how `evalSkel` reads `⋁`, `⋀`, literals and implication chains `⇒List`,
-   under any reading ρ; `litsRead`; `taut⋁Elim`, the tautology behind (L5);
-   the Boolean side of every pc node); `Deriv` (re-exports `Statement`'s `data ⊢_`: 10 constructors + optional `pc`, whose side condition `Tautology` `pcTaut` meets via `isTaut` and `tautologyHolds` reads back).
-3. **Derived rules (m4 Lemmas 1.1–1.2)** (`3-Rules/`) — `Prop` (L1, L3, L7, ⊥ ⇒ C, via
-   `⇒Refl`/`liftP`/`mpU`, no deduction theorem; only the rules the proof
-   uses); `PropList` (`∧`, `caseU`, `refute`, `∨MonoR`, `⋁Intro`; ⋁ elimination
-   is the pc node `betaElimPC`); `Temporal` (D1–D6, `expConv`, `indRule`,
-   `refute○` for the (T1) case of the step lemma).
+   under any reading ρ; `litsRead`; `taut⋁Intro`/`taut⋁Elim`, the tautologies
+   behind ⋁ introduction and (L5); the Boolean side of every pc node);
+   `Deriv` (re-exports `Statement`'s `data ⊢_`: 10 constructors + optional
+   `pc`, whose side condition `Tautology` `pcTaut` meets via `isTaut`,
+   `pcScheme` at an instance of a scheme checked by refl, and
+   `tautologyHolds` reads back).
+3. **Derived rules (m4 Lemmas 1.1–1.2)** (`3-Rules/`) — `Prop` (the
+   propositional rules the proof uses, each one pc node at a scheme over
+   `a b c d` closed by modus ponens: `⇒Trans` (L1), `combine`, `¬Elim` (L7),
+   `dne`, `refute`, `¬Intro`, `modusTollens`, `∧Fst`/`∧Snd`/`∧Intro`; `liftP`
+   is (P1)); `Temporal` (D1–D6 as the proof uses them, `lit○`, `○∧Intro`,
+   `indRule`, `expConv`, and `¬□Persist`, the derivation of (T3)).
 4. **Semantics on lassos** (`4-Semantics/`) — `Orbit` (positions `(s , rest)`,
    `nextPos`, forward orbits; parameterised by the state type, mirroring
    `Statement`'s `Position`/`step`); `OrbitEval` (Boolean `evalAt` at positions,
@@ -264,7 +272,9 @@ module name). Folder names never equal a module name.
    `isState`, `States = ⟦ isState ⟧` the set of states and `inStates-at` the
    condition read off a member;
    `boxes` and `nexts` (the arguments of □ and ○), `allStates`, `chi` (a literal per atom), `beta`); `Step` (`step` as
-   T1–T3 over `nexts` and `boxes`, `StepFails`, and `carry` (T2));
+   T1–T3 over `nexts` and `boxes`, what a step from v demands of its
+   successor as literals (`nextDemand`, `boxDemand` over `demandedBoxes`),
+   and `carry` (T2));
    `StateGraph` (`Graph` and `FairGraph` at `step`, re-exported: the successors
    of v inside us are `outs us v`, a successor-free state is `Sink us v`, walks
    are `Trail v zs w`);
@@ -275,10 +285,14 @@ module name). Folder names never equal a module name.
    with their two readings, `evWitness` (inside: fulfilled, for the lasso)
    and `evMiss` (outside: pending and A holding, for the block case));
    `Taut` (Boolean facts about chi/beta under any reading ρ, the side conditions
-   of the pc nodes: `skelRow`, `betaSkel`, `chiReads`, `tautProj`);
-   `CompletePC` (`stateCompletePC`, `betaElimPC`, `betaIntro`: state completeness
-   and (L5) via (PC)); `StepLemma` (`chiProj`, Lemmas 2.7–2.8,
-   `stepLemma : ⊢ chi v ⇒ ○ (beta (outs allStates v))`).
+   of the pc nodes: `skelRow`, `stepSkel` (skelRow meets a step's demands,
+   so it is a successor), `chiReads`, `tautProj`, `tautStep`, `tautClose`);
+   `CompletePC` (`betaElimPC` (L5), `betaIntro`, `¬Beta`, and `closePC`:
+   refuted blocks covering `Ust` refute P, state completeness relativised to
+   `Ust`); `StepLemma` (`chiProj`, Lemmas 2.7–2.8,
+   `stepLemma : ⊢ chi v ⇒ ○ (beta (outs allStates v))`: the pc node
+   `tautStep` under ○, its premises (the demands and state instances)
+   discharged by (K○), so its size grows with `sub P`, not with the states).
    The finite search infrastructure, in the same folder: `RowFinite`
    (unparameterised: `rowEq`, the `DecEq` of rows, and every set of rows is
    inductively finite, `SubsetsFinite`, `subsetsFinite`); `Closure` (`Ust`, the
@@ -299,16 +313,17 @@ module name). Folder names never equal a module name.
    `Hintikka` (`globalFulfil`, Lemma 5.4, and Hintikka's lemma, all over one
    `Circuit evPreds Ust r`).
 7. **SCC certificates** (`7-SCC/`, m5, P-modules applying `FairGraph`'s
-   theorem to the state graph): `SccExtract` (`ustCertRefuted`: a certificate refutes every state of
-   `Ust`, by `certAll` with the hypothesis `Refuted ws`; its two cases
-   `extractR1`, a sink, and `extractBlock`), `SccSeed` (`ustSeedTo`: every state of `Ust` is `Seeded`, reached from
+   theorem to the state graph): `SccExtract` (`certRefutesP`: a certificate
+   refutes P, by `certBlocks` with the hypothesis `Refuted ws` and each removed
+   component refuted once as a whole (`BlockRef`), then `closePC`; its two cases
+   `extractR1`/`sinkBlock`, a sink, and `extractBlock`), `SccSeed` (`ustSeedTo`: every state of `Ust` is `Seeded`, reached from
    one containing `P`).
 8. **Decision procedure** (`8-Procedures/`) — `Answer`
    (`LassoCountermodel`, `isProof` with `proofFrom` and `countermodelFrom`:
    only what `decideCorrect` uses); `Inspect` (off the proof path, for
    `Pretty`, tests and benchmarks: `cmRest`, `cmCycle`, `cmTrace`, `cmShape`,
    `derivCounts`);
-   `Decide` (parameterised by the input Q: `provableSCC`, closed with (PC),
+   `Decide` (parameterised by the input Q: `provableSCC`, `dne` after `certRefutesP`,
    and `decide`, Thm 6.1); `Everything` (re-exports
    all of the above unapplied, for importers); `Correct` (imports
    `Everything`; the bridge: on a `Statement` lasso that starts at `pos0` and
