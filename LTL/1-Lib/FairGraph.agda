@@ -209,7 +209,7 @@ record Loop (ws : Subgraph) (r : Node) : Set where
   cycle : List Node
   cycle = next ∷ back
 
-record Circuit (ws : Subgraph) (fs : List (Subset Node))
+record Circuit (fs : List (Subset Node)) (ws : Subgraph)
                (r : Node) : Set where
   constructor circuit
   field
@@ -224,7 +224,7 @@ loopBase (loopBy q qs (tCons e t) h) = h _ (trailEnd t)
 module _ {ws vs : Subgraph} {r : Node} where
 
   circuitMono : {fs : List (Subset Node)}
-             -> ws ⊆ vs -> Circuit ws fs r -> Circuit vs fs r
+             -> ws ⊆ vs -> Circuit fs ws r -> Circuit fs vs r
   circuitMono subset (circuit (loopBy q qs t h) wit) =
     circuit (loopBy q qs t (λ z mz -> subset z (h z mz))) wit
 
@@ -260,8 +260,8 @@ module _ {ws : Subgraph} {r : Node} where
 
   circuitCons : (f : Subset Node) (w : Node) -> w ∈ˢ f
           -> Reaches ws r w -> Reaches ws w r
-          -> (fs : List (Subset Node)) -> Circuit ws fs r
-          -> Circuit ws (f ∷ fs) r
+          -> (fs : List (Subset Node)) -> Circuit fs ws r
+          -> Circuit (f ∷ fs) ws r
   circuitCons f w fw (reachesBy as ta sa) (reachesBy bs tb sb) fs
            (circuit (loopBy q qs t@(tCons e tq) scy) wit) =
     circuit (loopBy q ((qs ++ as) ++ bs) (trail++ (trail++ t ta) tb)
@@ -287,7 +287,7 @@ module _ {ws : Subgraph} {r : Node} where
         -> (∀[ u ∈ C ] Reaches ws r u)
         -> (∀[ u ∈ C ] Reaches ws u r)
         -> (fs : List (Subset Node)) -> (∀ⁱ[ g ∈ fs ] any (test g) C ≡ true)
-        -> Circuit ws fs r
+        -> Circuit fs ws r
   makeCircuit l0 C to from []        e = circuit l0 noF
     where
       noF : ∀[ f ∈ [] ] ∃[ z ∈ Loop.cycle l0 ] z ∈ˢ f
@@ -295,11 +295,11 @@ module _ {ws : Subgraph} {r : Node} where
   makeCircuit l0 C to from (f ∷ fs) e =
     pick (any-true (test f) C (e here))
     where
-      rest : Circuit ws fs r
+      rest : Circuit fs ws r
       rest = makeCircuit l0 C to from fs (λ m -> e (there m))
 
       pick : (∃[ w ∈ C ] w ∈ˢ f)
-          -> Circuit ws (f ∷ fs) r
+          -> Circuit (f ∷ fs) ws r
       pick (w , mw , fw) =
         circuitCons f w fw (to w mw) (from w mw) fs rest
 
@@ -332,14 +332,14 @@ data Cert (fs : List (Subset Node)) : Subgraph -> Set where
 
 -- A fair circuit somewhere in ws, at r (which is in ws by loopBase).
 
-record FairIn (ws : Subgraph) (fs : List (Subset Node)) : Set where
+record FairIn (fs : List (Subset Node)) (ws : Subgraph) : Set where
   constructor fairIn
   field
     r           : Node
-    fairCircuit : Circuit ws fs r
+    fairCircuit : Circuit fs ws r
 
 decideTerminal : (fs : List (Subset Node)) (t : TerminalIn ws)
-              -> FairIn ws fs ⊎ Reason fs t
+              -> FairIn fs ws ⊎ Reason fs t
 decideTerminal {ws} fs t@(terminalAt r mr et) with hasOut ws r in eo
 ... | false = inr (sink (¬ᵇ-false (null (outs ws r)) eo))
 ... | true with decideAll (λ g -> any (test g) (component t)) fs
@@ -355,7 +355,7 @@ decideTerminal {ws} fs t@(terminalAt r mr et) with hasOut ws r in eo
 -- The theorem, on a sub-list
 
 fairInMono : {fs : List (Subset Node)}
-          -> ws ⊆ vs -> FairIn ws fs -> FairIn vs fs
+          -> ws ⊆ vs -> FairIn fs ws -> FairIn fs vs
 fairInMono subset (fairIn r c) = fairIn r (circuitMono subset c)
 
 -- Terminal-component removal, a REMOVING iteration: while ws is non-empty,
@@ -366,7 +366,7 @@ fairInMono subset (fairIn r c) = fairIn r (circuitMono subset c)
 module _ (fs : List (Subset Node)) where
 
   fairOrCert : (ws : Subgraph) -> Inside ws Pool -> Finiteᵛ Pool
-            -> FairIn ws fs ⊎ Cert fs ws
+            -> FairIn fs ws ⊎ Cert fs ws
   fairOrCert []         subset fin              = inr cNil
   fairOrCert ws@(u ∷ _) subset (everyPick next)
     with findTerminal ws here
@@ -388,17 +388,17 @@ module _ (fs : List (Subset Node)) where
 
 -- A fair lasso from v: a stem from v to r, then a fair circuit at r.
 
-record FairLoop (vs : Subgraph) (fs : List (Subset Node))
+record FairLoop (fs : List (Subset Node)) (vs : Subgraph)
                 (v : Node) : Set where
   constructor fairLoop
   field
     r           : Node   -- where the cycle starts and ends
     stem        : Reaches vs v r
-    fairCircuit : Circuit vs fs r
+    fairCircuit : Circuit fs vs r
 
-fairGraph : (vs : Subgraph) (fs : List (Subset Node))
-         -> ∀[ v ∈ vs ] (FairLoop vs fs v ⊎ Cert fs (reachable vs v))
-fairGraph vs fs v mv =
+fairGraph : (fs : List (Subset Node)) (vs : Subgraph)
+         -> ∀[ v ∈ vs ] (FairLoop fs vs v ⊎ Cert fs (reachable vs v))
+fairGraph fs vs v mv =
   [ (λ fi -> inl (toLoop fi)) , inr ]
     (fairOrCert fs (reachable vs v) (∈ᵛ-complete (reachable vs v))
                 (listFinite (reachable vs v)))
@@ -406,7 +406,7 @@ fairGraph vs fs v mv =
     into : reachable vs v ⊆ vs
     into z m = reachIn vs v m
 
-    toLoop : FairIn (reachable vs v) fs -> FairLoop vs fs v
+    toLoop : FairIn fs (reachable vs v) -> FairLoop fs vs v
     toLoop (fairIn r c) =
       fairLoop r (reachTrail vs v (loopBase (Circuit.loop c)))
                  (circuitMono into c)

@@ -35,6 +35,9 @@ open import LTL.5-States.StateGraph P using (Loop; Circuit; FairLoop)
 open import LTL.6-Countermodel.Walk P
 open import LTL.6-Countermodel.Lasso P
 
+private variable
+  v0 : Val
+
 ------------------------------------------------------------------------
 -- Reading (S2) off a state of Ust
 
@@ -45,9 +48,11 @@ open import LTL.6-Countermodel.Lasso P
         (inStates-s2 (ustInStates s m) B mb) e
 
 ------------------------------------------------------------------------
--- The lemmas below share the fair circuit of a lasso, at r.
+-- The lemmas below share the fair circuit of a lasso, at r.  Its loop lp
+-- is opened in ValidAlong, and its head position loop is what the orbit
+-- lemmas of LTL.4-Semantics.Orbit take.
 
-module _ {r : Val} (c : Circuit Ust evPreds r) where
+module _ {r : Val} (c : Circuit evPreds Ust r) where
 
   private
     lp : Loop Ust r
@@ -55,6 +60,8 @@ module _ {r : Val} (c : Circuit Ust evPreds r) where
 
     loop : Pos
     loop = loopPos lp
+
+  open ValidAlong lp
 
   ------------------------------------------------------------------------
   -- Fulfilment along the orbit
@@ -90,7 +97,7 @@ module _ {r : Val} (c : Circuit Ust evPreds r) where
   □Along B mb pos zero    vp e = e
   □Along B mb pos (suc t) vp e =
     carry (posState (posIter loop pos t)) (posState (posIter loop pos (suc t)))
-          B mb (snd (posStep lp (posIterValid lp pos t vp)))
+          B mb (snd (posStep (posIterValid pos t vp)))
           (□Along B mb pos t vp e)
 
   □True : (B : Formula) -> B ∈ boxes
@@ -100,7 +107,7 @@ module _ {r : Val} (c : Circuit Ust evPreds r) where
   □True B mb pos q vp m e =
     orbit-all loop (λ p -> holdsIn (posState p) B ≡ true) pos
       (λ t -> □S2 (posState (posIter loop pos t))
-                  (posIn r (posIterValid lp pos t vp))
+                  (posIn (posIterValid pos t vp))
                   B mb (□Along B mb pos t vp e))
       q m
 
@@ -124,9 +131,9 @@ module _ {r : Val} (c : Circuit Ust evPreds r) where
     trans (⇔ᵇ-sound (holdsIn (posState pos) (○ B))
                     (holdsIn (posState (nextPos loop pos)) B)
                     (stepT1 (posState pos) (posState (nextPos loop pos))
-                            (snd (posStep lp vp)) (nextIn mA)))
+                            B (nextIn mA) (snd (posStep vp))))
           (hintikka B (sub-○ P mA)
-                    (nextPos loop pos) (fst (posStep lp vp)))
+                    (nextPos loop pos) (fst (posStep vp)))
 
   hintikka (□ B) mA pos vp = by□
     where
@@ -142,7 +149,7 @@ module _ {r : Val} (c : Circuit Ust evPreds r) where
         where
           atQ : ∀[ q ∈ orbit loop pos ] evalAt loop B q ≡ true
           atQ q m =
-            trans (sym (ih q (orbitValid lp pos q vp m)))
+            trans (sym (ih q (orbitValid pos q vp m)))
                   (□True B (boxIn mA) pos q vp m e)
 
       -- □ B fails: globalFulfil supplies the false conjunct
@@ -155,7 +162,7 @@ module _ {r : Val} (c : Circuit Ust evPreds r) where
                 -> evalAt loop (□ B) pos ≡ false
           fromGF (q , mq , eq) =
             eval□-false-intro loop B pos
-              (q , mq , trans (sym (ih q (orbitValid lp pos q vp mq))) eq)
+              (q , mq , trans (sym (ih q (orbitValid pos q vp mq))) eq)
 
       by□ : holdsIn (posState pos) (□ B) ≡ evalAt loop (□ B) pos
       by□ with holdsIn (posState pos) (□ B) in e
@@ -165,7 +172,7 @@ module _ {r : Val} (c : Circuit Ust evPreds r) where
 ------------------------------------------------------------------------
 -- Hintikka's lemma on a lasso, at its start
 
-hintikkaStart : (v0 : Val) -> v0 ∈ Ust -> (l : Lasso v0)
-             -> ∀[ A ∈ sub P ] holdsIn v0 A ≡ eval v0 l A 0
-hintikkaStart v0 mv0 l A mA =
+hintikkaStart : v0 ∈ Ust -> (l : Lasso v0)
+             -> ∀[ A ∈ sub P ] holdsIn v0 A ≡ eval l A 0
+hintikkaStart {v0} mv0 l A mA =
   hintikka (FairLoop.fairCircuit l) A mA (v0 , lassoRest l) (startValid mv0 l)

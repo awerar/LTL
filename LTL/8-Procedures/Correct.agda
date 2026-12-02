@@ -5,10 +5,10 @@
 -- A DecisionProcedure answers true only for formulas valid on every lasso, and
 -- false only with a lasso on which the formula fails.  decide answers with
 -- ⊢ Q ⊎ LassoCountermodel Q , and the two branches meet Statement through one
--- bridge: when a Statement lasso L starts at pos0 and loops back to loop, the
--- Boolean evaluation of LTL.4-Semantics.OrbitEval at stage n IS truth at time
--- n of S.interpret L (evalAt-holds, holds-evalAt, by induction on the
--- formula).  The □ case uses the finite forward orbit: every iterate of a
+-- bridge: when a Statement lasso L starts at pos0 and loops back to loop
+-- (ReadsAs L loop pos0), the Boolean evaluation of LTL.4-Semantics.OrbitEval
+-- at stage n IS truth at time n of S.interpret L (evalAt-holds,
+-- holds-evalAt, by induction on the formula).  The □ case uses the finite forward orbit: every iterate of a
 -- position is in its orbit, and every member of the orbit is an iterate.
 --
 -- ⊢-valid uses the bridge on an arbitrary Statement lasso, toCountermodel on the
@@ -26,25 +26,31 @@ import LTL.4-Semantics.Orbit
 import LTL.4-Semantics.OrbitEval
 
 ------------------------------------------------------------------------
--- The bridge.  States have any type S, and read gives the instant of a state;
--- toPosition reads a position the same way.
+-- The bridge.  States have any type St, and read gives the instant of a
+-- state; toPosition reads a position the same way.
 
-module _ {S : Set} (read : S -> S.Instant) where
+module _ {St : Set} (read : St -> S.Instant) where
 
   private
-    module O = LTL.4-Semantics.Orbit S
-    module E = LTL.4-Semantics.OrbitEval S read
+    module O = LTL.4-Semantics.Orbit St
+    module E = LTL.4-Semantics.OrbitEval St read
 
   toPosition : O.Pos -> S.Position
   toPosition (s , ws) = S.at (read s) (map read ws)
 
-  -- L agrees with the lasso of loop from pos0 when it starts at pos0 and loops
+  -- L reads as the lasso of loop from pos0 when it starts at pos0 and loops
   -- back to loop.  Then S.step is nextPos, and so the positions of L are the
-  -- iterates of nextPos from pos0.
+  -- iterates of nextPos from pos0.  The bridge below takes this one record,
+  -- and L, loop and pos0 are read off its type.
 
-  module _ (loop : O.Pos) (L : S.Lasso) (pos0 : O.Pos)
-           (loopAgree    : S.Lasso.loop L ≡ toPosition loop)
-           (initialAgree : S.initial L ≡ toPosition pos0) where
+  record ReadsAs (L : S.Lasso) (loop pos0 : O.Pos) : Set where
+    field
+      loopAgree    : S.Lasso.loop L ≡ toPosition loop
+      initialAgree : S.initial L ≡ toPosition pos0
+
+  module _ {L : S.Lasso} {loop pos0 : O.Pos} (agree : ReadsAs L loop pos0) where
+
+    open ReadsAs agree
 
     stepAgree : (q : O.Pos) -> S.step L (toPosition q) ≡ toPosition (O.nextPos loop q)
     stepAgree (s , [])     = loopAgree
@@ -120,10 +126,8 @@ module _ {S : Set} (read : S -> S.Instant) where
 
 ⊢-valid : {A : Formula} -> ⊢ A -> S.Valid A
 ⊢-valid {A} d l =
-  evalAt-holds read loop l pos0
-    (cong (S.at _) (sym (map-id (S.Position.rest (S.Lasso.loop l)))))
-    (cong (S.at _) (sym (map-id (S.Position.rest (S.initial l)))))
-    A zero (LTL.4-Semantics.OrbitEval.sound S.Instant read loop d pos0)
+  evalAt-holds read agree A zero
+    (LTL.4-Semantics.OrbitEval.sound S.Instant read loop d pos0)
   where
     read : S.Instant -> S.Instant
     read i = i
@@ -131,6 +135,12 @@ module _ {S : Set} (read : S -> S.Instant) where
     loop pos0 : S.Instant × List S.Instant
     loop = S.Position.now (S.Lasso.loop l) , S.Position.rest (S.Lasso.loop l)
     pos0 = S.Position.now (S.initial l) , S.Position.rest (S.initial l)
+
+    agree : ReadsAs read l loop pos0
+    agree = record
+      { loopAgree    = cong (S.at _) (sym (map-id (S.Position.rest (S.Lasso.loop l))))
+      ; initialAgree = cong (S.at _) (sym (map-id (S.Position.rest (S.initial l))))
+      }
 
 ------------------------------------------------------------------------
 -- A countermodel is a Statement countermodel.  Its lasso, read through
@@ -155,10 +165,13 @@ toCountermodel Q c = S.counter L qFalse
     L = record { start = map read (start ∷ rest)
                ; loop  = toPosition read loop }
 
+    agree : ReadsAs read L loop (start , rest)
+    agree = record { loopAgree = refl ; initialAgree = refl }
+
     qFalse : S.interpret L , zero ⊨ ¬ Q
     qFalse h =
       true≢false
-        (trans (sym (holds-evalAt read loop L (start , rest) refl refl Q zero h))
+        (trans (sym (holds-evalAt read agree Q zero h))
                falseAtStart)
 
 -- So a countermodel rules out a derivation: the derivation would be valid,

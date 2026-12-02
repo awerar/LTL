@@ -7,7 +7,7 @@
 -- modules, so every P-module that works with the graph shares its names:
 -- the successors of v inside us are  outs us v , a successor-free state is
 -- Sink us v , walks are  Trail v zs w , and the search's answers are
--- Cert fs ws  and  FairIn ws fs .  An importer outside, opening it
+-- Cert fs ws  and  FairIn fs ws .  An importer outside, opening it
 -- unapplied, gets  outs P us v ,  Cert P fs ws , ...
 
 open import LTL.2-Syntax.Formula using (Formula)

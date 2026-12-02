@@ -80,21 +80,20 @@ extractR1 ws u isSink ih mu =
                                   (snd (∈-outs⁻ allStates u m)))
 
 ------------------------------------------------------------------------
--- The block case: a component C, closed inside ws, with □ A pending and A
--- holding at every state, is refuted by (Ind) with the invariant B = beta C:
+-- The block case: in a component C, closed inside ws, with A holding at every
+-- state, each u with □ A pending is refuted by (Ind) with the invariant
+-- B = beta C:
 -- (i) B ⇒ A by (L2) and (L5); (ii) B ⇒ ○ B by the step lemma, dropping the
 -- successors outside ws by the induction hypothesis and keeping the rest by
 -- closure; (iii) B ⇒ □ A by (Ind).
 
-extractBlock : (ws : Subgraph) (C : List Val) (u : Val)
-            -> u ∈ Ust -> Refuted ws
+extractBlock : (ws : Subgraph) (C : List Val) -> Refuted ws
             -> (A : Formula) -> □ A ∈ sub P
             -> C ⊆ Ust
             -> Closed[ step ▷ allStates ∩ˡ ws ] C
             -> (∀[ z ∈ C ] holdsIn z A ≡ true)
-            -> holdsIn u (□ A) ≡ false -> u ∈ C
-            -> ⊢ ¬ (chi u)
-extractBlock ws C u mu ih A mbox cUst cCl cHold pend mc = refute chi□ chi¬□
+            -> ∀[ u ∈ C ] (holdsIn u (□ A) ≡ false -> ⊢ ¬ (chi u))
+extractBlock ws C ih A mbox cUst cCl cHold u mc pend = refute chi□ chi¬□
   where
     -- (i)
     betaA : ⊢ (beta C) ⇒ A
@@ -150,8 +149,8 @@ blockStep ws C f mf cl mis ih z mz mzU = isEvPred (∈-evPreds⁻ mf)
     isEvPred : (∃[ A ∈ boxes ] f ≡ evPred A)
        -> ⊢ ¬ (chi z)
     isEvPred (A , mA , ef) =
-      extractBlock ws D z mzU ih A (boxSub mA)
-                   (∩ˡ-snd C Ust) dCl dHold pend (∈-∩ˡ⁺ Ust mz mzU)
+      extractBlock ws D ih A (boxSub mA) (∩ˡ-snd C Ust) dCl dHold
+                   z (∈-∩ˡ⁺ Ust mz mzU) pend
       where
         missA : ∀[ y ∈ C ] y ∉ˢ evPred A
         missA y my = subst (λ h -> y ∉ˢ h) ef (mis y my)
@@ -189,7 +188,7 @@ ustCertRefuted c = certAll evPreds UstRef extractR1 blockStep c ustRefuted
 -- fairGraph certifies only the states reachable from one vertex, while the
 -- refutation has to cover every state of Ust P.
 
-sccGraph : FairIn Ust evPreds ⊎
+sccGraph : FairIn evPreds Ust ⊎
            Cert evPreds Ust
 sccGraph =
   fairOrCert evPreds Ust (∈ᵛ-complete Ust) (listFinite Ust)

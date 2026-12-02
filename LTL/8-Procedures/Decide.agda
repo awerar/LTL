@@ -72,20 +72,20 @@ provableSCC c =
 -- v0 contains ¬ Q, so it does not contain Q (holdsIn reads ¬ as ¬ᵇ); Hintikka's
 -- lemma at stage 0 transfers that to the evaluation.
 
-buildCountermodel : (v0 : Val) -> v0 ∈ Ust -> Lasso v0 -> holdsIn v0 (¬ Q) ≡ true
+buildCountermodel : {v0 : Val} -> v0 ∈ Ust -> Lasso v0 -> holdsIn v0 (¬ Q) ≡ true
        -> LassoCountermodel Q
-buildCountermodel v0 mv0 l ev = countermodel v0 l evalFalse
+buildCountermodel {v0} mv0 l ev = countermodel v0 l evalFalse
   where
-    evalFalse : eval v0 l Q 0 ≡ false
-    evalFalse = trans (sym (hintikkaStart v0 mv0 l Q (there (sub-self Q))))
+    evalFalse : eval l Q 0 ≡ false
+    evalFalse = trans (sym (hintikkaStart mv0 l Q (there (sub-self Q))))
                       (¬ᵇ-true (holdsIn v0 Q) ev)
 
 -- A fair circuit through r, reached from a state s containing ¬ Q, is a fair
 -- loop from s, and so a countermodel.
 
-fairCountermodel : FairIn Ust evPreds -> LassoCountermodel Q
+fairCountermodel : FairIn evPreds Ust -> LassoCountermodel Q
 fairCountermodel (fairIn r c) =
-  buildCountermodel seed seedIn (fairLoop r reaches c) seedInSeeds
+  buildCountermodel seedIn (fairLoop r reaches c) seedInSeeds
   where open Seeded (ustSeedTo r (loopBase (Circuit.loop c)))
 
 ------------------------------------------------------------------------

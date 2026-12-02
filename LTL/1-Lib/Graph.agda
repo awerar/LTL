@@ -278,10 +278,11 @@ module _ (Seeds : Subset Node) (ws : Subgraph) where
 
 -- The closure: the search from the empty accumulator, and its properties.
 -- subset and fin say which pool the search recurses on: every vertex of ws
--- is in it, and it is finite.  Outside the block, closure takes all five
--- arguments.
+-- is in it, and it is finite.  The module is named and not opened: a user
+-- applies it once to its four arguments (module U = ClosureOf Seeds ws subset
+-- fin) and reads U.closure, U.closureIn, ...
 
-module _ (Seeds : Subset Node) (ws : Subgraph) {Pool : Subset Node}
+module ClosureOf (Seeds : Subset Node) (ws : Subgraph) {Pool : Subset Node}
          (subset : Inside ws Pool)
          (fin : Finiteᵛ Pool) where
 
@@ -311,28 +312,31 @@ module _ (Seeds : Subset Node) (ws : Subgraph) {Pool : Subset Node}
 
 ------------------------------------------------------------------------
 -- The vertices reachable from v: the closure of the single seed v, on
--- listFinite ws.
+-- listFinite ws.  FromSeed ws v is that one search.
+
+private
+  module FromSeed (ws : Subgraph) (v : Node) =
+    ClosureOf (singleton v) ws (∈ᵛ-complete ws) (listFinite ws)
 
 reachable : Subgraph -> Node -> List Node
-reachable ws v = closure (singleton v) ws (∈ᵛ-complete ws) (listFinite ws)
+reachable ws v = FromSeed.closure ws v
 
 reachIn : (ws : Subgraph) (v : Node)
        -> ∀ⁱ[ z ∈ reachable ws v ] z ∈ ws
-reachIn ws v {z} = closureIn (singleton v) ws (∈ᵛ-complete ws) (listFinite ws) z
+reachIn ws v {z} = FromSeed.closureIn ws v z
 
 reachTrail : (ws : Subgraph) (v : Node)
           -> ∀ⁱ[ z ∈ reachable ws v ] Reaches ws v z
 reachTrail ws v {z} m =
   subst (λ y -> Reaches ws y z) (sym (≡ᵛ-sound v seed seedInSeeds)) reaches
-  where open Seeded (closureSeeded (singleton v) ws (∈ᵛ-complete ws) (listFinite ws) z m)
+  where open Seeded (FromSeed.closureSeeded ws v z m)
 
 reachSeed : ∀[ v ∈ ws ] v ∈ reachable ws v
-reachSeed {ws} v mv =
-  closureSeed (singleton v) ws (∈ᵛ-complete ws) (listFinite ws) mv (≡ᵛ-refl v)
+reachSeed {ws} v mv = FromSeed.closureSeed ws v mv (≡ᵛ-refl v)
 
 reachClosed : (ws : Subgraph) (v : Node)
            -> Closed[ G ▷ ws ] (reachable ws v)
-reachClosed ws v = closureClosed (singleton v) ws (∈ᵛ-complete ws) (listFinite ws)
+reachClosed ws v = FromSeed.closureClosed ws v
 
 reachTrans : (ws : Subgraph) (v u w : Node)
           -> u ∈ reachable ws v -> w ∈ reachable ws u

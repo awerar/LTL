@@ -27,7 +27,7 @@ record LassoCountermodel (Q : Formula) : Set where
   field
     start        : Val (¬ Q)
     lasso        : Lasso (¬ Q) start
-    falseAtStart : eval (¬ Q) start lasso Q 0 ≡ false
+    falseAtStart : eval (¬ Q) lasso Q 0 ≡ false
 
 ------------------------------------------------------------------------
 -- Reading the answer

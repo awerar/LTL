@@ -69,7 +69,7 @@ derivPC   d = DerivCounts.pcs  (derivCounts d)
 -- since evalAt is total on all formulas.
 
 cmEval : (Q : Formula) -> LassoCountermodel Q -> Formula -> Nat -> Bool
-cmEval Q c A i = eval (¬ Q) start lasso A i
+cmEval Q c A i = eval (¬ Q) lasso A i
   where open LassoCountermodel c
 
 -- The values of A at the n stages i, i+1, ..., i+n-1.

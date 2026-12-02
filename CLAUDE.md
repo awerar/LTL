@@ -101,7 +101,16 @@ derivation or a certified finite lasso countermodel.
   still to pick from, `Apart x` what may follow a pick of x.
   A run of lemmas that share leading arguments, passed on
   unchanged, sits in a `module _ (ws : Subgraph) (G : Edges) where` block, so
-  callers outside see the same arguments.
+  callers outside see the same arguments. When callers apply the whole run
+  to one fixed set of arguments, the block is a named module, not opened,
+  and each caller applies it once: `ClosureOf` (`module UstSearch = ClosureOf
+  withP allStates …`, then `UstSearch.closure`), `ValidAlong`
+  (`open ValidAlong lp`). Argument order is the same in every sibling:
+  the fairness sets come before the subgraph (`Cert fs ws`, `FairIn fs ws`,
+  `Circuit fs ws r`, `FairLoop fs vs v`), and a lemma about one step takes its
+  two states, the formula and its membership, then the step
+  (`stepT1 v w B m st`, `carry v w A mA st`). A start or base point fixed by
+  another argument's type is implicit (`eval l A i` for `l : Lasso v0`).
 - Implicit arguments: a leading implicit that no clause or `where` block
   names is a `private variable`, declared at the top of the module
   (`A B C : Set` and `x y : A` in `Base`/`Prelude`/`ListTests`/`Subsets`/`Exhaustible`, the formulas
@@ -211,8 +220,9 @@ module name). Folder names never equal a module name.
    `listFinite`, the hypothesis names (with `Subgraph`), and the algebra of `Inside xs Pool`,
    the bridge from lists to pools: `Inside-⊆`, `Inside-∩`, `Inside-apart`,
    `Inside-∖`). m5's graph layer, parameterised like `Nodes` and by the
-   edge test `G`: `Graph` (trails, the growing search `closure` from a set
-   `Seeds`, and `reachable ws v` as an instance of it); `FairGraph` (components; a
+   edge test `G`: `Graph` (trails, the growing search from a set `Seeds`, the named
+   module `ClosureOf` with `closure` and its facts, and `reachable ws v` as
+   an instance of it); `FairGraph` (components; a
    terminal one is the record `TerminalIn`, whose fields derive its
    `component` and the facts about it; certificates `Cert`, whose one step
    `cRemove` removes a `TerminalIn` with its `Reason`, `sink` or `unfair`;
@@ -264,22 +274,24 @@ module name). Folder names never equal a module name.
    The finite search infrastructure, in the same folder: `RowFinite`
    (unparameterised: `rowEq`, the `DecEq` of rows, and every set of rows is
    inductively finite, `SubsetsFinite`, `subsetsFinite`); `Closure` (`Ust`, the
-   explored states: `Graph`'s growing `closure` at `step` over `allStates`,
-   seeded by `withP`, the valuations containing `P`, on the pool `States`
-   (`statesFinite`); its members are states, `ustInStates`; a P-module).
+   explored states: `Graph`'s `ClosureOf` at `step` over `allStates`, applied
+   once as `UstSearch`, seeded by `withP`, the valuations containing `P`, on
+   the pool `States` (`statesFinite`); its members are states, `ustInStates`,
+   reached from a seed, `ustSeeded`; a P-module).
    m4's elimination (§3) is not formalised: the SCC search replaces it, and
    countermodels live in `Ust`.
 6. **Lasso countermodel branch (m4 §5)** (`6-Countermodel/`, all P-modules) —
    `Walk` (walks are `StateGraph`'s `Trail v zs w`, with `zs ⊆ Ust`
    kept beside them; `trailPersist`, whose fulfilment is an `∃[ z ∈ v ∷ zs ]`);
-   `Lasso` (Prop 5.3: `Lasso v0` is `FairGraph`'s `FairLoop Ust evPreds v0`, no
+   `Lasso` (Prop 5.3: `Lasso v0` is `FairGraph`'s `FairLoop evPreds Ust v0`, no
    separate record; the fairness sets `evPred`/`evPreds` and `circuitFair`,
    fairness at the base point r read off the circuit's witnesses; valid
-   positions, with `loopPos` the loop's head as in `Statement`'s `Lasso`,
+   positions, preserved along a loop by the named module `ValidAlong lp`,
+   with `loopPos` the loop's head as in `Statement`'s `Lasso`,
    `lassoLoop`, `lassoRest` and `startValid`; and `OrbitEval` at `Val`, giving
    `evalAt` and `eval`);
    `Hintikka` (`globalFulfil`, Lemma 5.4, and Hintikka's lemma, all over one
-   `Circuit Ust evPreds r`).
+   `Circuit evPreds Ust r`).
 7. **SCC certificates** (`7-SCC/`, m5, P-modules applying `FairGraph`'s
    theorem to the state graph): `SccExtract` (`ustCertRefuted`: a certificate refutes every state of
    `Ust`, by `certAll` with the hypothesis `Refuted ws`; its two cases
@@ -294,7 +306,7 @@ module name). Folder names never equal a module name.
    and `decide`, Thm 6.1); `Everything` (re-exports
    all of the above unapplied, for importers); `Correct` (imports
    `Everything`; the bridge: on a `Statement` lasso that starts at `pos0` and
-   loops back to `loop`, `evalAt` is `Statement`'s `⊨` (`evalAt-holds`,
+   loops back to `loop` (the record `ReadsAs L loop pos0`), `evalAt` is `Statement`'s `⊨` (`evalAt-holds`,
    `holds-evalAt`); `⊢-valid`, `toCountermodel`, `cmUnderivable`,
    `decideCorrect`, and the corollaries `deriveComplete` and
    `countermodelComplete`). At the root: `Main` (`statement :

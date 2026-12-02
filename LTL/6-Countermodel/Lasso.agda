@@ -66,14 +66,14 @@ evWitness A z ez pd =
 -- The lasso: a stem from v0 to r, then a circuit at r meeting every evPred.
 
 Lasso : Val -> Set
-Lasso v0 = FairLoop Ust evPreds v0
+Lasso v0 = FairLoop evPreds Ust v0
 
 -- Fairness at the base point r: an eventuality pending there fails on the
 -- cycle.  trailPersist along the cycle's prefix from r to the witness z for
 -- evPred A either fulfils it on the way or leaves it pending at z, where
 -- evPred says A fails.
 
-circuitFair : {r : Val} (c : Circuit Ust evPreds r)
+circuitFair : {r : Val} (c : Circuit evPreds Ust r)
            -> ∀[ A ∈ boxes ] (holdsIn r (□ A) ≡ false
                 -> ∃[ z ∈ Loop.cycle (Circuit.loop c) ] holdsIn z A ≡ false)
 circuitFair {r} (circuit (loopBy q qs (tCons e tqs) scy) wit) A mA pr =
@@ -97,9 +97,9 @@ data ValidPos (r : Val) : Pos -> Set where
   vpos : (s : Val) (rest : List Val)
       -> Trail s rest r -> s ∷ rest ⊆ Ust -> ValidPos r (s , rest)
 
-posIn : (r : Val) {pos : Pos}
+posIn : {r : Val} {pos : Pos}
      -> ValidPos r pos -> posState pos ∈ Ust
-posIn r (vpos s rest wk subset) = subset s here
+posIn (vpos s rest wk subset) = subset s here
 
 -- The position a loop returns to: its cycle, split at its head as in
 -- LTL.Statement's Lasso, which makes nextPos total.  It is valid, and the
@@ -115,9 +115,11 @@ closingStep : {r : Val} (lp : Loop Ust r) -> step r (posState (loopPos lp)) ≡ 
 closingStep (loopBy q qs (tCons e t) h) = e
 
 ------------------------------------------------------------------------
--- Validity is preserved along the lasso, hence throughout an orbit
+-- Validity is preserved along the lasso, hence throughout an orbit.  The
+-- module is named, not opened: a user about one loop opens it at that loop
+-- (ValidAlong lp), so lp is not repeated at every call.
 
-module _ {r : Val} (lp : Loop Ust r) where
+module ValidAlong {r : Val} (lp : Loop Ust r) where
 
   private
     loop : Pos
@@ -173,5 +175,5 @@ open LTL.4-Semantics.OrbitEval Val assignment public
 -- The evaluation on a lasso, at stage i, iterating the successor from the
 -- start
 
-eval : (v0 : Val) -> Lasso v0 -> Formula -> Nat -> Bool
-eval v0 l A i = evalAt (lassoLoop l) A (posIter (lassoLoop l) (v0 , lassoRest l) i)
+eval : Lasso v0 -> Formula -> Nat -> Bool
+eval {v0} l A i = evalAt (lassoLoop l) A (posIter (lassoLoop l) (v0 , lassoRest l) i)

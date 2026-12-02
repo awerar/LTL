@@ -28,8 +28,7 @@ open import LTL.5-States.Valuation P
 open import LTL.5-States.RowFinite using (subsetsFinite)
 open import LTL.5-States.State P
 open import LTL.5-States.Step P
-open import LTL.5-States.StateGraph P
-  using (closure; closureIn; closureSeed; closureClosed)
+open import LTL.5-States.StateGraph P using (Seeded; module ClosureOf)
 
 ------------------------------------------------------------------------
 -- The pool of the search: the states.  Each round picks a new one, and
@@ -51,13 +50,16 @@ withP : Subset Val
 withP = ⟦ (λ v -> holdsIn v P) ⟧
 
 -- Ust P: the successor closure of the states that contain P.  Every search
--- runs on it.
+-- runs on it.  UstSearch is that one search, applied once.
+
+private
+  module UstSearch = ClosureOf withP allStates allStatesAreStates statesFinite
 
 Ust : Subgraph
-Ust = closure withP allStates allStatesAreStates statesFinite
+Ust = UstSearch.closure
 
 ustInAllStates : ∀ⁱ[ v ∈ Ust ] v ∈ allStates
-ustInAllStates {v} m = closureIn withP allStates allStatesAreStates statesFinite v m
+ustInAllStates {v} m = UstSearch.closureIn v m
 
 -- Every member is a state, so (S2) can be read off it.
 
@@ -65,8 +67,12 @@ ustInStates : Inside Ust States
 ustInStates v m = allStatesAreStates v (ustInAllStates m)
 
 ustSeed : {v : Val} -> v ∈ allStates -> v ∈ˢ withP -> v ∈ Ust
-ustSeed m e = closureSeed withP allStates allStatesAreStates statesFinite m e
+ustSeed m e = UstSearch.closureSeed m e
+
+-- Every member is reached, inside allStates, from a member of withP.
+
+ustSeeded : ∀[ v ∈ Ust ] Seeded withP allStates v
+ustSeeded = UstSearch.closureSeeded
 
 ustClosed : Closed[ step ▷ allStates ] Ust
-ustClosed mv mw st =
-  closureClosed withP allStates allStatesAreStates statesFinite mv mw st
+ustClosed mv mw st = UstSearch.closureClosed mv mw st

@@ -42,26 +42,28 @@ step : Val -> Val -> Bool
 step v w = t1All v w ∧ᵇ t2All v w ∧ᵇ t3All v w
 
 -- Reading each condition off a step, at an argument of ○ (T1) or of □
--- (T2, T3), the lists step itself runs over.
+-- (T2, T3), the lists step itself runs over.  Every lemma about one step
+-- takes, in this order, its two states, the formula and its membership, and
+-- the step.
 
 stepT23 : (v w : Val) -> step v w ≡ true -> t2All v w ∧ᵇ t3All v w ≡ true
 stepT23 v w st = snd (∧ᵇ-split (t1All v w) (t2All v w ∧ᵇ t3All v w) st)
 
-stepT1 : (v w : Val) {B : Formula} -> step v w ≡ true -> B ∈ nexts
+stepT1 : (v w : Val) (B : Formula) -> B ∈ nexts -> step v w ≡ true
       -> t1At v w B ≡ true
-stepT1 v w {B} st m =
+stepT1 v w B m st =
   all-true (t1At v w) nexts
            (fst (∧ᵇ-split (t1All v w) (t2All v w ∧ᵇ t3All v w) st)) B m
 
-stepT2 : (v w : Val) {A : Formula} -> step v w ≡ true -> A ∈ boxes
+stepT2 : (v w : Val) (A : Formula) -> A ∈ boxes -> step v w ≡ true
       -> t2At v w A ≡ true
-stepT2 v w {A} st m =
+stepT2 v w A m st =
   all-true (t2At v w) boxes
            (fst (∧ᵇ-split (t2All v w) (t3All v w) (stepT23 v w st))) A m
 
-stepT3 : (v w : Val) {A : Formula} -> step v w ≡ true -> A ∈ boxes
+stepT3 : (v w : Val) (A : Formula) -> A ∈ boxes -> step v w ≡ true
       -> t3At v w A ≡ true
-stepT3 v w {A} st m =
+stepT3 v w A m st =
   all-true (t3At v w) boxes
            (snd (∧ᵇ-split (t2All v w) (t3All v w) (stepT23 v w st))) A m
 
@@ -102,7 +104,7 @@ persist : (v w : Val) (A : Formula)
 persist v w A mA st pend a =
   ¬ᵇ-true (holdsIn w (□ A))
           (⇒ᵇ-mp (¬ᵇ holdsIn v (□ A) ∧ᵇ holdsIn v A) (¬ᵇ holdsIn w (□ A))
-                 (stepT3 v w st mA)
+                 (stepT3 v w A mA st)
                  (∧ᵇ-intro (¬ᵇ holdsIn v (□ A)) (holdsIn v A) (cong ¬ᵇ_ pend) a))
 
 ------------------------------------------------------------------------
@@ -115,4 +117,4 @@ carry : (v w : Val) (A : Formula)
      -> holdsIn v (□ A) ≡ true
      -> holdsIn w (□ A) ≡ true
 carry v w A mA st box =
-  ⇒ᵇ-mp (holdsIn v (□ A)) (holdsIn w (□ A)) (stepT2 v w st mA) box
+  ⇒ᵇ-mp (holdsIn v (□ A)) (holdsIn w (□ A)) (stepT2 v w A mA st) box
