@@ -1,12 +1,12 @@
 {-# OPTIONS --safe --without-K --exact-split #-}
 
--- LTL.2-Syntax.Deriv -- derivability ⊢ A in the system L: eight axiom schemes,
--- modus ponens, generalisation, and the optional rule (PC).  The datatype is
--- LTL.Statement's, so the derivations decide builds are the ones the trusted
--- statement talks about.
+-- LTL.2-Syntax.Deriv -- derivability ⊢ A: the five temporal axiom schemes of
+-- the system L, modus ponens, generalisation, and the rule (PC), which stands
+-- for all of propositional logic.  The datatype is LTL.Statement's, so the
+-- derivations decide builds are the ones the trusted statement talks about.
 --
 -- (PC)'s side condition there is Tautology A: A is true under every Boolean
--- reading that is compositional on ¬ and ⇒.  The procedures establish it with
+-- reading that is compositional on the connectives.  The procedures establish it with
 -- the decidable test isTaut (isTaut-sound, through pcTaut), and soundness reads
 -- it back at one compositional reading (tautologyHolds).
 --
@@ -24,7 +24,7 @@ import LTL.Statement as S
 -- connective, so  ⊢ □ A ⇒ A  is  ⊢ (□ A ⇒ A).
 
 open S public
-  using (⊢_; p1; p2; p3; k□; k○; exp; ind; lin; mp; gen; pc)
+  using (⊢_; k□; k○; exp; ind; lin; mp; gen; pc)
 
 ------------------------------------------------------------------------
 -- (PC) from the decidable test.
@@ -40,11 +40,15 @@ pcScheme : (σ : List Formula) (S : Formula) -> isTaut S ≡ true
         -> ⊢ instantiate σ S
 pcScheme σ S e = pc (instantiate-taut σ S (isTaut-sound S e))
 
--- A Tautology is true under any reading f compositional on ¬ and ⇒, since
--- f is its own evalSkel.
+-- A Tautology is true under any reading f compositional on the connectives,
+-- since f is its own evalSkel.
 
 tautologyHolds : (f : Formula -> Bool)
+              -> f ⊤ ≡ true -> f ⊥ ≡ false
               -> ((X : Formula) -> f (¬ X) ≡ ¬ᵇ f X)
               -> ((X Y : Formula) -> f (X ⇒ Y) ≡ f X ⇒ᵇ f Y)
+              -> ((X Y : Formula) -> f (X ∧ Y) ≡ f X ∧ᵇ f Y)
+              -> ((X Y : Formula) -> f (X ∨ Y) ≡ f X ∨ᵇ f Y)
               -> (A : Formula) -> Tautology A -> f A ≡ true
-tautologyHolds f fn fi A t = trans (sym (evalSkel-agree f fn fi A)) (t f)
+tautologyHolds f ft ff fn fi fa fo A t =
+  trans (sym (evalSkel-agree f ft ff fn fi fa fo A)) (t f)

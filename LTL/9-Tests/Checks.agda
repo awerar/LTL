@@ -283,13 +283,12 @@ c5-q = refl
 ------------------------------------------------------------------------
 -- LTL.Pretty
 
--- The printer on the identity p ⇒ p derived from (P1) and (P2) (the
--- combinator SKK), on the abbreviations, and on a countermodel.
+-- The printer on a short derivation, the forward half of (Lin) at p, on the
+-- connectives and abbreviations, and on a countermodel.
 
-pretty-identity : renderDeriv (mp (mp p2 (p1 {var zero} {var zero ⇒ var zero}))
-                                  (p1 {var zero} {var zero})) ≡
-  "⊢ p ⇒ p\n\n1  P2       (p ⇒ (p ⇒ p) ⇒ p) ⇒ (p ⇒ p ⇒ p) ⇒ p ⇒ p\n2  P1       p ⇒ (p ⇒ p) ⇒ p\n3  MP 1, 2  (p ⇒ p ⇒ p) ⇒ p ⇒ p\n4  P1       p ⇒ p ⇒ p\n5  MP 3, 4  p ⇒ p\n"
-pretty-identity = refl
+pretty-linFwd : renderDeriv (linFwd {var zero}) ≡
+  "⊢ ○ ¬ p ⇒ ¬ ○ p\n\n1  PC       (○ ¬ p ⇔ ¬ ○ p) ⇒ ○ ¬ p ⇒ ¬ ○ p\n2  Lin      ○ ¬ p ⇔ ¬ ○ p\n3  MP 1, 2  ○ ¬ p ⇒ ¬ ○ p\n"
+pretty-linFwd = refl
 
 pretty-sugar :
   showFormula (□ var 0 ⇒ var 0 ∧ ○ var 0 ∧ ○ □ var 0)
@@ -297,6 +296,8 @@ pretty-sugar :
    ∷ showFormula (○ ¬ var 0 ⇔ ¬ ○ var 0)
    ∷ showFormula (¬ var 0 ⇒ var 1)
    ∷ showFormula (¬ (var 0 ⇒ var 1))
+   ∷ showFormula (var 0 ∧ var 1 ∨ var 2 ⇒ ⊥)
+   ∷ showFormula ((var 0 ∨ var 1) ∧ ¬ (var 2 ∧ ⊤))
    ∷ showFormulaRaw (◇ var 0)
    ∷ [] ≡
      "□ p ⇒ p ∧ ○ p ∧ ○ □ p"
@@ -304,6 +305,8 @@ pretty-sugar :
    ∷ "○ ¬ p ⇔ ¬ ○ p"
    ∷ "¬ p ⇒ q"
    ∷ "¬ (p ⇒ q)"
+   ∷ "p ∧ q ∨ r ⇒ ⊥"
+   ∷ "(p ∨ q) ∧ ¬ (r ∧ ⊤)"
    ∷ "¬ □ ¬ p"
    ∷ []
 pretty-sugar = refl

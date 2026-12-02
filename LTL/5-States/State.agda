@@ -7,7 +7,7 @@
 -- subformulas, without repetition), and holdsIn v reads any formula as
 -- evalSkel at readingOf v (LTL.5-States.Valuation) -- the skeleton
 -- evaluation of LTL.2-Syntax.Skel, the one LTL.Statement's (PC) uses.  So
--- every valuation respects ¬ and ⇒, and one condition makes it a state, the
+-- every valuation respects the connectives, and one condition makes it a state, the
 -- state condition: □ A in v implies A in v.  chi v has one
 -- literal per atom, the bits of v, rather than one per subformula as in m4:
 -- the atoms fix the rest, and LTL.5-States.Taut's tautProj projects any

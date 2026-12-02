@@ -19,11 +19,13 @@ open import LTL.1-Lib.Base public
 -- Boolean connectives
 --
 -- They bind looser than application and tighter than ≡, so
--- a ∧ᵇ ¬ᵇ b ≡ true  is  (a ∧ᵇ (¬ᵇ b)) ≡ true.  ¬ᵇ and ⇒ᵇ are LTL.Statement's
--- not and imp, the connectives of its (PC) side condition Tautology.
+-- a ∧ᵇ ¬ᵇ b ≡ true  is  (a ∧ᵇ (¬ᵇ b)) ≡ true.  ¬ᵇ, ⇒ᵇ, ∧ᵇ and ∨ᵇ are
+-- LTL.Statement's not, imp, and and or: evalSkel reads ¬, ⇒, ∧ and ∨ by them
+-- in the (PC) side condition Tautology.
 
 open import LTL.Statement public
-  using () renaming (not to infix 10 ¬ᵇ_; imp to infixr 7 _⇒ᵇ_)
+  using () renaming ( not to infix 10 ¬ᵇ_; imp to infixr 7 _⇒ᵇ_
+                    ; and to infixr 9 _∧ᵇ_; or to infixr 8 _∨ᵇ_)
 
 -- The implicit arguments the signatures below leave out.
 
@@ -33,17 +35,7 @@ private variable
   x y   : A
   P     : A -> Set
 
-infixr 9 _∧ᵇ_
-infixr 8 _∨ᵇ_
 infix  6 _⇔ᵇ_
-
-_∧ᵇ_ : Bool -> Bool -> Bool
-true  ∧ᵇ b = b
-false ∧ᵇ b = false
-
-_∨ᵇ_ : Bool -> Bool -> Bool
-true  ∨ᵇ b = true
-false ∨ᵇ b = b
 
 _⇔ᵇ_ : Bool -> Bool -> Bool
 true  ⇔ᵇ b = b
@@ -89,12 +81,10 @@ suc-injective refl = refl
 
 ------------------------------------------------------------------------
 -- Sums
+--
+-- The sum is LTL.Statement's, the meaning of ∨.
 
-infixr 1 _⊎_
-
-data _⊎_ (A B : Set) : Set where
-  inl : A -> A ⊎ B
-  inr : B -> A ⊎ B
+open import LTL.Statement public using (_⊎_; inl; inr)
 
 -- Case analysis on a sum:  [ f , g ] x  applies f to a left alternative
 -- and g to a right one.  A lambda branch needs parentheses, since its body
@@ -125,22 +115,17 @@ data _<_ : Nat -> Nat -> Set where
 -- Σ[ x ∈ A ] B  is  Σ A (λ x -> B): a witness x : A together with a proof
 -- of B.  The ∈ there names a type, not list membership.  A × B is
 -- the non-dependent case, so one pair constructor  _,_  serves both.  Σ is a
--- data type rather than a record, so there is no eta rule for pairs.
+-- data type rather than a record, so there is no eta rule for pairs.  Both
+-- are LTL.Statement's, where × is the meaning of ∧.
 
-infixr 4 _,_
-infixr 2 _×_
+open import LTL.Statement public using (Σ; _,_; _×_)
+
 infix  2 Σ-syntax
-
-data Σ (A : Set) (B : A -> Set) : Set where
-  _,_ : (x : A) -> B x -> Σ A B
 
 Σ-syntax : (A : Set) -> (A -> Set) -> Set
 Σ-syntax = Σ
 
 syntax Σ-syntax A (λ x -> B) = Σ[ x ∈ A ] B
-
-_×_ : Set -> Set -> Set
-A × B = Σ A (λ _ -> B)
 
 fst : {B : A -> Set} -> Σ A B -> A
 fst (a , b) = a
@@ -263,59 +248,10 @@ refuteTrue false no = refl
 ⇒ᵇ-intro true  b f = f refl
 ⇒ᵇ-intro false b f = refl
 
-⇒ᵇ-const : (x y : Bool) -> y ≡ true -> x ⇒ᵇ y ≡ true
-⇒ᵇ-const true  y e = e
-⇒ᵇ-const false y e = refl
-
 ⇒ᵇ-false : (a b : Bool) -> a ⇒ᵇ b ≡ false -> a ≡ true × b ≡ false
 ⇒ᵇ-false true  true  ()
 ⇒ᵇ-false true  false e = refl , refl
 ⇒ᵇ-false false b     ()
-
--- The axioms (P1)-(P3) of LTL.2-Syntax.Deriv are Boolean tautologies.
-
-⇒ᵇ-P1 : (a b : Bool) -> a ⇒ᵇ b ⇒ᵇ a ≡ true
-⇒ᵇ-P1 true  true  = refl
-⇒ᵇ-P1 true  false = refl
-⇒ᵇ-P1 false b     = refl
-
-⇒ᵇ-P2 : (a b c : Bool) -> (a ⇒ᵇ b ⇒ᵇ c) ⇒ᵇ (a ⇒ᵇ b) ⇒ᵇ a ⇒ᵇ c ≡ true
-⇒ᵇ-P2 true  true  true  = refl
-⇒ᵇ-P2 true  true  false = refl
-⇒ᵇ-P2 true  false true  = refl
-⇒ᵇ-P2 true  false false = refl
-⇒ᵇ-P2 false b     c     = refl
-
-⇒ᵇ-P3 : (a b : Bool) -> (¬ᵇ b ⇒ᵇ ¬ᵇ a) ⇒ᵇ a ⇒ᵇ b ≡ true
-⇒ᵇ-P3 true  true  = refl
-⇒ᵇ-P3 true  false = refl
-⇒ᵇ-P3 false true  = refl
-⇒ᵇ-P3 false false = refl
-
--- The LTL abbreviations A ∨ B = ¬ A ⇒ B and A ∧ B = ¬ (A ⇒ ¬ B), read as
--- Booleans: how an evaluation that is ¬ᵇ at ¬ and ⇒ᵇ at ⇒ sees them.
-
-¬ᵇ⇒ᵇ-introˡ : (a b : Bool) -> a ≡ true -> ¬ᵇ a ⇒ᵇ b ≡ true
-¬ᵇ⇒ᵇ-introˡ true  b e = refl
-¬ᵇ⇒ᵇ-introˡ false b ()
-
-¬ᵇ⇒ᵇ-true : (a b : Bool) -> ¬ᵇ a ⇒ᵇ b ≡ true -> a ≡ true ⊎ b ≡ true
-¬ᵇ⇒ᵇ-true true  b e = inl refl
-¬ᵇ⇒ᵇ-true false b e = inr e
-
-¬ᵇ⇒ᵇ¬ᵇ-intro : (a b : Bool) -> a ≡ true -> b ≡ true -> ¬ᵇ (a ⇒ᵇ ¬ᵇ b) ≡ true
-¬ᵇ⇒ᵇ¬ᵇ-intro true  true  ea eb = refl
-¬ᵇ⇒ᵇ¬ᵇ-intro true  false ea ()
-¬ᵇ⇒ᵇ¬ᵇ-intro false b     () eb
-
-¬ᵇ⇒ᵇ¬ᵇ-trueˡ : (a b : Bool) -> ¬ᵇ (a ⇒ᵇ ¬ᵇ b) ≡ true -> a ≡ true
-¬ᵇ⇒ᵇ¬ᵇ-trueˡ true  b e = refl
-¬ᵇ⇒ᵇ¬ᵇ-trueˡ false b ()
-
-¬ᵇ⇒ᵇ¬ᵇ-trueʳ : (a b : Bool) -> ¬ᵇ (a ⇒ᵇ ¬ᵇ b) ≡ true -> b ≡ true
-¬ᵇ⇒ᵇ¬ᵇ-trueʳ true  true  e = refl
-¬ᵇ⇒ᵇ¬ᵇ-trueʳ true  false ()
-¬ᵇ⇒ᵇ¬ᵇ-trueʳ false b     ()
 
 -- Equivalence
 

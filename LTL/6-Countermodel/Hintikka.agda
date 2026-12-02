@@ -10,7 +10,8 @@
 -- By induction on A:
 --
 --   var       evalAt reads the state through holdsIn.
---   ¬, ⇒      holdsIn and evalAt are both ¬ᵇ at ¬ and ⇒ᵇ at ⇒.
+--   ⊤, ⊥, ¬, ⇒, ∧, ∨
+--             holdsIn and evalAt are both the Boolean connective.
 --   ○         (T1), at the transition posStep supplies.
 --   □         If □ A is in the state, (T2) carries it along the run (carry)
 --             and the state condition gives A at every stage of the orbit.
@@ -120,12 +121,24 @@ module _ {r : Val} (c : Circuit evPreds Ust r) where
 
   hintikka (var n) mA pos vp = refl
 
+  hintikka ⊤ mA pos vp = refl
+
+  hintikka ⊥ mA pos vp = refl
+
   hintikka (¬ B) mA pos vp =
     cong ¬ᵇ_ (hintikka B (sub-¬ P mA) pos vp)
 
   hintikka (B ⇒ C) mA pos vp =
     cong₂ _⇒ᵇ_ (hintikka B (sub-⇒L P mA) pos vp)
                (hintikka C (sub-⇒R P mA) pos vp)
+
+  hintikka (B ∧ C) mA pos vp =
+    cong₂ _∧ᵇ_ (hintikka B (sub-∧L P mA) pos vp)
+               (hintikka C (sub-∧R P mA) pos vp)
+
+  hintikka (B ∨ C) mA pos vp =
+    cong₂ _∨ᵇ_ (hintikka B (sub-∨L P mA) pos vp)
+               (hintikka C (sub-∨R P mA) pos vp)
 
   hintikka (○ B) mA pos vp =
     trans (⇔ᵇ-sound (holdsIn (posState pos) (○ B))

@@ -8,8 +8,7 @@
 -- closed by modus ponens against its premises: the scheme is a small
 -- formula over the variables a, b, c, d, checked by refl, and Agda reads
 -- the instance off the premises.  So a rule costs its premises and a
--- constant, which is what keeps the generated derivations short.  liftP
--- alone is (P1) itself.
+-- constant, which is what keeps the generated derivations short.
 
 module LTL.3-Rules.Prop where
 
@@ -32,9 +31,9 @@ private
 ------------------------------------------------------------------------
 -- Under an antecedent
 
--- A theorem holds under any antecedent: (P1) and modus ponens.
+-- A theorem holds under any antecedent.
 liftP : ⊢ A -> ⊢ C ⇒ A
-liftP e = mp p1 e
+liftP e = mp (pcScheme (_ ∷ _ ∷ []) (a ⇒ b ⇒ a) refl) e
 
 -- (L1)
 ⇒Trans : ⊢ A ⇒ B -> ⊢ B ⇒ C -> ⊢ A ⇒ C
@@ -50,7 +49,7 @@ combine f g h =
 ------------------------------------------------------------------------
 -- Negation
 
--- (L7) first half; p1 is the second.  It turns a refutation ⊢ ¬ chi w into
+-- (L7) first half; liftP is the second.  It turns a refutation ⊢ ¬ chi w into
 -- ⊢ chi w ⇒ C.
 ¬Elim : ⊢ ¬ A ⇒ A ⇒ B
 ¬Elim = pcScheme (_ ∷ _ ∷ []) (¬ a ⇒ a ⇒ b) refl
@@ -73,7 +72,7 @@ modusTollens f g =
   mp (mp (pcScheme (_ ∷ _ ∷ []) ((a ⇒ b) ⇒ ¬ b ⇒ ¬ a) refl) f) g
 
 ------------------------------------------------------------------------
--- Conjunction.  A ∧ B is ¬ (A ⇒ ¬ B).
+-- Conjunction
 
 ∧Fst : ⊢ A ∧ B ⇒ A
 ∧Fst = pcScheme (_ ∷ _ ∷ []) (a ∧ b ⇒ a) refl

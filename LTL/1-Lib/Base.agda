@@ -4,9 +4,10 @@
 --
 -- No standard library: Nat, Bool and ≡ are Agda's builtins.  They have to be,
 -- since Agda.Builtin.String (used by LTL.Pretty) binds the NATURAL and EQUALITY
--- builtins to them, and LTL.Statement uses the same Bool.  Empty is
--- LTL.Statement's own, so the semantics of ¬ is literally a function into it.
--- Empty and Unit keep these names because ⊥ and ⊤ are LTL formulas.
+-- builtins to them, and LTL.Statement uses the same Bool.  Empty and Unit are
+-- LTL.Statement's own, the meanings of the formulas ⊥ and ⊤, so the semantics
+-- of ¬ is literally a function into Empty.  They keep these names because ⊥
+-- and ⊤ are the formulas.
 
 module LTL.1-Lib.Base where
 
@@ -36,13 +37,10 @@ if false then _ else y = y
 ------------------------------------------------------------------------
 -- Empty and Unit
 
-open import LTL.Statement public using (Empty)
+open import LTL.Statement public using (Empty; Unit; tt)
 
 emptyElim : Empty -> A
 emptyElim ()
-
-record Unit : Set where
-  constructor tt
 
 ------------------------------------------------------------------------
 -- Propositional equality

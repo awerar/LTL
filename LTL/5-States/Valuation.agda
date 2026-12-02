@@ -5,7 +5,7 @@
 --
 -- A valuation of P is a row over its atoms (LTL.2-Syntax.Skel), so its type
 -- names the formula its bits are about.  holdsIn v reads any formula off v:
--- its bit at an atom, and the truth tables of ¬ and ⇒ above.  This module
+-- its bit at an atom, and the truth tables of the connectives above.  This module
 -- instantiates LTL.1-Lib.Nodes at their equality test valEq (rowEq of
 -- LTL.5-States.RowFinite), which supplies ≡ᵛ, ∈ᵛ, ≢ᵛ, the hypothesis names
 -- (Closed, Inside, ...) and listFinite, and LTL.4-Semantics.Orbit at Val, which

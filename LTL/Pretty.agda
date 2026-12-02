@@ -15,8 +15,8 @@
 --   proveTree n Q    the tree view of decide Q.
 --
 -- Formulas are printed with the fixities of LTL.2-Syntax.Formula and minimal
--- parentheses.  ∧, ⇔ and ◇ are put back; ∨, ⊤ and ⊥ are not, since ¬ A ⇒ B
--- and p ⇒ p usually mean what they say.  showFormulaRaw uses no abbreviations.
+-- parentheses.  The abbreviations ⇔ and ◇ are put back; showFormulaRaw
+-- leaves them unfolded.
 -- Variables are p q r s t, then x5, x6, ...
 --
 -- To read the output: C-u C-u C-c C-n  prove (□ pv ⇒ pv)  prints the string
@@ -86,7 +86,7 @@ commaSep (s ∷ t ∷ ss) = s <> ", " <> commaSep (t ∷ ss)
 -- Formulas
 --
 -- fm c A prints A in a context of precedence c, parenthesising A when its own
--- precedence is below c: prefix operators 30, ∧ 22, ⇒ 20 (both right
+-- precedence is below c: prefix operators 30, ∧ 22, ∨ 21, ⇒ 20 (all right
 -- associative), ⇔ 19.  The helpers take the formula already split, so every
 -- recursive call is on a subterm.
 
@@ -111,64 +111,80 @@ impS c a b = paren c 20 (a <> " ⇒ " <> b)
 andS : Nat -> String -> String -> String
 andS c a b = paren c 22 (a <> " ∧ " <> b)
 
+orS : Nat -> String -> String -> String
+orS c a b = paren c 21 (a <> " ∨ " <> b)
+
 mutual
   fm : Nat -> Formula -> String
   fm c (var n) = showVar n
+  fm c ⊤       = "⊤"
+  fm c ⊥       = "⊥"
   fm c (¬ A)   = fmNot c A
   fm c (A ⇒ B) = impS c (fm 21 A) (fm 20 B)
+  fm c (A ∧ B) = fmAnd c A B
+  fm c (A ∨ B) = orS c (fm 22 A) (fm 21 B)
   fm c (○ A)   = paren c 30 ("○ " <> fm 30 A)
   fm c (□ A)   = paren c 30 ("□ " <> fm 30 A)
 
-  -- the formula  ¬ A
+  -- the formula  ¬ A ;  ◇ B when A is  □ ¬ B
   fmNot : Nat -> Formula -> String
-  fmNot c (var n) = notS c (fm 30 (var n))
-  fmNot c (¬ A)   = notS c (fm 30 (¬ A))
-  fmNot c (A ⇒ B) = fmNotImp c A B
-  fmNot c (○ A)   = notS c (fm 30 (○ A))
-  fmNot c (□ A)   = fmNotBox c A
+  fmNot c (□ A)     = fmNotBox c A
+  fmNot c A@(var n) = notS c (fm 30 A)
+  fmNot c A@⊤       = notS c (fm 30 A)
+  fmNot c A@⊥       = notS c (fm 30 A)
+  fmNot c A@(¬ _)   = notS c (fm 30 A)
+  fmNot c A@(_ ⇒ _) = notS c (fm 30 A)
+  fmNot c A@(_ ∧ _) = notS c (fm 30 A)
+  fmNot c A@(_ ∨ _) = notS c (fm 30 A)
+  fmNot c A@(○ _)   = notS c (fm 30 A)
 
-  -- the formula  ¬ □ A ;  ◇ A when A is a negation
+  -- the formula  ¬ □ A
   fmNotBox : Nat -> Formula -> String
-  fmNotBox c (¬ A)   = paren c 30 ("◇ " <> fm 30 A)
-  fmNotBox c (var n) = notS c ("□ " <> fm 30 (var n))
-  fmNotBox c (A ⇒ B) = notS c ("□ " <> fm 30 (A ⇒ B))
-  fmNotBox c (○ A)   = notS c ("□ " <> fm 30 (○ A))
-  fmNotBox c (□ A)   = notS c ("□ " <> fm 30 (□ A))
-
-  -- the formula  ¬ (A ⇒ B) ;  A ∧ B' when B is  ¬ B'
-  fmNotImp : Nat -> Formula -> Formula -> String
-  fmNotImp c A (¬ B)   = fmAnd c A B
-  fmNotImp c A (var n) = notS c (impS 30 (fm 21 A) (fm 20 (var n)))
-  fmNotImp c A (B ⇒ C) = notS c (impS 30 (fm 21 A) (fm 20 (B ⇒ C)))
-  fmNotImp c A (○ B)   = notS c (impS 30 (fm 21 A) (fm 20 (○ B)))
-  fmNotImp c A (□ B)   = notS c (impS 30 (fm 21 A) (fm 20 (□ B)))
+  fmNotBox c (¬ A)     = paren c 30 ("◇ " <> fm 30 A)
+  fmNotBox c A@(var n) = notS c ("□ " <> fm 30 A)
+  fmNotBox c A@⊤       = notS c ("□ " <> fm 30 A)
+  fmNotBox c A@⊥       = notS c ("□ " <> fm 30 A)
+  fmNotBox c A@(_ ⇒ _) = notS c ("□ " <> fm 30 A)
+  fmNotBox c A@(_ ∧ _) = notS c ("□ " <> fm 30 A)
+  fmNotBox c A@(_ ∨ _) = notS c ("□ " <> fm 30 A)
+  fmNotBox c A@(○ _)   = notS c ("□ " <> fm 30 A)
+  fmNotBox c A@(□ _)   = notS c ("□ " <> fm 30 A)
 
   -- the formula  A ∧ B ;  X ⇔ Y when it is  (X ⇒ Y) ∧ (Y ⇒ X)
   fmAnd : Nat -> Formula -> Formula -> String
-  fmAnd c (X ⇒ Y) B = fmAndImp c X Y B
-  fmAnd c (var n) B = andS c (fm 23 (var n)) (fm 22 B)
-  fmAnd c (¬ A)   B = andS c (fm 23 (¬ A)) (fm 22 B)
-  fmAnd c (○ A)   B = andS c (fm 23 (○ A)) (fm 22 B)
-  fmAnd c (□ A)   B = andS c (fm 23 (□ A)) (fm 22 B)
-
-  fmAndImp : Nat -> Formula -> Formula -> Formula -> String
-  fmAndImp c X Y (Y' ⇒ X') =
+  fmAnd c (X ⇒ Y) (Y' ⇒ X') =
     if (X ≡ᶠ X') ∧ᵇ (Y ≡ᶠ Y')
        then paren c 19 (fm 20 X <> " ⇔ " <> fm 20 Y)
-       else andS c (impS 23 (fm 21 X) (fm 20 Y)) (fm 22 (Y' ⇒ X'))
-  fmAndImp c X Y (var n) = andS c (impS 23 (fm 21 X) (fm 20 Y)) (fm 22 (var n))
-  fmAndImp c X Y (¬ B)   = andS c (impS 23 (fm 21 X) (fm 20 Y)) (fm 22 (¬ B))
-  fmAndImp c X Y (○ B)   = andS c (impS 23 (fm 21 X) (fm 20 Y)) (fm 22 (○ B))
-  fmAndImp c X Y (□ B)   = andS c (impS 23 (fm 21 X) (fm 20 Y)) (fm 22 (□ B))
+       else andS c (fm 23 (X ⇒ Y)) (fm 22 (Y' ⇒ X'))
+  fmAnd c A@(_ ⇒ _) B@(var n) = andS c (fm 23 A) (fm 22 B)
+  fmAnd c A@(_ ⇒ _) B@⊤       = andS c (fm 23 A) (fm 22 B)
+  fmAnd c A@(_ ⇒ _) B@⊥       = andS c (fm 23 A) (fm 22 B)
+  fmAnd c A@(_ ⇒ _) B@(¬ _)   = andS c (fm 23 A) (fm 22 B)
+  fmAnd c A@(_ ⇒ _) B@(_ ∧ _) = andS c (fm 23 A) (fm 22 B)
+  fmAnd c A@(_ ⇒ _) B@(_ ∨ _) = andS c (fm 23 A) (fm 22 B)
+  fmAnd c A@(_ ⇒ _) B@(○ _)   = andS c (fm 23 A) (fm 22 B)
+  fmAnd c A@(_ ⇒ _) B@(□ _)   = andS c (fm 23 A) (fm 22 B)
+  fmAnd c A@(var n) B         = andS c (fm 23 A) (fm 22 B)
+  fmAnd c A@⊤       B         = andS c (fm 23 A) (fm 22 B)
+  fmAnd c A@⊥       B         = andS c (fm 23 A) (fm 22 B)
+  fmAnd c A@(¬ _)   B         = andS c (fm 23 A) (fm 22 B)
+  fmAnd c A@(_ ∧ _) B         = andS c (fm 23 A) (fm 22 B)
+  fmAnd c A@(_ ∨ _) B         = andS c (fm 23 A) (fm 22 B)
+  fmAnd c A@(○ _)   B         = andS c (fm 23 A) (fm 22 B)
+  fmAnd c A@(□ _)   B         = andS c (fm 23 A) (fm 22 B)
 
 showFormula : Formula -> String
 showFormula = fm 0
 
--- the primitive connectives only
+-- the abbreviations unfolded
 fmRaw : Nat -> Formula -> String
 fmRaw c (var n) = showVar n
+fmRaw c ⊤       = "⊤"
+fmRaw c ⊥       = "⊥"
 fmRaw c (¬ A)   = notS c (fmRaw 30 A)
 fmRaw c (A ⇒ B) = impS c (fmRaw 21 A) (fmRaw 20 B)
+fmRaw c (A ∧ B) = andS c (fmRaw 23 A) (fmRaw 22 B)
+fmRaw c (A ∨ B) = orS c (fmRaw 22 A) (fmRaw 21 B)
 fmRaw c (○ A)   = paren c 30 ("○ " <> fmRaw 30 A)
 fmRaw c (□ A)   = paren c 30 ("□ " <> fmRaw 30 A)
 
@@ -222,9 +238,6 @@ push : Formula -> Justification -> ProofState -> ProofState × Nat
 push A j (proofState n ls) = pushFound A j n ls (findLine A n ls)
 
 axName : {A : Formula} -> ⊢ A -> String
-axName p1       = "P1"
-axName p2       = "P2"
-axName p3       = "P3"
 axName k□       = "K□"
 axName k○       = "K○"
 axName exp      = "Exp"
@@ -253,9 +266,6 @@ mutual
   linFound d s notFound    = linNew d s
 
   linNew : {A : Formula} -> ⊢ A -> ProofState -> ProofState × Nat
-  linNew {A} p1       s = push A (byAx "P1")  s
-  linNew {A} p2       s = push A (byAx "P2")  s
-  linNew {A} p3       s = push A (byAx "P3")  s
   linNew {A} k□       s = push A (byAx "K□")  s
   linNew {A} k○       s = push A (byAx "K○")  s
   linNew {A} exp      s = push A (byAx "Exp") s
@@ -327,9 +337,6 @@ mutual
   treeKids n rest (mp d e) = treeS n (rest <> "├─ ") (rest <> "│  ") d ++
                              treeS n (rest <> "└─ ") (rest <> "   ") e
   treeKids n rest (gen d)  = treeS n (rest <> "└─ ") (rest <> "   ") d
-  treeKids n rest p1       = []
-  treeKids n rest p2       = []
-  treeKids n rest p3       = []
   treeKids n rest k□       = []
   treeKids n rest k○       = []
   treeKids n rest exp      = []
@@ -353,11 +360,7 @@ renderTree n d = unlines (treeLines n d)
 -- true there.
 
 isVar : Formula -> Bool
-isVar (var n) = true
-isVar (¬ A)   = false
-isVar (A ⇒ B) = false
-isVar (○ A)   = false
-isVar (□ A)   = false
+isVar A = tag A ≡ⁿ 0
 
 stateStr : (P : Formula) -> Val P -> String
 stateStr P v =

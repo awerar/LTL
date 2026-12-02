@@ -37,9 +37,6 @@ record DerivCounts : Set where
     size mps gens inds pcs : Nat
 
 derivCounts : {A : Formula} -> ⊢ A -> DerivCounts
-derivCounts p1       = counts 1 0 0 0 0
-derivCounts p2       = counts 1 0 0 0 0
-derivCounts p3       = counts 1 0 0 0 0
 derivCounts k□       = counts 1 0 0 0 0
 derivCounts k○       = counts 1 0 0 0 0
 derivCounts exp      = counts 1 0 0 0 0

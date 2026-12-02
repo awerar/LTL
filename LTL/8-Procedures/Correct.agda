@@ -84,6 +84,10 @@ module _ {St : Set} (read : St -> S.Instant) where
 
     evalAt-holds (var x) n e = subst (λ i -> i x ≡ true) (sym (interpretAgree n)) e
 
+    evalAt-holds ⊤ n e = tt
+
+    evalAt-holds ⊥ n ()
+
     evalAt-holds (¬ A) n e h =
       true≢false (trans (sym (holds-evalAt A n h))
                         (¬ᵇ-true (E.evalAt loop A (stage n)) e))
@@ -92,6 +96,14 @@ module _ {St : Set} (read : St -> S.Instant) where
       evalAt-holds B n
         (⇒ᵇ-mp (E.evalAt loop A (stage n)) (E.evalAt loop B (stage n))
                e (holds-evalAt A n h))
+
+    evalAt-holds (A ∧ B) n e =
+      evalAt-holds A n (∧ᵇ-trueˡ (E.evalAt loop A (stage n)) (E.evalAt loop B (stage n)) e)
+      , evalAt-holds B n (∧ᵇ-trueʳ (E.evalAt loop A (stage n)) (E.evalAt loop B (stage n)) e)
+
+    evalAt-holds (A ∨ B) n e =
+      [ (λ ea -> inl (evalAt-holds A n ea)) , (λ eb -> inr (evalAt-holds B n eb)) ]
+        (∨ᵇ-true (E.evalAt loop A (stage n)) (E.evalAt loop B (stage n)) e)
 
     evalAt-holds (○ A) n e = evalAt-holds A (suc n) e
 
@@ -103,6 +115,10 @@ module _ {St : Set} (read : St -> S.Instant) where
 
     holds-evalAt (var x) n h = subst (λ i -> i x ≡ true) (interpretAgree n) h
 
+    holds-evalAt ⊤ n h = refl
+
+    holds-evalAt ⊥ n ()
+
     holds-evalAt (¬ A) n h with E.evalAt loop A (stage n) in ea
     ... | true  = emptyElim (h (evalAt-holds A n ea))
     ... | false = refl
@@ -110,6 +126,15 @@ module _ {St : Set} (read : St -> S.Instant) where
     holds-evalAt (A ⇒ B) n h =
       ⇒ᵇ-intro (E.evalAt loop A (stage n)) (E.evalAt loop B (stage n))
                (λ ea -> holds-evalAt B n (h (evalAt-holds A n ea)))
+
+    holds-evalAt (A ∧ B) n (ha , hb) =
+      ∧ᵇ-intro (E.evalAt loop A (stage n)) (E.evalAt loop B (stage n))
+               (holds-evalAt A n ha) (holds-evalAt B n hb)
+
+    holds-evalAt (A ∨ B) n (inl ha) =
+      ∨ᵇ-introˡ (E.evalAt loop A (stage n)) (E.evalAt loop B (stage n)) (holds-evalAt A n ha)
+    holds-evalAt (A ∨ B) n (inr hb) =
+      ∨ᵇ-introʳ (E.evalAt loop A (stage n)) (E.evalAt loop B (stage n)) (holds-evalAt B n hb)
 
     holds-evalAt (○ A) n h = holds-evalAt A (suc n) h
 

@@ -106,26 +106,25 @@ The specification is \texttt{LTL/Statement.agda}; it is checked by hand and
 never edited by the development.
 
 \paragraph{Formulas and derivations.}
-Formulas are built from variables $\mathtt{var}\,n$ by $\neg$, $\to$ (written
-\agda{⇒} in Agda), $\Next$ and $\Always$.  The other connectives are
-abbreviations: $A\wedge B:=\neg(A\to\neg B)$, $\Event A:=\neg\Always\neg A$,
-and so on.  The proof system \agda{⊢} has the axioms
+Formulas are built from variables $\mathtt{var}\,n$ and the constants $\top$,
+$\bot$ by $\neg$, $\to$ (written \agda{⇒} in Agda), $\wedge$, $\vee$, $\Next$
+and $\Always$.  The abbreviations are $A\leftrightarrow B:=(A\to B)\wedge(B\to
+A)$ and $\Event A:=\neg\Always\neg A$.  The proof system \agda{⊢} has the
+temporal axioms
 \begin{align*}
-&\text{(P1)}\ A\to(B\to A) &&
-\text{(K}\Always)\ \Always(A\to B)\to\Always A\to\Always B\\
-&\text{(P2)}\ (A\to B\to C)\to(A\to B)\to A\to C &&
+&\text{(K}\Always)\ \Always(A\to B)\to\Always A\to\Always B &&
 \text{(K}\Next)\ \Next(A\to B)\to\Next A\to\Next B\\
-&\text{(P3)}\ (\neg B\to\neg A)\to A\to B &&
-\text{(Exp)}\ \Always A\to A\wedge\Next A\wedge\Next\Always A\\
-&\text{(Lin)}\ \Next\neg A\leftrightarrow\neg\Next A &&
-\text{(Ind)}\ \Always(A\to\Next A)\to A\to\Always A
+&\text{(Exp)}\ \Always A\to A\wedge\Next A\wedge\Next\Always A &&
+\text{(Lin)}\ \Next\neg A\leftrightarrow\neg\Next A\\
+&\text{(Ind)}\ \Always(A\to\Next A)\to A\to\Always A
 \end{align*}
 the rules modus ponens and generalisation ($\proves A$ gives
-$\proves\Always A$), and one more rule, (PC): $\proves A$ whenever $A$ is a
+$\proves\Always A$), and one more rule, (PC), which stands for all of
+propositional logic: $\proves A$ whenever $A$ is a
 \emph{tautology of its propositional skeleton}.  To state this, a
 \emph{reading} $\rho$ assigns a truth value to every atom ---
 every formula of the form $\mathtt{var}\,n$, $\Next A$ or $\Always A$ --- and
-\agda{evalSkel}\,$\rho$ extends it by the truth tables of $\neg$ and $\to$.
+\agda{evalSkel}\,$\rho$ extends it by the truth tables of the connectives.
 \agda{Tautology}\,$A$ says $\agda{evalSkel}\,\rho\,A=\mathrm{true}$ for every
 $\rho$.  So $\Always p\to\Always p$ is a tautology but $\Always p\to p$ is not:
 the skeleton treats $\Always p$ and $p$ as unrelated atoms.
@@ -212,7 +211,7 @@ holds on the orbit (\agda{orbit-all}).  No index arithmetic or $\bmod$ appears.
 
 \paragraph{Boolean evaluation and soundness} (\texttt{4-Semantics/OrbitEval}).
 Given a way \agda{read} to read variables off a state, \agda{evalAt} evaluates
-a formula at a position: variables by \agda{read}, $\neg$ and $\to$ by truth
+a formula at a position: variables by \agda{read}, the connectives by truth
 tables, $\Next A$ at \agda{nextPos}, and
 \[
   \agda{evalAt}\,(\Always A)\,\mathit{pos} = \textstyle\bigwedge_{q\in
@@ -220,13 +219,13 @@ tables, $\Next A$ at \agda{nextPos}, and
 \]
 The recursion is structural, so \agda{evalAt} is total.  \agda{sound} shows by
 induction on derivations that a derivable formula evaluates to true at every
-position.  (P1)--(P3) are boolean facts; (K$\Next$) and (Lin) hold because
+position.  (K$\Next$) and (Lin) hold because
 \agda{evalAt} commutes with $\Next$ by definition; (K$\Always$) is pointwise on
 one orbit; (Exp) uses that the orbit contains the position, its successor and
 the successor's orbit.  (Ind) is the one with content: $A$ is pushed along
 \agda{posIter} by induction on the number of steps, and \agda{orbit-all}
 covers the orbit.  (PC) holds because \agda{evalAt} at a position \emph{is}
-a reading of the atoms that respects $\neg$ and $\to$, so a tautology is true
+a reading of the atoms that respects the connectives, so a tautology is true
 under it (\agda{tautologyHolds}).
 
 \paragraph{The bridge} (\texttt{8-Procedures/Correct}).
@@ -271,7 +270,7 @@ value,
   \agda{holdsIn}\,v \;=\; \agda{evalSkel}\,(\agda{readingOf}\,v),
 \]
 the very evaluation that (PC) is stated with.  We write $A\in v$ for
-$\agda{holdsIn}\,v\,A=\mathrm{true}$.  Because $\neg$ and $\to$ are read by
+$\agda{holdsIn}\,v\,A=\mathrm{true}$.  Because the connectives are read by
 their truth tables, a valuation automatically respects the propositional
 connectives.
 

@@ -41,9 +41,8 @@ module _ (ρ : Formula -> Bool) where
 
   ----------------------------------------------------------------------
   -- ⋁ is true as soon as one disjunct is, ⋀ exactly when all conjuncts are.
-  -- The empty ⋀ is ⊤, which is  var 0 ⇒ var 0 ; the empty ⋁ is ⊥ = ¬ ⊤; a
-  -- one-element list is its element.  The skeleton reads C ∨ D = ¬ C ⇒ D
-  -- and C ∧ D = ¬ (C ⇒ ¬ D).
+  -- The empty ⋀ is ⊤ and the empty ⋁ is ⊥; a one-element list is its
+  -- element.
 
   ⋁True : (Cs : List Formula) {C : Formula}
        -> C ∈ Cs -> evalSkel ρ C ≡ true
@@ -52,18 +51,18 @@ module _ (ρ : Formula -> Bool) where
   ⋁True (D ∷ [])     here       e = e
   ⋁True (D ∷ [])     (there ()) e
   ⋁True (D ∷ E ∷ Cs) here       e =
-    ¬ᵇ⇒ᵇ-introˡ (evalSkel ρ D) (evalSkel ρ (⋁ (E ∷ Cs))) e
+    ∨ᵇ-introˡ (evalSkel ρ D) (evalSkel ρ (⋁ (E ∷ Cs))) e
   ⋁True (D ∷ E ∷ Cs) (there m)  e =
-    ⇒ᵇ-const (¬ᵇ evalSkel ρ D) (evalSkel ρ (⋁ (E ∷ Cs))) (⋁True (E ∷ Cs) m e)
+    ∨ᵇ-introʳ (evalSkel ρ D) (evalSkel ρ (⋁ (E ∷ Cs))) (⋁True (E ∷ Cs) m e)
 
   ⋀True : (Cs : List Formula)
        -> (∀ⁱ[ C ∈ Cs ] evalSkel ρ C ≡ true)
        -> evalSkel ρ (⋀ Cs) ≡ true
-  ⋀True []           h = ⇒ᵇ-refl (evalSkel ρ (var zero))
+  ⋀True []           h = refl
   ⋀True (D ∷ [])     h = h here
   ⋀True (D ∷ E ∷ Cs) h =
-    ¬ᵇ⇒ᵇ¬ᵇ-intro (evalSkel ρ D) (evalSkel ρ (⋀ (E ∷ Cs)))
-                  (h here) (⋀True (E ∷ Cs) (λ m -> h (there m)))
+    ∧ᵇ-intro (evalSkel ρ D) (evalSkel ρ (⋀ (E ∷ Cs)))
+             (h here) (⋀True (E ∷ Cs) (λ m -> h (there m)))
 
   ⋀ProjTrue : (Cs : List Formula) {C : Formula}
            -> C ∈ Cs -> evalSkel ρ (⋀ Cs) ≡ true
@@ -72,23 +71,21 @@ module _ (ρ : Formula -> Bool) where
   ⋀ProjTrue (D ∷ [])     here       e = e
   ⋀ProjTrue (D ∷ [])     (there ()) e
   ⋀ProjTrue (D ∷ E ∷ Cs) here       e =
-    ¬ᵇ⇒ᵇ¬ᵇ-trueˡ (evalSkel ρ D) (evalSkel ρ (⋀ (E ∷ Cs))) e
+    ∧ᵇ-trueˡ (evalSkel ρ D) (evalSkel ρ (⋀ (E ∷ Cs))) e
   ⋀ProjTrue (D ∷ E ∷ Cs) (there m)  e =
-    ⋀ProjTrue (E ∷ Cs) m (¬ᵇ⇒ᵇ¬ᵇ-trueʳ (evalSkel ρ D) (evalSkel ρ (⋀ (E ∷ Cs))) e)
+    ⋀ProjTrue (E ∷ Cs) m (∧ᵇ-trueʳ (evalSkel ρ D) (evalSkel ρ (⋀ (E ∷ Cs))) e)
 
   -- (L5): walk the disjunction to a true disjunct and use the premise there.
 
   ⋁ElimTrue : (Cs : List Formula) (C : Formula)
            -> (∀ⁱ[ D ∈ Cs ] evalSkel ρ (D ⇒ C) ≡ true)
            -> evalSkel ρ (⋁ Cs) ≡ true -> evalSkel ρ C ≡ true
-  ⋁ElimTrue []           C k e =
-    emptyElim (true≢false (trans (sym e)
-                                 (cong ¬ᵇ_ (⇒ᵇ-refl (evalSkel ρ (var zero))))))
+  ⋁ElimTrue []           C k ()
   ⋁ElimTrue (D ∷ [])     C k e = ⇒ᵇ-mp (evalSkel ρ D) (evalSkel ρ C) (k here) e
   ⋁ElimTrue (D ∷ E ∷ Ds) C k e =
     [ ⇒ᵇ-mp (evalSkel ρ D) (evalSkel ρ C) (k here)
     , ⋁ElimTrue (E ∷ Ds) C (λ m -> k (there m)) ]
-      (¬ᵇ⇒ᵇ-true (evalSkel ρ D) (evalSkel ρ (⋁ (E ∷ Ds))) e)
+      (∨ᵇ-true (evalSkel ρ D) (evalSkel ρ (⋁ (E ∷ Ds))) e)
 
   -- ⇒Chain: reading a chain as true is assuming its premises.
 

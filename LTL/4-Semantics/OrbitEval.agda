@@ -12,8 +12,8 @@
 -- recursion is structural.  It is total on all formulas and positions, so
 -- soundness holds for any derivable C at any position.
 --
--- In soundness, (P1)-(P3) are Boolean tautologies, and (K ○) and (Lin) hold
--- because evalAt commutes with ○ definitionally.  (K □) is pointwise on one
+-- In soundness, (PC) holds because evalAt reads the connectives as evalSkel
+-- does, and (K ○) and (Lin) because evalAt commutes with ○ definitionally.  (K □) is pointwise on one
 -- orbit; (Exp) needs the orbit to contain the position, its successor and the
 -- successor's orbit (iter∈orbit).  (Ind) is the one with content: A propagates
 -- along posIter pos t by induction on t, and every member of the orbit is
@@ -32,8 +32,12 @@ module _ (loop : Pos) where
 
   evalAt : Formula -> Pos -> Bool
   evalAt (var n) pos = read (posState pos) n
+  evalAt ⊤       pos = true
+  evalAt ⊥       pos = false
   evalAt (¬ A)   pos = ¬ᵇ evalAt A pos
   evalAt (A ⇒ B) pos = evalAt A pos ⇒ᵇ evalAt B pos
+  evalAt (A ∧ B) pos = evalAt A pos ∧ᵇ evalAt B pos
+  evalAt (A ∨ B) pos = evalAt A pos ∨ᵇ evalAt B pos
   evalAt (○ A)   pos = evalAt A (nextPos loop pos)
   evalAt (□ A)   pos = all (evalAt A) (orbit loop pos)
 
@@ -61,7 +65,7 @@ module _ (loop : Pos) where
   eval∧-intro : (A B : Formula) (pos : Pos)
              -> evalAt A pos ≡ true -> evalAt B pos ≡ true
              -> evalAt (A ∧ B) pos ≡ true
-  eval∧-intro A B pos = ¬ᵇ⇒ᵇ¬ᵇ-intro (evalAt A pos) (evalAt B pos)
+  eval∧-intro A B pos = ∧ᵇ-intro (evalAt A pos) (evalAt B pos)
 
   ------------------------------------------------------------------------
   -- (K □)
@@ -140,15 +144,6 @@ module _ (loop : Pos) where
   sound : {C : Formula} -> ⊢ C
        -> (pos : Pos) -> evalAt C pos ≡ true
 
-  sound (p1 {A} {B}) pos =
-    ⇒ᵇ-P1 (evalAt A pos) (evalAt B pos)
-
-  sound (p2 {A} {B} {C}) pos =
-    ⇒ᵇ-P2 (evalAt A pos) (evalAt B pos) (evalAt C pos)
-
-  sound (p3 {A} {B}) pos =
-    ⇒ᵇ-P3 (evalAt A pos) (evalAt B pos)
-
   sound (k□ {A} {B}) pos = k□Sound A B pos
 
   -- both sides are evalAt A (nextPos pos) ⇒ᵇ evalAt B (nextPos pos)
@@ -167,10 +162,11 @@ module _ (loop : Pos) where
           (⇒ᵇ-refl (¬ᵇ evalAt A (nextPos loop pos)))
           (⇒ᵇ-refl (¬ᵇ evalAt A (nextPos loop pos)))
 
-  -- (PC): evalAt is DEFINED by ¬ᵇ at ¬ and ⇒ᵇ at ⇒, so it is one of the
-  -- readings a Tautology is true under.
+  -- (PC): evalAt is DEFINED by the Boolean connectives at the formula
+  -- connectives, so it is one of the readings a Tautology is true under.
   sound (pc {C} t) pos =
-    tautologyHolds (λ X -> evalAt X pos) (λ X -> refl) (λ X Y -> refl) C t
+    tautologyHolds (λ X -> evalAt X pos) refl refl (λ X -> refl)
+                   (λ X Y -> refl) (λ X Y -> refl) (λ X Y -> refl) C t
 
   sound (mp {A} {B} d e) pos =
     ⇒ᵇ-mp (evalAt A pos) (evalAt B pos)

@@ -13,29 +13,47 @@ module LTL.Statement where
 
   data Empty : Set where
 
+  record Unit : Set where
+    constructor tt
+
   record _↔_ (A B : Set) : Set where
     constructor iff
     field to : A -> B ; from : B -> A
 
+  data _⊎_ (A B : Set) : Set where
+    inl : A -> A ⊎ B
+    inr : B -> A ⊎ B
+
+  data Σ (A : Set) (B : A -> Set) : Set where
+    _,_ : (x : A) -> B x -> Σ A B
+
+  _×_ : Set -> Set -> Set
+  A × B = Σ A (λ _ -> B)
+
   data Formula : Set where
     var : Var -> Formula
+    ⊤   : Formula
+    ⊥   : Formula
     ¬_  : Formula -> Formula
     _⇒_ : Formula -> Formula -> Formula
+    _∧_ : Formula -> Formula -> Formula
+    _∨_ : Formula -> Formula -> Formula
     ○_  : Formula -> Formula
     □_  : Formula -> Formula
-
-  _∧_ : Formula -> Formula -> Formula
-  A ∧ B = ¬ (A ⇒ ¬ B)
 
   _⇔_ : Formula -> Formula -> Formula
   A ⇔ B = (A ⇒ B) ∧ (B ⇒ A)
 
   infix  30 ¬_ ○_ □_
   infixr 22 _∧_
+  infixr 21 _∨_
   infixr 20 _⇒_
   infix  19 _⇔_
-  infix  10 ⊢_ 
-  infix   3 _↔_ 
+  infix  10 ⊢_
+  infix   3 _↔_
+  infixr 4 _,_
+  infixr 2 _×_
+  infixr 1 _⊎_
 
   not : Bool -> Bool
   not true  = false
@@ -45,9 +63,21 @@ module LTL.Statement where
   imp true  b = b
   imp false b = true
 
+  and : Bool -> Bool -> Bool
+  and true  b = b
+  and false b = false
+
+  or : Bool -> Bool -> Bool
+  or true  b = true
+  or false b = b
+
   evalSkel : (Formula -> Bool) -> Formula -> Bool
+  evalSkel ρ ⊤       = true
+  evalSkel ρ ⊥       = false
   evalSkel ρ (¬ A)   = not (evalSkel ρ A)
   evalSkel ρ (A ⇒ B) = imp (evalSkel ρ A) (evalSkel ρ B)
+  evalSkel ρ (A ∧ B) = and (evalSkel ρ A) (evalSkel ρ B)
+  evalSkel ρ (A ∨ B) = or (evalSkel ρ A) (evalSkel ρ B)
   evalSkel ρ (var x) = ρ (var x)
   evalSkel ρ (○ A)   = ρ (○ A)
   evalSkel ρ (□ A)   = ρ (□ A)
@@ -56,9 +86,6 @@ module LTL.Statement where
   Tautology A = (ρ : Formula -> Bool) -> evalSkel ρ A ≡ true
 
   data ⊢_ : Formula -> Set where
-    p1 : {A B : Formula} -> ⊢ A ⇒ B ⇒ A
-    p2 : {A B C : Formula} -> ⊢ (A ⇒ B ⇒ C) ⇒ (A ⇒ B) ⇒ A ⇒ C
-    p3 : {A B : Formula} -> ⊢ (¬ B ⇒ ¬ A) ⇒ A ⇒ B
     k□ : {A B : Formula} -> ⊢ □ (A ⇒ B) ⇒ □ A ⇒ □ B
     k○ : {A B : Formula} -> ⊢ ○ (A ⇒ B) ⇒ ○ A ⇒ ○ B
     exp : {A : Formula} -> ⊢ □ A ⇒ A ∧ ○ A ∧ ○ □ A
@@ -112,8 +139,12 @@ module LTL.Statement where
 
   _,_⊨_ : Interpretation -> Nat -> Formula -> Set
   σ , n ⊨ var x = σ n x ≡ true
+  σ , n ⊨ ⊤     = Unit
+  σ , n ⊨ ⊥     = Empty
   σ , n ⊨ ¬ A   = σ , n ⊨ A -> Empty
   σ , n ⊨ A ⇒ B = σ , n ⊨ A -> σ , n ⊨ B
+  σ , n ⊨ A ∧ B = (σ , n ⊨ A) × (σ , n ⊨ B)
+  σ , n ⊨ A ∨ B = (σ , n ⊨ A) ⊎ (σ , n ⊨ B)
   σ , n ⊨ ○ A   = σ , suc n ⊨ A
   σ , n ⊨ □ A   = (k : Nat) -> σ , k + n ⊨ A
 

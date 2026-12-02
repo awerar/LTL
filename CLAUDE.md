@@ -9,9 +9,11 @@ derivation or a certified finite lasso countermodel.
 - `LTL/Statement.agda` is the user's hand-checked specification (LTL
   semantics, `Valid`, the proof system `⊢`, `LassoCountermodel`,
   `DecisionProcedure`, and the record `Statement` of obligations). **Never edit
-  it**; if it needs a change, tell the user. `Formula`, `∧`, `⇔` (re-exported by
-  `LTL/2-Syntax/Formula.agda`), `⊢` (by `Deriv`) and `not`/`imp` (as `¬ᵇ`/`⇒ᵇ`,
-  by `Prelude`) are its own, with the same fixities, and
+  it**; if it needs a change, tell the user. `Formula` with its constructors
+  and `⇔` (re-exported by `LTL/2-Syntax/Formula.agda`), `⊢` (by `Deriv`),
+  `not`/`imp`/`and`/`or` (as `¬ᵇ`/`⇒ᵇ`/`∧ᵇ`/`∨ᵇ`, by `Prelude`), `⊎`, `Σ`,
+  `×` (by `Prelude`) and `Empty`/`Unit` (by `Base`) are its own, with the
+  same fixities, and
   `Bool`/`List` are Agda's builtins, so its `Instant`/`Period` use our types.
   Import it qualified (`import LTL.Statement as S`) because its other names clash.
 - `LTL/Main.agda` is hand-checked the same way: the few lines stating that
@@ -27,9 +29,9 @@ derivation or a certified finite lasso countermodel.
   the full list). The modules in `LTL/9-Benchmarks/`
   (`Examples`, `Lecture`) are slow; the core proof
   modules should stay fast.
-- Language: `var n`, `¬ A`, `A ⇒ B`, `○ A` (next), `□ A` (always). `A ∧ B`,
-  `A ∨ B`, `A ⇔ B`, `◇ A`, `⊥`, `⊤` are abbreviations (`LTL/2-Syntax/Formula.agda`,
-  with `⋀`/`⋁` over lists). Implication is `⇒` because Agda
+- Language: `var n`, `⊤`, `⊥`, `¬ A`, `A ⇒ B`, `A ∧ B`, `A ∨ B`, `○ A`
+  (next), `□ A` (always). `A ⇔ B` and `◇ A` are abbreviations
+  (`LTL/2-Syntax/Formula.agda`, with `⋀`/`⋁` over lists). Implication is `⇒` because Agda
   reserves `→`. Lemma names use the same symbols (`⇒Trans`, `□Elim`, `k□`).
   **Until is not implemented** (it is the thesis goal).
 - Prelude notation follows Agda's standard library: `x ≡ y` (`sym`, `trans`,
@@ -81,7 +83,7 @@ derivation or a certified finite lasso countermodel.
   section of `LTL/1-Lib/Prelude.agda`, follow one scheme: `∧ᵇ-trueˡ`, `∧ᵇ-split`,
   `∨ᵇ-introʳ`, `¬ᵇ-true`, `⇒ᵇ-mp`, `⇔ᵇ-sound`; add new ones there. `⊢ A` (`Statement`'s `data ⊢_`,
   re-exported by `LTL/2-Syntax/Deriv.agda`) is derivability. `Empty`/`Unit` keep their names, because
-  `⊥`/`⊤` are formulas; `Empty` is `Statement`'s, re-exported by `Base`.
+  `⊥`/`⊤` are formulas; both are `Statement`'s, re-exported by `Base`.
   Function types and lambdas stay ASCII (`->`) apart from `λ`.
 - Signatures: use the named hypotheses instead of spelling them out:
   `Edges` (`Node -> Node -> Bool`), `Subgraph`
@@ -166,7 +168,7 @@ derivation or a certified finite lasso countermodel.
   proof step. No references to development goals (G1, G2, …), plans, phases,
   checkpoints, or the lemma/theorem numbering of `m4.tex`/`m5.tex`; no history
   ("used to", "now", "before …"), which belongs in git. The labels of axioms,
-  rules and conditions — (P1)–(P3), (L0)–(L7), (D1)–(D6),
+  rules and conditions — (L0)–(L7), (D1)–(D6),
   (T1)–(T3), (R1), (Ind), (Lin), (Exp), (PC) — are the code's own
   vocabulary and stay.
 - Computational `refl` checks go in `LTL/9-Tests/Checks.agda` (one section per module)
@@ -195,9 +197,9 @@ layer below, so folders sort in dependency order (the prefix is part of the
 module name). Folder names never equal a module name.
 
 0. **Specification** (root) — `Statement` (read-only, see above).
-1. **Foundations** (`1-Lib/`) — `Base` (Nat and Bool from `Agda.Builtin`, `Statement`'s Empty, Unit,
-   `≡`); `Prelude` (`≡ⁿ`, `⊎`, `Σ`, `×`, List from `Agda.Builtin.List`, `∈`, `⊆`,
-   `<`, `nth`, Boolean connectives and all Boolean lemmas, `refuteTrue`, and
+1. **Foundations** (`1-Lib/`) — `Base` (Nat and Bool from `Agda.Builtin`, `Statement`'s Empty and Unit,
+   `≡`); `Prelude` (`≡ⁿ`, `Statement`'s `⊎`, `Σ`, `×`, List from `Agda.Builtin.List`, `∈`, `⊆`,
+   `<`, `nth`, Boolean connectives (`¬ᵇ ⇒ᵇ ∧ᵇ ∨ᵇ` are `Statement`'s) and all Boolean lemmas, `refuteTrue`, and
    membership in both directions for `++`, `map`, `filter`, `any`, `all`).
    Generic set layer, used by the graph layer at
    any node type: `ListTests` (Boolean tests over lists, what the searches
@@ -234,7 +236,9 @@ module name). Folder names never equal a module name.
    inside the P-modules their names read `Reaches ws`, `Cert fs ws`, and
    outside they take P first, `Cert (¬ Q) fs ws`.
 2. **Syntax and proof system** (`2-Syntax/`) — `Formula` (`Statement`'s datatype,
-   abbreviations (with `lit`, `⋀`/`⋁`), decidable `≡ᶠ`, the subformula list `sub`); `Skel` (the propositional skeleton: `Statement`'s
+   abbreviations (with `lit`, `⋀`/`⋁`), decidable `≡ᶠ` (by recursion on the
+   left formula, reading the right one through its parts `tag`, `varArg`,
+   `leftArg`, `rightArg`, so one clause per constructor), the subformula list `sub`); `Skel` (the propositional skeleton: `Statement`'s
    `evalSkel` is the one propositional evaluation, of a reading ρ of the atoms;
    rows `Row As` (one bit per member of `As`, constructors `∅` and `_▸_`), `readingOf`,
    `rowOf`, `lits` (each atom signed by its bit; `chi` is their `⋀`), the truth table `rows`; `nub`, `atoms`, `□Arg`/`○Arg` (the A with X = □ A, resp. ○ A, by pattern matching);
@@ -246,15 +250,14 @@ module name). Folder names never equal a module name.
    (how `evalSkel` reads `⋁`, `⋀`, literals and implication chains `⇒List`,
    under any reading ρ; `litsRead`; `taut⋁Intro`/`taut⋁Elim`, the tautologies
    behind ⋁ introduction and (L5); the Boolean side of every pc node);
-   `Deriv` (re-exports `Statement`'s `data ⊢_`: 10 constructors + optional
-   `pc`, whose side condition `Tautology` `pcTaut` meets via `isTaut`,
+   `Deriv` (re-exports `Statement`'s `data ⊢_`: the five temporal axioms,
+   `mp`, `gen`, and `pc`, the only propositional rule, whose side condition `Tautology` `pcTaut` meets via `isTaut`,
    `pcScheme` at an instance of a scheme checked by refl, and
    `tautologyHolds` reads back).
 3. **Derived rules (m4 Lemmas 1.1–1.2)** (`3-Rules/`) — `Prop` (the
    propositional rules the proof uses, each one pc node at a scheme over
    `a b c d` closed by modus ponens: `⇒Trans` (L1), `combine`, `¬Elim` (L7),
-   `dne`, `refute`, `¬Intro`, `modusTollens`, `∧Fst`/`∧Snd`/`∧Intro`; `liftP`
-   is (P1)); `Temporal` (D1–D6 as the proof uses them, `lit○`, `○∧Intro`,
+   `dne`, `refute`, `¬Intro`, `modusTollens`, `∧Fst`/`∧Snd`/`∧Intro`, `liftP`); `Temporal` (D1–D6 as the proof uses them, `lit○`, `○∧Intro`,
    `indRule`, `expConv`, and `¬□Persist`, the derivation of (T3)).
 4. **Semantics on lassos** (`4-Semantics/`) — `Orbit` (positions `(s , rest)`,
    `nextPos`, forward orbits; parameterised by the state type, mirroring

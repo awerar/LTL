@@ -6,9 +6,9 @@ searches the state graph for fair strongly connected components (m5). Its
 derivations use a checked propositional-consequence rule, which keeps the
 certificates short.
 
-The current language has propositional variables, negation `¬`, implication
-`⇒`, **next** `○`, and **always** `□`. Eventually `◇` and the other Boolean
-connectives (`∧`, `∨`, `⇔`, `⊤`, `⊥`) are abbreviations. **Until is not yet
+The current language has propositional variables, the constants `⊤` and `⊥`,
+negation `¬`, implication `⇒`, conjunction `∧`, disjunction `∨`, **next** `○`,
+and **always** `□`. Eventually `◇` and equivalence `⇔` are abbreviations. **Until is not yet
 implemented.**
 
 ## Start here
@@ -75,9 +75,8 @@ not stated. The proposal discusses that distinction.
 readable form. For a valid formula you get a numbered Hilbert proof, where
 each line is an axiom or follows from earlier lines by MP or Gen. For an
 invalid one you get the lasso countermodel: the variables true at each time
-point, and where the loop starts. `∧`, `⇔` and `◇` are printed as
-abbreviations; `∨`, `⊤` and `⊥` are not, so `¬ A ⇒ B` and `p ⇒ p` read as
-written.
+point, and where the loop starts. The abbreviations `⇔` and `◇` are printed
+as such.
 
 From a terminal (needs Python 3):
 
