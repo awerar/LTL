@@ -205,6 +205,7 @@ LTL.1-Lib.Prelude.⇔ᵇ-refl	c9717d755d7c	2026-11-25
 LTL.1-Lib.Prelude.⇔ᵇ-sound	c0ca1747b8e7	2026-11-24	
 LTL.1-Lib.Prelude.∀ⁱ∈-syntax	69bbd9b91027	2026-11-24	
 LTL.1-Lib.Prelude.∀∈-syntax	983191b1b93b	2026-12-01	
+LTL.1-Lib.Prelude.∃-⊆	67bfe1a5c98c	2026-12-02	
 LTL.1-Lib.Prelude.∃∈-syntax	60f025fc7e24	2026-11-24	
 LTL.1-Lib.Prelude.∈-++⁺ʳ	804445b90cd1	2026-11-24	
 LTL.1-Lib.Prelude.∈-++⁺ˡ	1b5ea190d982	2026-11-24	
@@ -398,12 +399,12 @@ LTL.5-States.Closure.ustInStates	37aa3c9e8bbe	2026-12-01
 LTL.5-States.Closure.ustSeed	f88a83dd67d7	2026-12-02	
 LTL.5-States.Closure.withP	ef59c907491d	2026-12-01	
 LTL.5-States.CompletePC.betaElimPC	942a08801860	2026-12-01	
-LTL.5-States.CompletePC.mpChain	3baabd708539	2026-12-01	
+LTL.5-States.CompletePC.completeFormula	d41f50f1cab0	2026-12-02	
+LTL.5-States.CompletePC.mpChain	816f89c03fca	2026-12-02	
 LTL.5-States.CompletePC.mpVals	531cb833ebd6	2026-12-01	
-LTL.5-States.CompletePC.s2List	7b14ab4760e6	2026-12-01	
-LTL.5-States.CompletePC.stateCompletePC	5b084249c341	2026-12-01	
-LTL.5-States.CompletePC.stateFormula	b09f71741e75	2026-12-01	
-LTL.5-States.CompletePC.tautState	b38bddb48dd6	2026-12-01	
+LTL.5-States.CompletePC.stateCompletePC	e1256f68ec4f	2026-12-02	
+LTL.5-States.CompletePC.stateInstances	0af6b692a312	2026-12-02	
+LTL.5-States.CompletePC.tautComplete	0b9e3b7f3db4	2026-12-02	
 LTL.5-States.RowFinite.SubsetsFinite	88bc86d97c85	2026-12-01	
 LTL.5-States.RowFinite.rowEq	0123d3753fbc	2026-12-01	
 LTL.5-States.RowFinite.rowFinite	260a3c5a9088	2026-12-01	
@@ -420,18 +421,18 @@ LTL.5-States.State.boxIn	a69048b497bf	2026-12-01
 LTL.5-States.State.boxSub	28aaeacae6a5	2026-12-01	
 LTL.5-States.State.boxes	2b11a4228704	2026-12-01	
 LTL.5-States.State.chi	c0f71fc419fc	2026-11-27	
-LTL.5-States.State.inStates-s2	8cac180fe471	2026-12-01	
-LTL.5-States.State.isState	9e956578bac4	2026-12-01	
+LTL.5-States.State.inStates-at	7088f1eff6f0	2026-12-02	
+LTL.5-States.State.isState	d51a1c52d8c0	2026-12-02	
 LTL.5-States.State.litOf	1aa6760e2eed	2026-11-27	
 LTL.5-States.State.nextIn	5632adfa5a99	2026-11-27	
 LTL.5-States.State.nextSub	14c3f5d6c3a3	2026-11-27	
 LTL.5-States.State.nexts	26cd5e902310	2026-11-27	
-LTL.5-States.State.s2At	7b3774a06fb5	2026-11-27	
+LTL.5-States.State.stateAt	79336fb20264	2026-12-02	
+LTL.5-States.State.stateInstance	c253ef7050d5	2026-12-02	
 LTL.5-States.StateGraph.open FairGraph	38559b9898e7	2026-12-02	
 LTL.5-States.StateGraph.open Graph	70a6a2d789b9	2026-12-01	
 LTL.5-States.Step.StepFails	df521cd58793	2026-12-01	
 LTL.5-States.Step.carry	250735328683	2026-12-02	
-LTL.5-States.Step.persist	10f3bcf42877	2026-12-02	
 LTL.5-States.Step.step	7866d0bae359	2026-12-01	
 LTL.5-States.Step.stepFails	d6f2a7f551aa	2026-12-01	
 LTL.5-States.Step.stepT1	07acddd6770b	2026-12-02	
@@ -444,22 +445,20 @@ LTL.5-States.Step.t2All	8b41686875e4	2026-12-01
 LTL.5-States.Step.t2At	425ad23704b3	2026-12-01	
 LTL.5-States.Step.t3All	a85797003564	2026-12-01	
 LTL.5-States.Step.t3At	1d0671c34bdf	2026-12-01	
-LTL.5-States.Taut.S2At	7b6dd0339331	2026-12-01	
-LTL.5-States.Taut.betaSkel	8410b4a106db	2026-12-01	
+LTL.5-States.Taut.ReadsAsState	b5b17b322750	2026-12-02	
+LTL.5-States.Taut.betaSkel	edd9b0917ed5	2026-12-02	
 LTL.5-States.Taut.chiReads	93462a588511	2026-12-01	
 LTL.5-States.Taut.chiTrue	a178a973f45a	2026-12-01	
-LTL.5-States.Taut.s2Formula	9ebca8490c12	2026-12-01	
-LTL.5-States.Taut.s2Skel	d2df01354c99	2026-12-01	
 LTL.5-States.Taut.skelRow	115a89ba03c7	2026-12-01	
-LTL.5-States.Taut.skelRow∈allStates	4ebb738237b3	2026-12-01	
+LTL.5-States.Taut.skelRowIsState	bb699fbbe018	2026-12-02	
+LTL.5-States.Taut.skelRow∈allStates	836fdd972f88	2026-12-02	
 LTL.5-States.Taut.tautProj	54242a9a10de	2026-12-01	
-LTL.5-States.Taut.□Chain	00caeece8dfb	2026-12-01	
+LTL.5-States.Taut.□Chain	f8db820c0c9b	2026-12-02	
 LTL.5-States.Valuation.Val	49bfe0a5c010	2026-11-27	
 LTL.5-States.Valuation.holdsIn	e6e264924597	2026-11-27	
 LTL.5-States.Valuation.open Nodes	ac6503481d17	2026-11-27	
 LTL.5-States.Valuation.open Orbit	b8da386d996a	2026-11-27	
 LTL.5-States.Valuation.valEq	4a446e63fb90	2026-11-27	
-LTL.6-Countermodel.Lasso.evPreds	b19ec12cd4c8	2026-12-02	
 LTL.8-Procedures.Answer.LassoCountermodel	c5092b9ba016	2026-12-02	
 LTL.8-Procedures.Answer.countermodelFrom	65d46b373b78	2026-11-23	
 LTL.8-Procedures.Answer.isProof	ac0d4eb0558a	2026-11-23	

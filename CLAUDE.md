@@ -132,8 +132,8 @@ derivation or a certified finite lasso countermodel.
   `sccOf ws r`, `outs ws x`, so also `Sink ws x` and `IsTerminal ws r`), since
   Agda cannot infer it there.
 - P-modules: the modules that work over one formula P — `Valuation`, `State`, `Step`,
-  `StateGraph`, `Taut`, `CompletePC`, `StepLemma`, `Closure`,
-  `Walk`, `Lasso`, `Hintikka`, `SccExtract`, `SccSeed` — take it as a module parameter,
+  `StateGraph`, `Eventuality`, `Taut`, `CompletePC`, `StepLemma`, `Closure`,
+  `Lasso`, `Hintikka`, `SccExtract`, `SccSeed` — take it as a module parameter,
   `module LTL.5-States.Step (P : Formula) where` (with `Formula` imported above
   the header), so P is never written at a call site inside them. A P-module
   opens `LTL.5-States.Common`, `LTL.5-States.Valuation P` and each P-module it uses at P
@@ -263,11 +263,17 @@ module name). Folder names never equal a module name.
    `stateInstance A` (`□ A ⇒ A`, for A in `boxes`) true, `stateAt v A`;
    `isState`, `States = ⟦ isState ⟧` the set of states and `inStates-at` the
    condition read off a member;
-   `boxes` and `nexts` (the arguments of □ and ○; the eventuality of □ A is
-   ¬ □ A, indexed by its A in `boxes`), `allStates`, `chi` (a literal per atom), `beta`); `Step` (`step` as
-   T1–T3 over `nexts` and `boxes`, `StepFails`, `persist` (T3) and `carry` (T2));
+   `boxes` and `nexts` (the arguments of □ and ○), `allStates`, `chi` (a literal per atom), `beta`); `Step` (`step` as
+   T1–T3 over `nexts` and `boxes`, `StepFails`, and `carry` (T2));
    `StateGraph` (`Graph` and `FairGraph` at `step`, re-exported: the successors
-   of v inside us are `outs us v`, a successor-free state is `Sink us v`);
+   of v inside us are `outs us v`, a successor-free state is `Sink us v`, walks
+   are `Trail v zs w`);
+   `Eventuality` (everything about eventualities, and its header says what one
+   is: ¬ □ A, i.e. ◇ ¬ A, one per A in `boxes`; `Pending v A` (□ A fails at v)
+   and `Fulfilled v A` (A fails at v); `persist` (T3) and `trailPersist` along
+   a walk; the fairness sets `evPred`/`evPreds` ("not pending, or fulfilled")
+   with their two readings, `evWitness` (inside: fulfilled, for the lasso)
+   and `evMiss` (outside: pending and A holding, for the block case));
    `Taut` (Boolean facts about chi/beta under any reading ρ, the side conditions
    of the pc nodes: `skelRow`, `betaSkel`, `chiReads`, `tautProj`);
    `CompletePC` (`stateCompletePC`, `betaElimPC`, `betaIntro`: state completeness
@@ -283,10 +289,8 @@ module name). Folder names never equal a module name.
    m4's elimination (§3) is not formalised: the SCC search replaces it, and
    countermodels live in `Ust`.
 6. **Lasso countermodel branch (m4 §5)** (`6-Countermodel/`, all P-modules) —
-   `Walk` (walks are `StateGraph`'s `Trail v zs w`, with `zs ⊆ Ust`
-   kept beside them; `trailPersist`, whose fulfilment is an `∃[ z ∈ v ∷ zs ]`);
    `Lasso` (Prop 5.3: `Lasso v0` is `FairGraph`'s `FairLoop evPreds Ust v0`, no
-   separate record; the fairness sets `evPred`/`evPreds` and `circuitFair`,
+   separate record; `circuitFair`,
    fairness at the base point r read off the circuit's witnesses; valid
    positions, preserved along a loop by the named module `ValidAlong lp`,
    with `loopPos` the loop's head as in `Statement`'s `Lasso`,
@@ -352,7 +356,13 @@ which writes the same ledger. After a refactor, `/rereview`
 ## Adding Until (expected touch points)
 
 `Statement` (the constructor and its `⊨` clause; the user must make that change)
-→ `Formula` (with `sub`) → `Deriv` → `State`/`Step` → the eventualities
-(so far only ¬ □ A, indexed by `boxes` in `State`; read by `isState`, `step`,
-`evPreds`/`circuitFair` in `Lasso`, and `CompletePC`)
+→ `Formula` (with `sub`) → `Deriv` → `State`/`Step` → `Eventuality`
 → `OrbitEval`/`Correct`/`Hintikka`.
+
+`boxes` has two roles, which Until pulls apart. It indexes the conditions of
+□ itself, the state condition and (T2) (`isState`, `step`, `carry`, `CompletePC`), which
+Until leaves alone. It also indexes the eventualities ¬ □ A (`Pending`,
+`Fulfilled`, `persist` from (T3), `evPreds`, all in `Eventuality`), to which
+A U B adds a second kind: pending where A U B holds, fulfilled where B holds.
+The eventualities are read by `circuitFair` (`Lasso`), `globalFulfil`
+(`Hintikka`) and `blockStep`/`extractBlock` (`SccExtract`).

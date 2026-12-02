@@ -32,7 +32,7 @@ open import LTL.5-States.State P
 open import LTL.5-States.Step P
 open import LTL.5-States.Closure P
 open import LTL.5-States.StateGraph P using (Loop; Circuit; FairLoop)
-open import LTL.6-Countermodel.Walk P
+open import LTL.5-States.Eventuality P
 open import LTL.6-Countermodel.Lasso P
 
 private variable
@@ -67,23 +67,23 @@ module _ {r : Val} (c : Circuit evPreds Ust r) where
   -- Fulfilment along the orbit
   --
   -- A valid position (s , rest) carries a walk from s to r.  trailPersist
-  -- along it gives either a failure of A among s ∷ rest, or the eventuality
+  -- along it gives either a fulfilment among s ∷ rest, or the eventuality
   -- still pending at r, where circuitFair finds one on the cycle.  Both
   -- stretches lie in the orbit, so stem and cycle need no separate cases.
 
   globalFulfil : {pos : Pos} -> ValidPos r pos
               -> (A : Formula) -> A ∈ boxes
-              -> holdsIn (posState pos) (□ A) ≡ false
-              -> ∃[ q ∈ orbit loop pos ] holdsIn (posState q) A ≡ false
+              -> Pending (posState pos) A
+              -> ∃[ q ∈ orbit loop pos ] Fulfilled (posState q) A
   globalFulfil (vpos s rest wk subset) A mA pend =
     [ onOrbit (s , rest) (stretch⊆orbit loop (s , rest))
     , (λ pr -> onOrbit loop (cycle⊆orbit loop (s , rest)) (circuitFair c A mA pr)) ]
       (trailPersist A mA wk pend)
     where
-      -- a state of a stretch inside the orbit, where A fails, is a witness
+      -- a state of a stretch inside the orbit, fulfilling it, is a witness
       onOrbit : (p : Pos) -> stretch p ⊆ orbit loop (s , rest)
-             -> (∃[ z ∈ stretchStates p ] holdsIn z A ≡ false)
-             -> ∃[ q ∈ orbit loop (s , rest) ] holdsIn (posState q) A ≡ false
+             -> (∃[ z ∈ stretchStates p ] Fulfilled z A)
+             -> ∃[ q ∈ orbit loop (s , rest) ] Fulfilled (posState q) A
       onOrbit p inOrbit (z , mz , ez) with ∈-stretchStates⁻ p mz
       ... | q , mq , refl = q , inOrbit q mq , ez
 
@@ -159,7 +159,7 @@ module _ {r : Val} (c : Circuit evPreds Ust r) where
       □Fails e =
         fromGF (globalFulfil vp B (boxIn mA) e)
         where
-          fromGF : (∃[ q ∈ orbit loop pos ] holdsIn (posState q) B ≡ false)
+          fromGF : (∃[ q ∈ orbit loop pos ] Fulfilled (posState q) B)
                 -> evalAt loop (□ B) pos ≡ false
           fromGF (q , mq , eq) =
             eval□-false-intro loop B pos

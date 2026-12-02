@@ -34,7 +34,7 @@ open import LTL.5-States.StateGraph P
 open import LTL.5-States.StepLemma P
 open import LTL.5-States.CompletePC P
 open import LTL.5-States.Closure P
-open import LTL.6-Countermodel.Lasso P using (evPred; evPreds; ∈-evPreds⁻)
+open import LTL.5-States.Eventuality P
 
 ------------------------------------------------------------------------
 -- The induction hypothesis: refutability, relativised to Ust because
@@ -81,8 +81,8 @@ extractR1 ws u isSink ih mu =
 
 ------------------------------------------------------------------------
 -- The block case: in a component C, closed inside ws, with A holding at every
--- state, each u with □ A pending is refuted by (Ind) with the invariant
--- B = beta C:
+-- state, each u where the eventuality ¬ □ A is pending is refuted by (Ind)
+-- with the invariant B = beta C:
 -- (i) B ⇒ A by (L2) and (L5); (ii) B ⇒ ○ B by the step lemma, dropping the
 -- successors outside ws by the induction hypothesis and keeping the rest by
 -- closure; (iii) B ⇒ □ A by (Ind).
@@ -92,7 +92,7 @@ extractBlock : (ws : Subgraph) (C : List Val) -> Refuted ws
             -> C ⊆ Ust
             -> Closed[ step ▷ allStates ∩ˡ ws ] C
             -> (∀[ z ∈ C ] holdsIn z A ≡ true)
-            -> ∀[ u ∈ C ] (holdsIn u (□ A) ≡ false -> ⊢ ¬ (chi u))
+            -> ∀[ u ∈ C ] (Pending u A -> ⊢ ¬ (chi u))
 extractBlock ws C ih A mbox cUst cCl cHold u mc pend = refute chi□ chi¬□
   where
     -- (i)
@@ -138,7 +138,7 @@ extractBlock ws C ih A mbox cUst cCl cHold u mc pend = refute chi□ chi¬□
 -- certAll's block hypothesis, at R = UstRef, so that its hypothesis
 -- HoldsOutside UstRef ws is Refuted ws; extractR1 is its sink hypothesis as
 -- it stands.  The fairness set is read back as an eventuality
--- (∈-evPreds⁻), its falsity on C gives the two hypotheses, and the
+-- (∈-evPreds⁻), missing it on C gives the two hypotheses (evMiss), and the
 -- component is intersected with Ust P.
 
 blockStep : (ws : Subgraph) (C : List Val) (f : Subset Val) -> f ∈ evPreds
@@ -167,13 +167,10 @@ blockStep ws C f mf cl mis ih z mz mzU = isEvPred (∈-evPreds⁻ mf)
                     (ustClosed (∩ˡ-snd C Ust _ my) (∩ˡ-fst allStates ws _ my') st)
 
         dHold : ∀[ y ∈ D ] holdsIn y A ≡ true
-        dHold y my =
-          ¬ᵇ-false (holdsIn y A)
-                   (∨ᵇ-falseʳ (holdsIn y (□ A)) (¬ᵇ holdsIn y A)
-                              (missA y (∩ˡ-fst C Ust y my)))
+        dHold y my = snd (evMiss A y (missA y (∩ˡ-fst C Ust y my)))
 
-        pend : holdsIn z (□ A) ≡ false
-        pend = ∨ᵇ-falseˡ (holdsIn z (□ A)) (¬ᵇ holdsIn z A) (missA z mz)
+        pend : Pending z A
+        pend = fst (evMiss A z (missA z mz))
 
 ------------------------------------------------------------------------
 -- A certificate for Ust refutes all of it.  The induction starts from

@@ -12,8 +12,9 @@
 -- constructor: no arithmetic.
 --
 -- Every walk from a valid position passes through r, so fairness is only
--- needed at r: circuitFair reads, off the circuit's witnesses, a failure on
--- the cycle of every eventuality pending at r.
+-- needed at r: circuitFair reads, off the circuit's witnesses, a fulfilment
+-- on the cycle of every eventuality pending at r.  The fairness sets evPreds
+-- are LTL.5-States.Eventuality's.
 --
 -- The module also applies LTL.4-Semantics.OrbitEval at valuations and
 -- re-exports it, so evalAt and eval read formulas on these lassos.
@@ -28,39 +29,11 @@ open import LTL.5-States.State P
 open import LTL.5-States.Step P
 open import LTL.5-States.Closure P
 open import LTL.5-States.StateGraph P
-open import LTL.6-Countermodel.Walk P
+open import LTL.5-States.Eventuality P
 import LTL.4-Semantics.OrbitEval
 
 private variable
   v0 : Val
-
-------------------------------------------------------------------------
--- The fairness sets, one per eventuality (named evPred after m5).  Being
--- OUTSIDE evPred A is exactly what the refutation consumes (□ A pending, A
--- holding); a lasso uses only membership of a witness.
-
-evPred : Formula -> Subset Val
-evPred A = ⟦ (λ z -> holdsIn z (□ A) ∨ᵇ ¬ᵇ holdsIn z A) ⟧
-
-evPreds : List (Subset Val)
-evPreds = map evPred boxes
-
-∈-evPreds⁺ : ∀ⁱ[ A ∈ boxes ] evPred A ∈ evPreds
-∈-evPreds⁺ m = ∈-map⁺ evPred m
-
-∈-evPreds⁻ : ∀ⁱ[ g ∈ evPreds ] ∃[ A ∈ boxes ] g ≡ evPred A
-∈-evPreds⁻ m = ∈-map⁻ evPred boxes m
-
--- Reading a witness: z is in evPred A and the eventuality is still pending
--- there, so the first disjunct is out and the second says A fails.
-
-evWitness : (A : Formula) (z : Val)
-         -> z ∈ˢ evPred A -> holdsIn z (□ A) ≡ false
-         -> holdsIn z A ≡ false
-evWitness A z ez pd =
-  [ (λ e1 -> emptyElim (true≢false (trans (sym e1) pd)))
-  , ¬ᵇ-true (holdsIn z A)
-  ] (∨ᵇ-true (holdsIn z (□ A)) (¬ᵇ holdsIn z A) ez)
 
 ------------------------------------------------------------------------
 -- The lasso: a stem from v0 to r, then a circuit at r meeting every evPred.
@@ -68,23 +41,23 @@ evWitness A z ez pd =
 Lasso : Val -> Set
 Lasso v0 = FairLoop evPreds Ust v0
 
--- Fairness at the base point r: an eventuality pending there fails on the
--- cycle.  trailPersist along the cycle's prefix from r to the witness z for
--- evPred A either fulfils it on the way or leaves it pending at z, where
--- evPred says A fails.
+-- Fairness at the base point r: an eventuality pending there is fulfilled on
+-- the cycle.  trailPersist along the cycle's prefix from r to the witness z
+-- for evPred A either fulfils it on the way or leaves it pending at z, where
+-- evWitness fulfils it.
 
 circuitFair : {r : Val} (c : Circuit evPreds Ust r)
-           -> ∀[ A ∈ boxes ] (holdsIn r (□ A) ≡ false
-                -> ∃[ z ∈ Loop.cycle (Circuit.loop c) ] holdsIn z A ≡ false)
+           -> ∀[ A ∈ boxes ] (Pending r A
+                -> ∃[ z ∈ Loop.cycle (Circuit.loop c) ] Fulfilled z A)
 circuitFair {r} (circuit (loopBy q qs (tCons e tqs) scy) wit) A mA pr =
   onW (wit (evPred A) (∈-evPreds⁺ mA))
   where
-    onW : (∃[ z ∈ q ∷ qs ] z ∈ˢ evPred A) -> ∃[ z ∈ q ∷ qs ] holdsIn z A ≡ false
+    onW : (∃[ z ∈ q ∷ qs ] z ∈ˢ evPred A) -> ∃[ z ∈ q ∷ qs ] Fulfilled z A
     onW (z , mz , ez) = onPrefix (trailTo (tCons e tqs) ⊆-refl mz)
       where
-        -- r is on the cycle as its last state, so a failure on the prefix
+        -- r is on the cycle as its last state, so a fulfilment on the prefix
         -- r ∷ pre is one on the cycle
-        onPrefix : Reaches (q ∷ qs) r z -> ∃[ z ∈ q ∷ qs ] holdsIn z A ≡ false
+        onPrefix : Reaches (q ∷ qs) r z -> ∃[ z ∈ q ∷ qs ] Fulfilled z A
         onPrefix (reachesBy pre tp spre) =
           [ ∃-⊆ (∷-⊆ (trailEnd tqs) spre)
           , (λ pz -> z , mz , evWitness A z ez pz) ]

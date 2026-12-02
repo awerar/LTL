@@ -24,7 +24,7 @@
 -- with a at stage 0, b at stage 1 and everything false from stage 2 on.  Its
 -- cycle holds four copies of the loop at s0, one per eventuality plus the
 -- loop itself.  lec-fair checks the objection against the fairness set
--- evPred of LTL.6-Countermodel.Lasso: s7 is outside F_Fb, s0 inside it, and s7 inside
+-- evPred of LTL.5-States.Eventuality: s7 is outside F_Fb, s0 inside it, and s7 inside
 -- F_Fa.
 
 module LTL.9-Benchmarks.Lecture where

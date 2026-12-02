@@ -16,11 +16,11 @@ open import LTL.5-States.Valuation        public
 open import LTL.5-States.State            public
 open import LTL.5-States.Step             public
 open import LTL.5-States.StateGraph       public
+open import LTL.5-States.Eventuality      public
 open import LTL.5-States.Taut             public
 open import LTL.5-States.CompletePC       public
 open import LTL.5-States.StepLemma        public
 open import LTL.5-States.Closure          public
-open import LTL.6-Countermodel.Walk       public
 open import LTL.6-Countermodel.Lasso      public
 open import LTL.6-Countermodel.Hintikka   public
 open import LTL.7-SCC.SccExtract          public

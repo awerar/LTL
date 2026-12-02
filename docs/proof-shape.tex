@@ -86,7 +86,7 @@ statement                                  Main                   §1
 │       └─ sccGraph = fairOrCert evPreds Ust                      §4, §5
 │           ├─ Cert   → provableSCC      : ⊢ Q                    §6
 │           └─ FairIn → fairCountermodel : LassoCountermodel Q    §7
-└─ (states, steps, Ust, finiteness: the ground all of it stands on) §3
+└─ (states, steps, eventualities, Ust, finiteness: the ground) §3
 \end{verbatim}
 
 The argument has three layers that know progressively more.  At the bottom is
@@ -285,8 +285,14 @@ Let \agda{boxes} be the formulas $A$ with $\Always A$ an atom of $P$, and
 skeleton reads $\Always A$ and $A$ as unrelated atoms.
 \agda{States} is the set of states, and \agda{allStates} the list of them
 (the rows over the atoms that pass the test).  The eventuality of $\Always A$
-is $\neg\Always A$: it is \emph{pending} at $v$ if $\Always A\notin v$ and
-\emph{fulfilled} at $w$ if $A\notin w$.
+is $\neg\Always A$, that is $\Diamond\neg A$: a promise that $A$ fails now or
+later.  A state sees only the present, so it records whether the promise is
+open and whether it is kept there: the eventuality is \emph{pending} at $v$ if
+$\Always A\notin v$ (\agda{Pending}) and \emph{fulfilled} at $w$ if
+$A\notin w$ (\agda{Fulfilled}).  The transitions pass an open promise on but
+never force it to be kept, so a cycle of states can put it off for ever with
+every step legal.  That is the one way a path of states can fail to be a
+model, and fairness is the check for it (\texttt{5-States/Eventuality}).
 
 \paragraph{Characteristic formulas.}
 For a valuation $v$ and a formula $A$ let $A^v$ (\agda{litOf}) be $A$ if
@@ -319,7 +325,8 @@ $\agda{step}\,v\,w$ holds when
 with $\Next\Always A$ read as ``$\Always A$ at the successor''.  Putting the
 unfolding into the transition relation means no closure of $\Sub(P)$ under
 $\Always A\mapsto\Next\Always A$ is needed.  (T3) is \emph{persistence}
-(\agda{persist}): a pending eventuality stays pending until it is fulfilled.
+(\agda{persist}, in \texttt{5-States/Eventuality}): a pending eventuality
+stays pending until it is fulfilled.
 (T2) is \agda{carry}.  A failing step names the condition and formula that
 fail (\agda{StepFails}), which is what the step lemma refutes.
 
@@ -331,8 +338,8 @@ $U$ when there are none.
 \paragraph{The explored states} (\texttt{5-States/Closure}).
 Derivations quantify over \agda{allStates}.  The search runs on a smaller list,
 $\Ust$ (\agda{Ust}): the states reachable by steps from a state containing
-$P$, computed by the growing search \agda{closure} of
-Section~\ref{sec:graph} seeded with \agda{withP}.  Three properties are all
+$P$, computed by the growing search of Section~\ref{sec:graph} seeded with
+\agda{withP} (applied once, as \agda{UstSearch}).  Three properties are all
 that is used of it:
 \begin{itemize}
 \item \agda{ustInStates}: every member of $\Ust$ is a state;
@@ -368,7 +375,8 @@ f_k$ of decidable sets of nodes.
 A trail $\agda{Trail}\,u\,\mathit{zs}\,w$ is a $G$-path from $u$ through the
 nodes $\mathit{zs}$, indexed by its endpoint $w$; that it stays inside $W$ is
 the separate fact $\mathit{zs}\subseteq W$, and the two together are
-\agda{Reaches}\,$W\,u\,w$.  \agda{closure} is a growing search: starting from
+\agda{Reaches}\,$W\,u\,w$.  The named module \agda{ClosureOf} is a growing
+search, \agda{closure}, with its facts: starting from
 nothing, each round adds every node of $W$ that is a seed or a successor of one
 already found, and it stops when a round adds nothing.  With a single seed $v$
 it computes the list \agda{reachable}\,$W\,v$, and every member comes with a
@@ -485,7 +493,7 @@ all: it follows, for the instance that matters, from soundness
 \section{Where the temporal content enters}\label{sec:evpred}
 
 The graph layer is applied to $W=\Ust$, $G=\agda{step}$, and one fairness set
-for each $A$ in \agda{boxes} (\texttt{6-Countermodel/Lasso}):
+for each $A$ in \agda{boxes} (\texttt{5-States/Eventuality}):
 \[
   \agda{evPred}\,A := \{\, z \;:\; \Always A\in z\ \text{ or }\ A\notin z \,\},
   \qquad
@@ -499,7 +507,7 @@ pending there or is fulfilled there.  The same definition is read two ways:
   $A\notin z$ (\agda{evWitness}).  The lasso branch uses this.
 \item \emph{non-membership} throughout a block $C$ means that at every $z\in C$
   the eventuality is pending \emph{and} $A$ holds.  These are exactly the two
-  hypotheses the refutation of a block needs.
+  hypotheses the refutation of a block needs (\agda{evMiss}).
 \end{itemize}
 Putting ``is the eventuality relevant here'' inside the predicate means the
 graph layer never needs to know that a pending eventuality is uniform on a
@@ -601,8 +609,9 @@ all, $\beta_{\outs(u)}=\bot$ and the argument is the same.
 
 \begin{lemma}[Block case, \agda{extractBlock}]
 Let $C\subseteq\Ust$ be closed under successors inside $W$, let $A$ be in
-\agda{boxes}, and suppose $A\in z$ for every $z\in C$.  If $\agda{Refuted}\,W$
-and $u\in C$ has $\Always A\notin u$, then $\proves\neg\chi_u$.
+\agda{boxes}, and suppose $A\in z$ for every $z\in C$.  If $\agda{Refuted}\,W$,
+then $\proves\neg\chi_u$ for every $u\in C$ at which the eventuality
+$\neg\Always A$ is pending ($\agda{Pending}\,u\,A$).
 \end{lemma}
 \begin{proof}
 Take the invariant $B:=\beta_C$.
@@ -624,7 +633,8 @@ So $\chi_u\to B\to\Always A$, while $\chi_u\to\neg\Always A$ by
 One use of (Ind) refutes every state of the block at once.  \agda{blockStep}
 adapts the lemma to \agda{certAll}'s (block) hypothesis: the missed fairness
 set is read back as some $\agda{evPred}\,A$ (\agda{∈-evPreds⁻}); missing it
-gives, at each $z$, both $\Always A\notin z$ and $A\in z$; and since
+gives, at each $z$, that the eventuality is pending and $A\in z$
+(\agda{evMiss}); and since
 \agda{certAll} knows nothing of $\Ust$, the block is cut down to $C\cap\Ust$,
 which is still closed because $\Ust$ is.
 
@@ -688,22 +698,25 @@ constructor, without arithmetic.
 
 \paragraph{Fairness is needed only at $r$.}
 \begin{lemma}[\agda{circuitFair}]
-If $\Always A\notin r$, some state on the cycle has $A\notin z$.
+If the eventuality $\neg\Always A$ is pending at $r$, it is fulfilled at some
+state $z$ on the cycle: $A\notin z$ (\agda{Fulfilled}).
 \end{lemma}
 \begin{proof}
 The circuit has a witness $z$ on its cycle in $\agda{evPred}\,A$.  Walk the
 cycle from $r$ to $z$: by persistence along the walk (\agda{trailPersist},
-iterated (T3)) either $A$ fails on the way, or $\Always A\notin z$, and then
-\agda{evWitness} gives $A\notin z$.
+iterated (T3), in \texttt{5-States/Eventuality}) either the eventuality is
+fulfilled on the way, or it is still pending at $z$, and then
+\agda{evWitness} fulfils it there.
 \end{proof}
 
 \begin{lemma}[Global fulfilment, \at{globalFulfil}{6-Countermodel/Hintikka}]
-At a valid position $\mathit{pos}$, if $\Always A$ is not in its state then $A$
-fails at the state of some position in $\agda{orbit}\,\mathit{pos}$.
+At a valid position $\mathit{pos}$, an eventuality pending at its state is
+fulfilled at the state of some position in $\agda{orbit}\,\mathit{pos}$.
 \end{lemma}
 \begin{proof}
-$\mathit{rest}$ is a walk to $r$; by \agda{trailPersist} either $A$ fails on
-it, or $\Always A\notin r$ and \agda{circuitFair} gives a failure on the cycle.
+$\mathit{rest}$ is a walk to $r$; by \agda{trailPersist} either the
+eventuality is fulfilled on it, or it is still pending at $r$ and
+\agda{circuitFair} fulfils it on the cycle.
 Both the stretch of $\mathit{pos}$ and the cycle lie in the orbit
 (\agda{orbit-split}).
 \end{proof}
@@ -721,9 +734,10 @@ $\ \agda{holdsIn}\,(\text{state of }\mathit{pos})\,A =
 By induction on $A$.  Variables: by definition.  $\neg$, $\to$: both sides use
 the same truth tables.  $\Next B$: (T1) at the step to the next position
 (\agda{posStep}).  $\Always B$: if $\Always B$ is in the state, (T2) carries it
-along every iterate (\agda{□Along}) and the state condition gives $B$ there (\agda{□True}),
-so $B$ holds on the whole orbit by \agda{orbit-all}; if not,
-\agda{globalFulfil} gives a position of the orbit where $B$ fails.
+along every iterate (\agda{□Along}) and the state condition gives $B$ there
+(\agda{□True}), so $B$ holds on the whole orbit by \agda{orbit-all}; if not,
+the eventuality $\neg\Always B$ is pending, and \agda{globalFulfil} gives a
+position of the orbit where $B$ fails.
 \end{proof}
 
 \agda{hintikkaStart} applies this at the start $(v_0,\agda{lassoRest})$.  Since
@@ -796,12 +810,12 @@ Orbits & \agda{orbit}, \agda{orbit-split}, \agda{orbit-all} & \texttt{4-Semantic
 Soundness on lassos & \agda{sound} & \texttt{4-Semantics/OrbitEval}\\
 Valuations & \agda{Val}, \agda{holdsIn} & \texttt{5-States/Valuation}\\
 States, $\chi$, $\beta$ & \agda{isState}, \agda{chi}, \agda{beta} & \texttt{5-States/State}\\
-Transitions (T1)--(T3) & \agda{step}, \agda{persist}, \agda{carry} & \texttt{5-States/Step}\\
+Transitions (T1)--(T3) & \agda{step}, \agda{carry} & \texttt{5-States/Step}\\
+Eventualities, persistence, fairness sets & \agda{Pending}, \agda{persist}, \agda{trailPersist}, \agda{evPred} & \texttt{5-States/Eventuality}\\
 Explored states & \agda{Ust}, \agda{ustSeed}, \agda{ustClosed} & \texttt{5-States/Closure}\\
 State completeness, (L5) & \agda{stateCompletePC}, \agda{betaElimPC} & \texttt{5-States/CompletePC}\\
 Step lemma & \agda{stepLemma}, \agda{chiProj} & \texttt{5-States/StepLemma}\\
-Persistence along a walk & \agda{trailPersist} & \texttt{6-Countermodel/Walk}\\
-Fairness sets, lassos & \agda{evPred}, \agda{Lasso}, \agda{circuitFair} & \texttt{6-Countermodel/Lasso}\\
+Lassos & \agda{Lasso}, \agda{circuitFair} & \texttt{6-Countermodel/Lasso}\\
 Hintikka's lemma & \agda{globalFulfil}, \agda{hintikka} & \texttt{6-Countermodel/Hintikka}\\
 Refutation by certificate & \agda{extractR1}, \agda{extractBlock}, \agda{ustCertRefuted} & \texttt{7-SCC/SccExtract}\\
 Seeds & \agda{ustSeedTo} & \texttt{7-SCC/SccSeed}\\

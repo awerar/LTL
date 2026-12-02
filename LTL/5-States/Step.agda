@@ -93,24 +93,9 @@ stepFails v w e =
     fromT3 (A , m , q) = failsT3 A m q
 
 ------------------------------------------------------------------------
--- Persistence: a pending eventuality ¬ □ A stays pending unless A fails.  It is
--- (T3), read off.
-
-persist : (v w : Val) (A : Formula)
-       -> A ∈ boxes
-       -> step v w ≡ true
-       -> holdsIn v (□ A) ≡ false
-       -> holdsIn v A ≡ true
-       -> holdsIn w (□ A) ≡ false
-persist v w A mA st pend a =
-  ¬ᵇ-true (holdsIn w (□ A))
-          (⇒ᵇ-mp (¬ᵇ holdsIn v (□ A) ∧ᵇ holdsIn v A) (¬ᵇ holdsIn w (□ A))
-                 (stepT3 v w A mA st)
-                 (∧ᵇ-intro (¬ᵇ holdsIn v (□ A)) (holdsIn v A) (cong ¬ᵇ_ pend) a))
-
-------------------------------------------------------------------------
--- (T2), read off the same way.  The step lemma uses it to refute a
--- successor dropping a box, and Hintikka's lemma to carry  □ A  along a run.
+-- (T2), read off.  The step lemma uses it to refute a successor dropping a
+-- box, and Hintikka's lemma to carry  □ A  along a run.  (T3), read off the
+-- same way, is persistence of an eventuality (LTL.5-States.Eventuality).
 
 carry : (v w : Val) (A : Formula)
      -> A ∈ boxes
