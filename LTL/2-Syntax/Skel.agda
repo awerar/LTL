@@ -103,8 +103,8 @@ nub-sub (A ∷ As) (there m) =
 ------------------------------------------------------------------------
 -- The atoms of a formula: the var, ○ and □ formulas in sub B, each once (a
 -- repeated atom would double the truth table).  They include the atoms
--- nested under ○ and □, which a state of LTL.5-States.State needs, since it
--- gives every subformula a bit.
+-- nested under ○ and □: a valuation of LTL.5-States.Valuation has a bit for
+-- each, and reads every other subformula of P off them.
 
 isAtom : Formula -> Bool
 isAtom (var n) = true

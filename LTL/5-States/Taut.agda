@@ -10,9 +10,9 @@
 -- ⋁, ⋀ and literals are LTL.2-Syntax.SkelLemmas.
 --
 -- The central fact: ρ gives a valuation skelRow that reads every subformula
--- of P as ρ does, and it is a state as soon as the (S2) instances hold under
--- ρ.  So beta allStates is true under every reading satisfying (S2), which
--- is state completeness as a Boolean fact.  Conversely, a reading that makes
+-- of P as ρ does, and it is a state as soon as ρ reads the state instances
+-- as true.  So beta allStates is true under every such reading, which is
+-- state completeness as a Boolean fact.  Conversely, a reading that makes
 -- chi v true reads every subformula of P as v does (chiReads), so chi v
 -- implies the literal of any subformula (tautProj).
 
@@ -24,29 +24,26 @@ open import LTL.5-States.Common
 open import LTL.5-States.Valuation P using (Val; holdsIn)
 open import LTL.5-States.State P
 
--- The instance □ A ⇒ A of (S2).
-s2Formula : Formula -> Formula
-s2Formula A = □ A ⇒ A
-
 ------------------------------------------------------------------------
 -- Readings under one reading ρ of the atoms.
 
 module _ (ρ : Formula -> Bool) where
 
   ----------------------------------------------------------------------
-  -- (S2) holds under ρ at each B of As: □ B true implies B true.  It does
-  -- not hold under every reading, since □ B and B are independent atoms, so
-  -- it is a premise of the formula the pc node proves; □Chain is ⇒Chain at
-  -- its instances.
+  -- ρ meets the state condition at each B of As: it reads stateInstance B,
+  -- □ B ⇒ B, as true.  Not every reading does, since □ B and B are
+  -- independent atoms, so the instances are premises of the formula the pc
+  -- node proves; □Chain is ⇒Chain at them.
 
-  S2At : List Formula -> Set
-  S2At As = ∀[ B ∈ As ] evalSkel ρ (□ B) ⇒ᵇ evalSkel ρ B ≡ true
+  ReadsAsState : List Formula -> Set
+  ReadsAsState As = ∀[ B ∈ As ] evalSkel ρ (stateInstance B) ≡ true
 
   □Chain : (As : List Formula) (C : Formula)
-        -> (S2At As -> evalSkel ρ C ≡ true)
-        -> evalSkel ρ (⇒List (map s2Formula As) C) ≡ true
+        -> (ReadsAsState As -> evalSkel ρ C ≡ true)
+        -> evalSkel ρ (⇒List (map stateInstance As) C) ≡ true
   □Chain As C h =
-    ⇒Chain ρ (map s2Formula As) C (λ g -> h (λ B mB -> g (∈-map⁺ s2Formula mB)))
+    ⇒Chain ρ (map stateInstance As) C
+           (λ g -> h (λ B mB -> g (∈-map⁺ stateInstance mB)))
 
   ----------------------------------------------------------------------
   -- The valuation that ρ gives: P's own atoms read by ρ.  It reads every
@@ -70,29 +67,31 @@ module _ (ρ : Formula -> Bool) where
       (litsRead ρ v (atomIsAtom P) (λ k -> ⋀ProjTrue ρ (lits v) k e))
 
   ----------------------------------------------------------------------
-  -- skelRow is a state, given (S2) under ρ at the arguments of □.
+  -- skelRow is a state, given that ρ meets the state condition at the
+  -- arguments of □.
 
-  s2Skel : S2At boxes -> ∀[ B ∈ boxes ] s2At skelRow B ≡ true
-  s2Skel s2 B mB =
+  skelRowIsState : ReadsAsState boxes -> ∀[ B ∈ boxes ] stateAt skelRow B ≡ true
+  skelRowIsState rs B mB =
     trans (cong₂ _⇒ᵇ_ (rowOf-reads ρ P (□ B) m□)
                       (rowOf-reads ρ P B (sub-□ P m□)))
-          (s2 B mB)
+          (rs B mB)
     where
       m□ : □ B ∈ sub P
       m□ = boxSub mB
 
-  skelRow∈allStates : S2At boxes -> skelRow ∈ allStates
-  skelRow∈allStates s2 =
+  skelRow∈allStates : ReadsAsState boxes -> skelRow ∈ allStates
+  skelRow∈allStates rs =
     ∈-filter⁺ isState (rows (atoms P))
               (rows-complete (atoms P) skelRow)
-              (all-intro (s2At skelRow) boxes (s2Skel s2))
+              (all-intro (stateAt skelRow) boxes (skelRowIsState rs))
 
-  -- Hence beta allStates is true under any reading satisfying (S2):
+  -- Hence beta allStates is true under any reading that meets the state
+  -- condition:
   -- chi skelRow is a disjunct (skelRow∈allStates) and is true (chiTrue).
 
-  betaSkel : S2At boxes -> evalSkel ρ (beta allStates) ≡ true
-  betaSkel s2 =
-    ⋁True ρ (map chi allStates) (∈-map⁺ chi (skelRow∈allStates s2)) chiTrue
+  betaSkel : ReadsAsState boxes -> evalSkel ρ (beta allStates) ≡ true
+  betaSkel rs =
+    ⋁True ρ (map chi allStates) (∈-map⁺ chi (skelRow∈allStates rs)) chiTrue
 
 ------------------------------------------------------------------------
 -- Projecting chi, as one node.  chi v has a literal per atom only, but

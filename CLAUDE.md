@@ -65,7 +65,7 @@ derivation or a certified finite lasso countermodel.
   `test E` the test deciding membership (to pass a set to `any`). By eta
   `x ∈ˢ ⟦ p ⟧` is `p x ≡ true`, so proofs convert for free; where a proof
   uses a membership as a test result in a way the reader should see, it goes
-  through a named bridge (`inStates-s2`). "Set" means `Subset` only: lists
+  through a named bridge (`inStates-at`). "Set" means `Subset` only: lists
   (`Subgraph`, components, accumulators) are lists, with `∈`, `∈ᵛ`, `⊆`,
   `∖`, `∩ˡ`, and a list's set is `listSet xs`. A list inside a set is always
   `Inside xs E`, never written out. `evPred` keeps m5's name although it is a
@@ -166,7 +166,7 @@ derivation or a certified finite lasso countermodel.
   proof step. No references to development goals (G1, G2, …), plans, phases,
   checkpoints, or the lemma/theorem numbering of `m4.tex`/`m5.tex`; no history
   ("used to", "now", "before …"), which belongs in git. The labels of axioms,
-  rules and conditions — (P1)–(P3), (L0)–(L7), (D1)–(D6), (S1)/(S2),
+  rules and conditions — (P1)–(P3), (L0)–(L7), (D1)–(D6),
   (T1)–(T3), (R1), (Ind), (Lin), (Exp), (PC) — are the code's own
   vocabulary and stay.
 - Computational `refl` checks go in `LTL/9-Tests/Checks.agda` (one section per module)
@@ -258,9 +258,11 @@ module name). Folder names never equal a module name.
    valuation's type names its formula; `holdsIn v = evalSkel (readingOf v)`,
    what v makes true; `valEq`, and `Nodes` at `valEq` and
    `Orbit` at `Val`, re-exported); `State` (a valuation is a row of bits over
-   `atoms P`, read by `holdsIn`, so (S1) holds
-   by definition and `isState` is (S2) alone, `States = ⟦ isState ⟧` the set
-   of states and `inStates-s2` (S2) read off a member;
+   `atoms P`, read by `holdsIn`, so it respects ¬ and ⇒ by construction and
+   one condition makes it a state, the state condition: v makes each
+   `stateInstance A` (`□ A ⇒ A`, for A in `boxes`) true, `stateAt v A`;
+   `isState`, `States = ⟦ isState ⟧` the set of states and `inStates-at` the
+   condition read off a member;
    `boxes` and `nexts` (the arguments of □ and ○; the eventuality of □ A is
    ¬ □ A, indexed by its A in `boxes`), `allStates`, `chi` (a literal per atom), `beta`); `Step` (`step` as
    T1–T3 over `nexts` and `boxes`, `StepFails`, `persist` (T3) and `carry` (T2));

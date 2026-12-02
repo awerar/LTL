@@ -7,8 +7,8 @@
 -- subformulas, without repetition), and holdsIn v reads any formula as
 -- evalSkel at readingOf v (LTL.5-States.Valuation) -- the skeleton
 -- evaluation of LTL.2-Syntax.Skel, the one LTL.Statement's (PC) uses.  So
--- (S1), that a state respects ¬ and ⇒, holds by definition, and the one
--- remaining condition is (S2): □ A in v implies A in v.  chi v has one
+-- every valuation respects ¬ and ⇒, and one condition makes it a state, the
+-- state condition: □ A in v implies A in v.  chi v has one
 -- literal per atom, the bits of v, rather than one per subformula as in m4:
 -- the atoms fix the rest, and LTL.5-States.Taut's tautProj projects any
 -- subformula's literal in one pc node.  The arguments of □ and of ○ are
@@ -64,23 +64,28 @@ beta : List Val -> Formula
 beta vs = ⋁ (map chi vs)
 
 ------------------------------------------------------------------------
--- (S2), imposed at each argument of □.  var and ○ carry no local condition:
--- ○ is handled by the transition relation (LTL.5-States.Step).
+-- The state condition, imposed at each argument A of □: v makes its
+-- instance □ A ⇒ A true.  The skeleton reads □ A and A as unrelated atoms,
+-- so this is the one thing a row can get wrong.  var and ○ carry no local
+-- condition: ○ is handled by the transition relation (LTL.5-States.Step).
 
-s2At : Val -> Formula -> Bool
-s2At v A = holdsIn v (□ A) ⇒ᵇ holdsIn v A
+stateInstance : Formula -> Formula
+stateInstance A = □ A ⇒ A
+
+stateAt : Val -> Formula -> Bool
+stateAt v A = holdsIn v (stateInstance A)
 
 isState : Val -> Bool
-isState v = all (s2At v) boxes
+isState v = all (stateAt v) boxes
 
--- The states as a set, and (S2) read off a member.
+-- The states as a set, and the state condition read off a member.
 
 States : Subset Val
 States = ⟦ isState ⟧
 
-inStates-s2 : {v : Val} -> v ∈ˢ States -> ∀[ B ∈ boxes ] s2At v B ≡ true
-inStates-s2 {v} e = all-true (s2At v) boxes e
+inStates-at : {v : Val} -> v ∈ˢ States -> ∀[ B ∈ boxes ] stateAt v B ≡ true
+inStates-at {v} e = all-true (stateAt v) boxes e
 
--- All the states: the valuations meeting (S2).  St in m4.
+-- All the states: the valuations meeting the state condition.  St in m4.
 allStates : List Val
 allStates = filter isState (rows (atoms P))

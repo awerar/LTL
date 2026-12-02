@@ -61,7 +61,7 @@ Ust = UstSearch.closure
 ustInAllStates : ∀ⁱ[ v ∈ Ust ] v ∈ allStates
 ustInAllStates {v} m = UstSearch.closureIn v m
 
--- Every member is a state, so (S2) can be read off it.
+-- Every member is a state, so the state condition can be read off it.
 
 ustInStates : Inside Ust States
 ustInStates v m = allStatesAreStates v (ustInAllStates m)

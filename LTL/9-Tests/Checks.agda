@@ -53,8 +53,8 @@ boxesBenAri = refl
 ------------------------------------------------------------------------
 -- LTL.5-States.State
 
--- ◇ p is  ¬ □ ¬ p , whose atoms are  [ □ ¬ p , p ] .  (S2) excludes the row
--- with □ ¬ p and p both true, leaving three states.
+-- ◇ p is  ¬ □ ¬ p , whose atoms are  [ □ ¬ p , p ] .  The state condition
+-- excludes the row with □ ¬ p and p both true, leaving three states.
 
 ◇P : Formula
 ◇P = ◇ (var zero)
@@ -63,7 +63,7 @@ allStates-◇P : length (allStates ◇P) ≡ 3
 allStates-◇P = refl
 
 -- The negation of Ben-Ari's formula, the input the procedure runs on: its 3
--- atoms give 8 rows, and (S2) filters them to 6 states.
+-- atoms give 8 rows, and the state condition filters them to 6 states.
 
 ¬BenAri : Formula
 ¬BenAri = ¬ benAri

@@ -3,9 +3,8 @@
 -- LTL.3-Rules.Temporal -- the derived temporal rules (D1)-(D6), and the list
 -- forms of (D4) that the step lemma needs.
 --
--- (D6) is the converse of the  □ A ⇒ A ∧ ○ □ A  half of (Exp).  The
--- refutation of non-states violating (S2) and the (T3) case of the step lemma
--- both rely on it.
+-- (D6) is the converse of the  □ A ⇒ A ∧ ○ □ A  half of (Exp).  The (T3)
+-- case of the step lemma relies on it.
 
 module LTL.3-Rules.Temporal where
 

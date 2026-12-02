@@ -5,8 +5,9 @@
 -- ⋀ and ⋁ their versions over a list.  Implication is ⇒ because Agda reserves
 -- →.
 --
--- Also decidable equality ≡ᶠ, proved sound and complete once here; isState
--- and lookup by formula rely on it.  And the subformula list sub P, with its
+-- Also decidable equality ≡ᶠ, proved sound and complete once here; nub and
+-- readingOf (LTL.2-Syntax.Skel), which looks an atom's bit up by formula,
+-- rely on it.  And the subformula list sub P, with its
 -- membership lemmas (sub-self, sub-¬, sub-⇒L, ...).
 
 module LTL.2-Syntax.Formula where

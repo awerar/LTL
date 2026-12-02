@@ -3,10 +3,11 @@
 -- LTL.5-States.CompletePC -- state completeness and (L5) with the
 -- propositional bookkeeping discharged by (PC).
 --
---   stateCompletePC = mpChain boxes (pcTaut tautState)
+--   stateCompletePC = mpChain boxes (pcTaut tautComplete)
 --
 -- proves ⊢ beta allStates in  1 + 46 |boxes|  constructors: one pc
--- node, and one modus ponens against an instance of (S) per argument of □.
+-- node, and one modus ponens per argument of □, discharging its state
+-- instance □ A ⇒ A by □Elim.
 -- The step lemma (LTL.5-States.StepLemma) and provableSCC
 -- (LTL.8-Procedures.Decide) use it.  betaElimPC does the same for the
 -- elimination of beta over its disjuncts, which closes provableSCC and
@@ -27,42 +28,41 @@ open import LTL.5-States.State P
 open import LTL.5-States.Taut P
 
 ------------------------------------------------------------------------
--- The (S2) premise: □ A ⇒ A for every box-subformula of P, as the premises of
--- an implication chain.  (S2) is the one state condition a truth-table row
--- does not satisfy for free, since the skeleton reads □ A and A as unrelated
--- atoms.
+-- The state instances □ A ⇒ A, one per argument of □, as the premises of an
+-- implication chain.  The state condition is the one a truth-table row does
+-- not meet for free, since the skeleton reads □ A and A as unrelated atoms.
 
-s2List : List Formula
-s2List = map s2Formula boxes
+stateInstances : List Formula
+stateInstances = map stateInstance boxes
 
--- One modus ponens against one instance of (S) per premise, left to right.
--- A chain rather than a conjunction of the (S2) instances: a conjunction is
+-- One modus ponens against □Elim per premise, left to right.  A chain
+-- rather than a conjunction of the state instances: a conjunction is
 -- built by (L2) through ∧Pair, about 239 constructors per instance, while
 -- each premise of a chain costs one modus ponens.
 
 mpChain : (As : List Formula) {C : Formula}
-       -> ⊢ ⇒List (map s2Formula As) C -> ⊢ C
+       -> ⊢ ⇒List (map stateInstance As) C -> ⊢ C
 mpChain []       d = d
 mpChain (A ∷ As) d = mpChain As (mp d □Elim)
 
 ------------------------------------------------------------------------
 -- State completeness.  Fix any reading ρ of the atoms.  The premises say
--- □ B ⇒ B holds under ρ for every □ B in sub P (S2At), so skelRow is a state
--- and its chi is a true disjunct of beta allStates.  No valuation is
+-- □ B ⇒ B holds under ρ for every □ B in sub P (ReadsAsState), so skelRow
+-- is a state and its chi is a true disjunct of beta allStates.  No valuation is
 -- enumerated: the reading IS the state.
 
--- The tautology: the (S2) premises of s2List imply beta allStates.
+-- The tautology: the state instances imply beta allStates.
 
-stateFormula : Formula
-stateFormula = ⇒List s2List (beta allStates)
+completeFormula : Formula
+completeFormula = ⇒List stateInstances (beta allStates)
 
-tautState : isTaut stateFormula ≡ true
-tautState =
-  isTaut-complete stateFormula λ ρ ->
+tautComplete : isTaut completeFormula ≡ true
+tautComplete =
+  isTaut-complete completeFormula λ ρ ->
     □Chain ρ boxes (beta allStates) (betaSkel ρ)
 
 stateCompletePC : ⊢ beta allStates
-stateCompletePC = mpChain boxes (pcTaut tautState)
+stateCompletePC = mpChain boxes (pcTaut tautComplete)
 
 ------------------------------------------------------------------------
 -- (L5) the same way, rather than derived through caseU at about 426

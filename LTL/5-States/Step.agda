@@ -7,7 +7,8 @@
 --   (T3)  for □ A in sub P:  □ A not in v and A in v  implies  □ A not in w
 --
 -- (T2) and (T3) are the two halves of  □ A ⇔ A ∧ ○ □ A  with ○ □ A read as
--- "□ A at the successor"; (S2) is the remaining half.  Keeping them here lets
+-- "□ A at the successor"; the state condition is the remaining half
+-- (LTL.5-States.State).  Keeping them here lets
 -- sub P stand in for a closure, and makes persistence hold by definition.
 -- Each condition runs over its own list (nexts, boxes), so a failed
 -- step names the condition and formula that failed (StepFails).

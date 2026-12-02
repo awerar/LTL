@@ -55,7 +55,8 @@ mpU f g = mp (mp p2 f) g
 ------------------------------------------------------------------------
 -- (L7), then (L3)
 
--- (L7) first half; p1 is the second.  Non-states are refuted with it.
+-- (L7) first half; p1 is the second.  It turns a refutation ⊢ ¬ chi w into
+-- ⊢ chi w ⇒ C.
 ¬Elim : ⊢ ¬ A ⇒ A ⇒ B
 ¬Elim = ⇒Trans p1 p3
 

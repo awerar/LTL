@@ -13,9 +13,9 @@
 --   ¬, ⇒      holdsIn and evalAt are both ¬ᵇ at ¬ and ⇒ᵇ at ⇒.
 --   ○         (T1), at the transition posStep supplies.
 --   □         If □ A is in the state, (T2) carries it along the run (carry)
---             and (S2) gives A at every stage of the orbit.  If not,
---             globalFulfil gives a position of the orbit where A fails,
---             which refutes the conjunction.
+--             and the state condition gives A at every stage of the orbit.
+--             If not, globalFulfil gives a position of the orbit where A
+--             fails, which refutes the conjunction.
 --
 -- globalFulfil, proved first, is where fairness enters: every eventuality
 -- pending at a position of a fair lasso is fulfilled in its forward orbit.
@@ -39,13 +39,13 @@ private variable
   v0 : Val
 
 ------------------------------------------------------------------------
--- Reading (S2) off a state of Ust
+-- Reading the state condition off a state of Ust
 
-□S2 : (s : Val) -> s ∈ Ust -> (B : Formula)
-   -> B ∈ boxes -> holdsIn s (□ B) ≡ true -> holdsIn s B ≡ true
-□S2 s m B mb e =
+ustStateAt : (s : Val) -> s ∈ Ust -> (B : Formula)
+          -> B ∈ boxes -> holdsIn s (□ B) ≡ true -> holdsIn s B ≡ true
+ustStateAt s m B mb e =
   ⇒ᵇ-mp (holdsIn s (□ B)) (holdsIn s B)
-        (inStates-s2 (ustInStates s m) B mb) e
+        (inStates-at (ustInStates s m) B mb) e
 
 ------------------------------------------------------------------------
 -- The lemmas below share the fair circuit of a lasso, at r.  Its loop lp
@@ -106,9 +106,9 @@ module _ {r : Val} (c : Circuit evPreds Ust r) where
        -> holdsIn (posState q) B ≡ true
   □True B mb pos q vp m e =
     orbit-all loop (λ p -> holdsIn (posState p) B ≡ true) pos
-      (λ t -> □S2 (posState (posIter loop pos t))
-                  (posIn (posIterValid pos t vp))
-                  B mb (□Along B mb pos t vp e))
+      (λ t -> ustStateAt (posState (posIter loop pos t))
+                         (posIn (posIterValid pos t vp))
+                         B mb (□Along B mb pos t vp e))
       q m
 
   ------------------------------------------------------------------------
@@ -141,7 +141,8 @@ module _ {r : Val} (c : Circuit evPreds Ust r) where
         -> holdsIn (posState q) B ≡ evalAt loop B q
       ih q vq = hintikka B (sub-□ P mA) q vq
 
-      -- □ B holds: (T2) carries it, (S2) delivers B at every stage
+      -- □ B holds: (T2) carries it, the state condition delivers B at
+      -- every stage
       □Holds : holdsIn (posState pos) (□ B) ≡ true
             -> evalAt loop (□ B) pos ≡ true
       □Holds e =

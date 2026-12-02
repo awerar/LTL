@@ -278,10 +278,11 @@ connectives.
 \paragraph{States} (\texttt{5-States/State}).
 Let \agda{boxes} be the formulas $A$ with $\Always A$ an atom of $P$, and
 \agda{nexts} those with $\Next A$ an atom.  A valuation is a \emph{state}
-(\agda{isState}) if
-\begin{itemize}
-\item[(S2)] for every $A$ in \agda{boxes}: $\Always A\in v$ implies $A\in v$.
-\end{itemize}
+(\agda{isState}) if it meets the \emph{state condition}: for every $A$ in
+\agda{boxes}, $\Always A\in v$ implies $A\in v$, that is, $v$ makes the
+\emph{state instance} $\Always A\to A$ (\agda{stateInstance}) true
+(\agda{stateAt}).  It is the one condition a row of bits can fail, since the
+skeleton reads $\Always A$ and $A$ as unrelated atoms.
 \agda{States} is the set of states, and \agda{allStates} the list of them
 (the rows over the atoms that pass the test).  The eventuality of $\Always A$
 is $\neg\Always A$: it is \emph{pending} at $v$ if $\Always A\notin v$ and
@@ -314,7 +315,7 @@ $\agda{step}\,v\,w$ holds when
 \item[(T3)] for $A$ in \agda{boxes}: $\Always A\notin v$ and $A\in v$ imply
   $\Always A\notin w$.
 \end{itemize}
-(T2), (T3) and (S2) together are $\Always A\leftrightarrow A\wedge\Next\Always A$
+(T2), (T3) and the state condition together are $\Always A\leftrightarrow A\wedge\Next\Always A$
 with $\Next\Always A$ read as ``$\Always A$ at the successor''.  Putting the
 unfolding into the transition relation means no closure of $\Sub(P)$ under
 $\Always A\mapsto\Next\Always A$ is needed.  (T3) is \emph{persistence}
@@ -720,7 +721,7 @@ $\ \agda{holdsIn}\,(\text{state of }\mathit{pos})\,A =
 By induction on $A$.  Variables: by definition.  $\neg$, $\to$: both sides use
 the same truth tables.  $\Next B$: (T1) at the step to the next position
 (\agda{posStep}).  $\Always B$: if $\Always B$ is in the state, (T2) carries it
-along every iterate (\agda{□Along}) and (S2) gives $B$ there (\agda{□True}),
+along every iterate (\agda{□Along}) and the state condition gives $B$ there (\agda{□True}),
 so $B$ holds on the whole orbit by \agda{orbit-all}; if not,
 \agda{globalFulfil} gives a position of the orbit where $B$ fails.
 \end{proof}
@@ -740,8 +741,9 @@ checked.
 \item \emph{Valuations are over atoms.}  \texttt{m4} takes valuations of all of
   $\Sub(\varphi)$ with a condition (S1) that they respect $\neg$ and $\to$, and
   $\chi_v$ has a literal per subformula.  Here a valuation has a bit per atom
-  and reads the rest by truth tables, so (S1) holds by definition, the lemma
-  ``non-states are refutable'' disappears, and $\chi_v$ has a literal per atom
+  and reads the rest by truth tables, so (S1) holds by definition and is not
+  stated; \texttt{m4}'s (S2) is the state condition.  The lemma ``non-states
+  are refutable'' disappears, and $\chi_v$ has a literal per atom
   (\agda{chiProj} recovers the others).
 \item \emph{(PC) is a rule.}  \texttt{m4} replaces (PC) by (P1)--(P3) and the
   schemes (L0)--(L7).  \agda{Statement}'s $\proves$ has both, and the code uses
