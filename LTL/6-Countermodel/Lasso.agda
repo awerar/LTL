@@ -43,25 +43,25 @@ Lasso v0 = FairLoop evPreds Ust v0
 
 -- Fairness at the base point r: an eventuality pending there is fulfilled on
 -- the cycle.  trailPersist along the cycle's prefix from r to the witness z
--- for evPred A either fulfils it on the way or leaves it pending at z, where
+-- for evPred ev either fulfils it on the way or leaves it pending at z, where
 -- evWitness fulfils it.
 
 circuitFair : {r : Val} (c : Circuit evPreds Ust r)
-           -> ∀[ A ∈ boxes ] (Pending r A
-                -> ∃[ z ∈ Loop.cycle (Circuit.loop c) ] Fulfilled z A)
-circuitFair {r} (circuit (loopBy q qs (tCons e tqs) scy) wit) A mA pr =
-  onW (wit (evPred A) (∈-evPreds⁺ mA))
+           -> ∀[ ev ∈ eventualities ] (pending ev r ≡ true
+                -> ∃[ z ∈ Loop.cycle (Circuit.loop c) ] fulfilled ev z ≡ true)
+circuitFair {r} (circuit (loopBy q qs (tCons e tqs) scy) wit) ev mev pr =
+  onW (wit (evPred ev) (∈-evPreds⁺ mev))
   where
-    onW : (∃[ z ∈ q ∷ qs ] z ∈ˢ evPred A) -> ∃[ z ∈ q ∷ qs ] Fulfilled z A
+    onW : (∃[ z ∈ q ∷ qs ] z ∈ˢ evPred ev) -> ∃[ z ∈ q ∷ qs ] fulfilled ev z ≡ true
     onW (z , mz , ez) = onPrefix (trailTo (tCons e tqs) ⊆-refl mz)
       where
         -- r is on the cycle as its last state, so a fulfilment on the prefix
         -- r ∷ pre is one on the cycle
-        onPrefix : Reaches (q ∷ qs) r z -> ∃[ z ∈ q ∷ qs ] Fulfilled z A
+        onPrefix : Reaches (q ∷ qs) r z -> ∃[ z ∈ q ∷ qs ] fulfilled ev z ≡ true
         onPrefix (reachesBy pre tp spre) =
           [ ∃-⊆ (∷-⊆ (trailEnd tqs) spre)
-          , (λ pz -> z , mz , evWitness A z ez pz) ]
-            (trailPersist A mA tp pr)
+          , (λ pz -> z , mz , evWitness ev z ez pz) ]
+            (trailPersist ev mev tp pr)
 
 ------------------------------------------------------------------------
 -- Valid positions, relative to the base point of the loop
@@ -142,7 +142,8 @@ assignment : Val -> Nat -> Bool
 assignment v n = holdsIn v (var n)
 
 open LTL.4-Semantics.OrbitEval Val assignment public
-  using (evalAt; eval□-true; eval□-intro; eval□-false-intro)
+  using (evalAt; eval□-true; eval□-intro; eval□-false-intro;
+         evalU-unfold; evalU-witness)
 
 ------------------------------------------------------------------------
 -- The evaluation on a lasso, at stage i, iterating the successor from the

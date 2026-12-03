@@ -42,6 +42,8 @@ derivCounts k○       = counts 1 0 0 0 0
 derivCounts exp      = counts 1 0 0 0 0
 derivCounts ind      = counts 1 0 0 1 0
 derivCounts lin      = counts 1 0 0 0 0
+derivCounts uexp     = counts 1 0 0 0 0
+derivCounts uev      = counts 1 0 0 0 0
 derivCounts (pc e)   = counts 1 0 0 0 1
 derivCounts (mp d e) =
   counts (suc (size a + size b)) (suc (mps a + mps b)) (gens a + gens b)

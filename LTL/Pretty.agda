@@ -86,8 +86,8 @@ commaSep (s ∷ t ∷ ss) = s <> ", " <> commaSep (t ∷ ss)
 -- Formulas
 --
 -- fm c A prints A in a context of precedence c, parenthesising A when its own
--- precedence is below c: prefix operators 30, ∧ 22, ∨ 21, ⇒ 20 (all right
--- associative), ⇔ 19.  The helpers take the formula already split, so every
+-- precedence is below c: prefix operators 30, U 25, ∧ 22, ∨ 21, ⇒ 20 (all
+-- right associative), ⇔ 19.  The helpers take the formula already split, so every
 -- recursive call is on a subterm.
 
 showVar : Nat -> String
@@ -114,6 +114,9 @@ andS c a b = paren c 22 (a <> " ∧ " <> b)
 orS : Nat -> String -> String -> String
 orS c a b = paren c 21 (a <> " ∨ " <> b)
 
+untilS : Nat -> String -> String -> String
+untilS c a b = paren c 25 (a <> " U " <> b)
+
 mutual
   fm : Nat -> Formula -> String
   fm c (var n) = showVar n
@@ -125,6 +128,7 @@ mutual
   fm c (A ∨ B) = orS c (fm 22 A) (fm 21 B)
   fm c (○ A)   = paren c 30 ("○ " <> fm 30 A)
   fm c (□ A)   = paren c 30 ("□ " <> fm 30 A)
+  fm c (A U B) = untilS c (fm 26 A) (fm 25 B)
 
   -- the formula  ¬ A ;  ◇ B when A is  □ ¬ B
   fmNot : Nat -> Formula -> String
@@ -137,6 +141,7 @@ mutual
   fmNot c A@(_ ∧ _) = notS c (fm 30 A)
   fmNot c A@(_ ∨ _) = notS c (fm 30 A)
   fmNot c A@(○ _)   = notS c (fm 30 A)
+  fmNot c A@(_ U _) = notS c (fm 30 A)
 
   -- the formula  ¬ □ A
   fmNotBox : Nat -> Formula -> String
@@ -149,6 +154,7 @@ mutual
   fmNotBox c A@(_ ∨ _) = notS c ("□ " <> fm 30 A)
   fmNotBox c A@(○ _)   = notS c ("□ " <> fm 30 A)
   fmNotBox c A@(□ _)   = notS c ("□ " <> fm 30 A)
+  fmNotBox c A@(_ U _) = notS c ("□ " <> fm 30 A)
 
   -- the formula  A ∧ B ;  X ⇔ Y when it is  (X ⇒ Y) ∧ (Y ⇒ X)
   fmAnd : Nat -> Formula -> Formula -> String
@@ -164,6 +170,7 @@ mutual
   fmAnd c A@(_ ⇒ _) B@(_ ∨ _) = andS c (fm 23 A) (fm 22 B)
   fmAnd c A@(_ ⇒ _) B@(○ _)   = andS c (fm 23 A) (fm 22 B)
   fmAnd c A@(_ ⇒ _) B@(□ _)   = andS c (fm 23 A) (fm 22 B)
+  fmAnd c A@(_ ⇒ _) B@(_ U _) = andS c (fm 23 A) (fm 22 B)
   fmAnd c A@(var n) B         = andS c (fm 23 A) (fm 22 B)
   fmAnd c A@⊤       B         = andS c (fm 23 A) (fm 22 B)
   fmAnd c A@⊥       B         = andS c (fm 23 A) (fm 22 B)
@@ -172,6 +179,7 @@ mutual
   fmAnd c A@(_ ∨ _) B         = andS c (fm 23 A) (fm 22 B)
   fmAnd c A@(○ _)   B         = andS c (fm 23 A) (fm 22 B)
   fmAnd c A@(□ _)   B         = andS c (fm 23 A) (fm 22 B)
+  fmAnd c A@(_ U _) B         = andS c (fm 23 A) (fm 22 B)
 
 showFormula : Formula -> String
 showFormula = fm 0
@@ -187,6 +195,7 @@ fmRaw c (A ∧ B) = andS c (fmRaw 23 A) (fmRaw 22 B)
 fmRaw c (A ∨ B) = orS c (fmRaw 22 A) (fmRaw 21 B)
 fmRaw c (○ A)   = paren c 30 ("○ " <> fmRaw 30 A)
 fmRaw c (□ A)   = paren c 30 ("□ " <> fmRaw 30 A)
+fmRaw c (A U B) = untilS c (fmRaw 26 A) (fmRaw 25 B)
 
 showFormulaRaw : Formula -> String
 showFormulaRaw = fmRaw 0
@@ -243,6 +252,8 @@ axName k○       = "K○"
 axName exp      = "Exp"
 axName ind      = "Ind"
 axName lin      = "Lin"
+axName uexp     = "UExp"
+axName uev      = "UEv"
 axName (pc e)   = "PC"
 axName (mp d e) = "MP"
 axName (gen d)  = "Gen"
@@ -271,6 +282,8 @@ mutual
   linNew {A} exp      s = push A (byAx "Exp") s
   linNew {A} ind      s = push A (byAx "Ind") s
   linNew {A} lin      s = push A (byAx "Lin") s
+  linNew {A} uexp     s = push A (byAx "UExp") s
+  linNew {A} uev      s = push A (byAx "UEv") s
   linNew {A} (pc e)   s = push A (byAx "PC")  s
   linNew {A} (mp d e) s = linMP A (linearise d s) e
   linNew {A} (gen d)  s = linGen A (linearise d s)
@@ -342,6 +355,8 @@ mutual
   treeKids n rest exp      = []
   treeKids n rest ind      = []
   treeKids n rest lin      = []
+  treeKids n rest uexp     = []
+  treeKids n rest uev      = []
   treeKids n rest (pc e)   = []
 
 treeLines : {A : Formula} -> Nat -> ⊢ A -> List String

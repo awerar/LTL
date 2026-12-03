@@ -86,6 +86,12 @@ module _ (loop : Pos) where
   posIter pos zero    = pos
   posIter pos (suc t) = nextPos (posIter pos t)
 
+  -- Iterating from the successor is iterating one step more.
+  posIter-next : (pos : Pos) (t : Nat)
+              -> posIter (nextPos pos) t ≡ posIter pos (suc t)
+  posIter-next pos zero    = refl
+  posIter-next pos (suc t) = cong nextPos (posIter-next pos t)
+
   -- Iterating k + n times is iterating n times and then k more.
 
   posIter-+ : (pos : Pos) (k n : Nat)

@@ -79,6 +79,15 @@ suc-injective refl = refl
 +-identityʳ zero    = refl
 +-identityʳ (suc m) = cong suc (+-identityʳ m)
 
++-suc : (m n : Nat) -> m + suc n ≡ suc (m + n)
++-suc zero    n = refl
++-suc (suc m) n = cong suc (+-suc m n)
+
+-- The strict order as a test: Agda's builtin, the one LTL.Statement's
+-- clause for Until uses, so  j <ⁿ k ≡ true  is that clause's  (j < k) ≡ true.
+
+open import Agda.Builtin.Nat public using () renaming (_<_ to infix 4.5 _<ⁿ_)
+
 ------------------------------------------------------------------------
 -- Sums
 --
@@ -210,6 +219,12 @@ refuteTrue false no = refl
 ∨ᵇ-falseʳ : (a b : Bool) -> a ∨ᵇ b ≡ false -> b ≡ false
 ∨ᵇ-falseʳ true  b ()
 ∨ᵇ-falseʳ false b e = e
+
+-- Absorption: a ∧ᵇ u adds nothing to u
+∨ᵇ-absorb : (u a : Bool) -> u ∨ᵇ a ∧ᵇ u ≡ u
+∨ᵇ-absorb true  a = refl
+∨ᵇ-absorb false true  = refl
+∨ᵇ-absorb false false = refl
 
 -- Conjunction over disjunction
 

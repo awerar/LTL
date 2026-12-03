@@ -124,7 +124,7 @@ lec-run = refl
 
 ------------------------------------------------------------------------
 -- Why the lecture's path is not a countermodel.  s7 is the start of the run,
--- s0 its cycle.  z ∈ˢ evPred R A says the eventuality with box-argument A is
+-- s0 its cycle.  z ∈ˢ evPred R (ev□ A) says the eventuality with box-argument A is
 -- not pending at z or already fails there; for F b this is the lecture's own
 -- F_Fb = { v | v (Fb) = 0 or v (b) = 1 } .
 
@@ -138,6 +138,6 @@ s0 = nth (snd (snd lo)) zero (rowOf (λ A -> false) (atoms R))
 -- s0 is inside it, so the loop decide returns can be;
 -- and s7 IS inside F_Fa, exactly as the lecture says, since a holds there.
 
-lec-fair : test (evPred R (¬ pb)) s7 ∷ test (evPred R (¬ pb)) s0
-            ∷ test (evPred R (¬ pa)) s7 ∷ [] ≡ false ∷ true ∷ true ∷ []
+lec-fair : test (evPred R (ev□ (¬ pb))) s7 ∷ test (evPred R (ev□ (¬ pb))) s0
+            ∷ test (evPred R (ev□ (¬ pa))) s7 ∷ [] ≡ false ∷ true ∷ true ∷ []
 lec-fair = refl

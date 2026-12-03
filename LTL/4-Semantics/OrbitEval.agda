@@ -7,9 +7,13 @@
 -- in s.  LTL.6-Countermodel.Lasso takes S to be valuations;
 -- LTL.8-Procedures.Correct takes it to be LTL.Statement's Instant.
 --
--- evalAt has one clause per constructor: ○ is one step of nextPos and □ A is
--- the conjunction of A over the forward orbit (LTL.4-Semantics.Orbit), so the
--- recursion is structural.  It is total on all formulas and positions, so
+-- evalAt has one clause per constructor: ○ is one step of nextPos, □ A is
+-- the conjunction of A over the forward orbit (LTL.4-Semantics.Orbit), and
+-- A U B scans the orbit in order (untilList), so the recursion is
+-- structural.  The orbit holds every position the run reaches, so a first B
+-- is on it; the scan unfolds like Until itself (evalU-unfold), since past
+-- the stem the orbit is the cycle twice, and scanning a list twice is
+-- scanning it once.  It is total on all formulas and positions, so
 -- soundness holds for any derivable C at any position.
 --
 -- In soundness, (PC) holds because evalAt reads the connectives as evalSkel
@@ -17,9 +21,11 @@
 -- orbit; (Exp) needs the orbit to contain the position, its successor and the
 -- successor's orbit (iter∈orbit).  (Ind) is the one with content: A propagates
 -- along posIter pos t by induction on t, and every member of the orbit is
--- such a posIter (orbit-all).
+-- such a posIter (orbit-all).  (UExp) is evalU-unfold, and (UEv) holds
+-- because a true scan meets B on the orbit, which refutes □ ¬ B.
 
 open import LTL.2-Syntax.Deriv
+open import LTL.1-Lib.ListTests using (untilList; untilList-twice; untilList-true⁻)
 
 module LTL.4-Semantics.OrbitEval (S : Set) (read : S -> Nat -> Bool) where
 
@@ -40,6 +46,7 @@ module _ (loop : Pos) where
   evalAt (A ∨ B) pos = evalAt A pos ∨ᵇ evalAt B pos
   evalAt (○ A)   pos = evalAt A (nextPos loop pos)
   evalAt (□ A)   pos = all (evalAt A) (orbit loop pos)
+  evalAt (A U B) pos = untilList (evalAt A) (evalAt B) (orbit loop pos)
 
   ------------------------------------------------------------------------
   -- The two ways of using it
@@ -58,6 +65,49 @@ module _ (loop : Pos) where
                    -> (∃[ q ∈ orbit loop pos ] evalAt A q ≡ false)
                    -> evalAt (□ A) pos ≡ false
   eval□-false-intro A pos = all-false-intro (evalAt A) (orbit loop pos)
+
+  ------------------------------------------------------------------------
+  -- Until unfolds: B now, or A now and A U B at the successor.  Walking on
+  -- (s , w ∷ ws), the orbit is pos followed by the successor's orbit.  At
+  -- the end of a stretch the successor is loop, whose orbit is its stretch
+  -- twice (orbit-split), while pos's orbit continues with that stretch once
+  -- (orbitN-stretch).
+
+  evalU-unfold : (A B : Formula) (pos : Pos)
+              -> evalAt (A U B) pos
+               ≡ evalAt B pos ∨ᵇ evalAt A pos ∧ᵇ evalAt (A U B) (nextPos loop pos)
+  evalU-unfold A B (s , w ∷ ws) = refl
+  evalU-unfold A B (s , [])     =
+    cong (λ u -> evalAt B (s , []) ∨ᵇ evalAt A (s , []) ∧ᵇ u)
+         (trans (cong (untilList (evalAt A) (evalAt B)) (orbitN-stretch loop loop))
+                (sym (trans (cong (untilList (evalAt A) (evalAt B)) (orbit-split loop loop))
+                            (untilList-twice (evalAt A) (evalAt B) (stretch loop)))))
+
+  -- A true A U B has a witness: B at some iterate t, and A at every earlier
+  -- one.  The scan of n positions from p is read off position by position.
+
+  evalU-witness : (A B : Formula) (pos : Pos) -> evalAt (A U B) pos ≡ true
+               -> Σ[ t ∈ Nat ] (evalAt B (posIter loop pos t) ≡ true
+                                × ((j : Nat) -> j <ⁿ t ≡ true
+                                     -> evalAt A (posIter loop pos j) ≡ true))
+  evalU-witness A B pos = scan (length (stretch pos) + length (stretch loop)) pos
+    where
+      scan : (n : Nat) (p : Pos)
+          -> untilList (evalAt A) (evalAt B) (orbitN loop n p) ≡ true
+          -> Σ[ t ∈ Nat ] (evalAt B (posIter loop p t) ≡ true
+                           × ((j : Nat) -> j <ⁿ t ≡ true
+                                -> evalAt A (posIter loop p j) ≡ true))
+      scan zero    p ()
+      scan (suc n) p e with evalAt B p in eb
+      ... | true  = zero , eb , (λ j ())
+      ... | false with ∧ᵇ-split (evalAt A p) _ e
+      ...   | ea , rest with scan n (nextPos loop p) rest
+      ...     | t , bt , at =
+        suc t , subst (λ q -> evalAt B q ≡ true) (posIter-next loop p t) bt , before
+        where
+          before : (j : Nat) -> j <ⁿ suc t ≡ true -> evalAt A (posIter loop p j) ≡ true
+          before zero    lt = ea
+          before (suc j) lt = subst (λ q -> evalAt A q ≡ true) (posIter-next loop p j) (at j lt)
 
   ------------------------------------------------------------------------
   -- Conjunction, as (Exp) and (Lin) need it
@@ -164,6 +214,24 @@ module _ (loop : Pos) where
 
   -- (PC): evalAt is DEFINED by the Boolean connectives at the formula
   -- connectives, so it is one of the readings a Tautology is true under.
+  -- (UExp): after unfolding, both halves are r ⇒ᵇ r.
+  sound (uexp {A} {B}) pos =
+    subst (λ u -> (u ⇒ᵇ r) ∧ᵇ (r ⇒ᵇ u) ≡ true) (sym (evalU-unfold A B pos))
+          (∧ᵇ-intro (r ⇒ᵇ r) (r ⇒ᵇ r) (⇒ᵇ-refl r) (⇒ᵇ-refl r))
+    where
+      r : Bool
+      r = evalAt B pos ∨ᵇ evalAt A pos ∧ᵇ evalAt (A U B) (nextPos loop pos)
+
+  -- (UEv): a true scan meets B on the orbit, where ¬ B fails.
+  sound (uev {A} {B}) pos =
+    ⇒ᵇ-intro (evalAt (A U B) pos) (evalAt (¬ □ ¬ B) pos) λ e ->
+      byWitness (untilList-true⁻ (evalAt A) (evalAt B) (orbit loop pos) e)
+    where
+      byWitness : (∃[ q ∈ orbit loop pos ] evalAt B q ≡ true)
+               -> evalAt (¬ □ ¬ B) pos ≡ true
+      byWitness (q , m , eq) =
+        cong ¬ᵇ_ (all-false-intro (evalAt (¬ B)) (orbit loop pos) (q , m , cong ¬ᵇ_ eq))
+
   sound (pc {C} t) pos =
     tautologyHolds (λ X -> evalAt X pos) refl refl (λ X -> refl)
                    (λ X Y -> refl) (λ X Y -> refl) (λ X Y -> refl) C t

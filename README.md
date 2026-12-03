@@ -8,8 +8,8 @@ certificates short.
 
 The current language has propositional variables, the constants `⊤` and `⊥`,
 negation `¬`, implication `⇒`, conjunction `∧`, disjunction `∨`, **next** `○`,
-and **always** `□`. Eventually `◇` and equivalence `⇔` are abbreviations. **Until is not yet
-implemented.**
+**always** `□` and **until** `U`. Eventually `◇` and equivalence `⇔` are
+abbreviations.
 
 ## Start here
 

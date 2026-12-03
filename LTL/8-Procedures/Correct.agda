@@ -10,6 +10,8 @@
 -- at stage n IS truth at time n of S.interpret L (evalAt-holds,
 -- holds-evalAt, by induction on the formula).  The □ case uses the finite forward orbit: every iterate of a
 -- position is in its orbit, and every member of the orbit is an iterate.
+-- The U case reads a witness off a true scan (evalU-witness) one way, and
+-- unfolds (evalU-unfold) along the semantics' witness the other way.
 --
 -- ⊢-valid uses the bridge on an arbitrary Statement lasso, toCountermodel on the
 -- lasso a countermodel reads off; together they give cmUnderivable.  With
@@ -113,6 +115,12 @@ module _ {St : Set} (read : St -> S.Instant) where
                (E.eval□-true loop A (stage n) e (O.posIter loop (stage n) k)
                              (O.iter∈orbit loop (stage n) k)))
 
+    evalAt-holds (A U B) n e with E.evalU-witness loop A B (stage n) e
+    ... | t , bt , at =
+      t , evalAt-holds B (t + n) (subst (EvalsTrue B) (sym (O.posIter-+ loop pos0 t n)) bt)
+        , (λ j lt -> evalAt-holds A (j + n)
+                       (subst (EvalsTrue A) (sym (O.posIter-+ loop pos0 j n)) (at j lt)))
+
     holds-evalAt (var x) n h = subst (λ i -> i x ≡ true) (interpretAgree n) h
 
     holds-evalAt ⊤ n h = refl
@@ -137,6 +145,26 @@ module _ {St : Set} (read : St -> S.Instant) where
       ∨ᵇ-introʳ (E.evalAt loop A (stage n)) (E.evalAt loop B (stage n)) (holds-evalAt B n hb)
 
     holds-evalAt (○ A) n h = holds-evalAt A (suc n) h
+
+    holds-evalAt (A U B) n (k , hb , ha) = holdsU k n hb ha
+      where
+        -- B is k instants on: unfold k times, moving the stage on by one
+        -- each time
+        holdsU : (k n : Nat) -> S.interpret L , k + n ⊨ B
+              -> ((j : Nat) -> j <ⁿ k ≡ true -> S.interpret L , j + n ⊨ A)
+              -> EvalsTrue (A U B) (stage n)
+        holdsU zero    n hb ha =
+          trans (E.evalU-unfold loop A B (stage n))
+                (∨ᵇ-introˡ (E.evalAt loop B (stage n)) _ (holds-evalAt B n hb))
+        holdsU (suc k) n hb ha =
+          trans (E.evalU-unfold loop A B (stage n))
+                (∨ᵇ-introʳ (E.evalAt loop B (stage n)) _
+                   (∧ᵇ-intro (E.evalAt loop A (stage n)) _
+                      (holds-evalAt A n (ha zero refl))
+                      (holdsU k (suc n)
+                         (subst (λ i -> S.interpret L , i ⊨ B) (sym (+-suc k n)) hb)
+                         (λ j lt -> subst (λ i -> S.interpret L , i ⊨ A) (sym (+-suc j n))
+                                          (ha (suc j) lt)))))
 
     holds-evalAt (□ A) n h =
       E.eval□-intro loop A (stage n)

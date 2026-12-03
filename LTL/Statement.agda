@@ -40,11 +40,13 @@ module LTL.Statement where
     _∨_ : Formula -> Formula -> Formula
     ○_  : Formula -> Formula
     □_  : Formula -> Formula
+    _U_ : Formula -> Formula -> Formula
 
   _⇔_ : Formula -> Formula -> Formula
   A ⇔ B = (A ⇒ B) ∧ (B ⇒ A)
 
   infix  30 ¬_ ○_ □_
+  infixr 25 _U_
   infixr 22 _∧_
   infixr 21 _∨_
   infixr 20 _⇒_
@@ -81,6 +83,7 @@ module LTL.Statement where
   evalSkel ρ (var x) = ρ (var x)
   evalSkel ρ (○ A)   = ρ (○ A)
   evalSkel ρ (□ A)   = ρ (□ A)
+  evalSkel ρ (A U B) = ρ (A U B)
 
   Tautology : Formula -> Set
   Tautology A = (ρ : Formula -> Bool) -> evalSkel ρ A ≡ true
@@ -91,6 +94,8 @@ module LTL.Statement where
     exp : {A : Formula} -> ⊢ □ A ⇒ A ∧ ○ A ∧ ○ □ A
     ind : {A : Formula} -> ⊢ □ (A ⇒ ○ A) ⇒ A ⇒ □ A
     lin : {A : Formula} -> ⊢ ○ ¬ A ⇔ ¬ ○ A
+    uexp : {A B : Formula} -> ⊢ A U B ⇔ B ∨ (A ∧ ○ (A U B))
+    uev  : {A B : Formula} -> ⊢ A U B ⇒ ¬ □ ¬ B
 
     mp : {A B : Formula} -> ⊢ A ⇒ B -> ⊢ A -> ⊢ B
     gen : {A : Formula} -> ⊢ A -> ⊢ □ A
@@ -147,6 +152,7 @@ module LTL.Statement where
   σ , n ⊨ A ∨ B = (σ , n ⊨ A) ⊎ (σ , n ⊨ B)
   σ , n ⊨ ○ A   = σ , suc n ⊨ A
   σ , n ⊨ □ A   = (k : Nat) -> σ , k + n ⊨ A
+  σ , n ⊨ A U B = Σ Nat (λ k -> (σ , k + n ⊨ B) × ((j : Nat) -> (j < k) ≡ true -> σ , j + n ⊨ A))
 
   Valid : Formula -> Set
   Valid f = (lasso : Lasso) -> (interpret lasso) , 0 ⊨ f

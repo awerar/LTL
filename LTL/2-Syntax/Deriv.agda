@@ -1,7 +1,8 @@
 {-# OPTIONS --safe --without-K --exact-split #-}
 
 -- LTL.2-Syntax.Deriv -- derivability ⊢ A: the five temporal axiom schemes of
--- the system L, modus ponens, generalisation, and the rule (PC), which stands
+-- the system L and the two of Until, (UExp) (unfolding) and (UEv) (A U B
+-- promises B), modus ponens, generalisation, and the rule (PC), which stands
 -- for all of propositional logic.  The datatype is LTL.Statement's, so the
 -- derivations decide builds are the ones the trusted statement talks about.
 --
@@ -24,7 +25,7 @@ import LTL.Statement as S
 -- connective, so  ⊢ □ A ⇒ A  is  ⊢ (□ A ⇒ A).
 
 open S public
-  using (⊢_; k□; k○; exp; ind; lin; mp; gen; pc)
+  using (⊢_; k□; k○; exp; ind; lin; uexp; uev; mp; gen; pc)
 
 ------------------------------------------------------------------------
 -- (PC) from the decidable test.

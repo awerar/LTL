@@ -6,7 +6,7 @@
 --
 -- The successors of v are not enumerated.  chi v implies, under ○, each
 -- literal a step from v demands of its successor (nextDemand, boxDemand,
--- LTL.5-States.Step) and each state instance; together these imply beta of
+-- untilDemand, LTL.5-States.Step) and each state instance; together these imply beta of
 -- the successors, a tautology (tautStep, LTL.5-States.Taut).  So the lemma
 -- is that one pc node put under ○, with its premises discharged by (K○)
 -- one at a time, and its size grows with sub P, not with the number of
@@ -59,24 +59,56 @@ module _ (v : Val) where
              (holdsIn v (□ A)) refl
              (filter-prop (boxDemanded v) boxes A m)
 
+    -- (T4): A U B holds while B fails, so ○ (A U B) by uPersist; (T5):
+    -- A U B fails while A holds, so ○ ¬ (A U B) by ¬uPersist.  The bit of
+    -- A U B at v says which.
+    untilBit : (A B : Formula) -> A U B ∈ sub P
+            -> (b : Bool) -> holdsIn v (A U B) ≡ b
+            -> b ∧ᵇ ¬ᵇ holdsIn v B ∨ᵇ ¬ᵇ b ∧ᵇ holdsIn v A ≡ true
+            -> ⊢ (chi v) ⇒ ○ (lit (A U B) b)
+    untilBit A B m true  e d =
+      combine (chiAt m true e)
+              (chiAt (sub-UR P m) false
+                     ([ ¬ᵇ-true (holdsIn v B) , (λ ()) ] (∨ᵇ-true _ _ d)))
+              uPersist
+    untilBit A B m false e d =
+      combine (chiAt m false e) (chiAt (sub-UL P m) true d) ¬uPersist
+
+    untilMet : ∀[ AB ∈ demandedUntils v ] ⊢ (chi v) ⇒ ○ (untilDemand v AB)
+    untilMet (A , B) m =
+      untilBit A B (untilSub (∈-filter⁻ (untilDemanded v) untils m))
+               (holdsIn v (A U B)) refl
+               (filter-prop (untilDemanded v) untils (A , B) m)
+
     -- The state condition holds at every instant.
-    instMet : ∀[ B ∈ boxes ] ⊢ (chi v) ⇒ ○ (stateInstance B)
-    instMet B m = liftP (○Gen □Elim)
+    instMet : ∀[ X ∈ stateInstances ] ⊢ (chi v) ⇒ ○ X
+    instMet X m = liftP (○Gen (instanceDerivable X m))
 
     -- Discharging the premises X of a chain under ○, one (K○) each.
-    peel : {Y : Set} (f : Y -> Formula) (ys : List Y) {Z : Formula}
-        -> (∀[ y ∈ ys ] ⊢ (chi v) ⇒ ○ (f y))
-        -> ⊢ (chi v) ⇒ ○ (⇒List (map f ys) Z) -> ⊢ (chi v) ⇒ ○ Z
-    peel f []       h d = d
-    peel f (y ∷ ys) h d =
-      peel f ys (λ z m -> h z (there m)) (combine d (h y here) k○)
+    peel : (Xs : List Formula) {Z : Formula}
+        -> (∀[ X ∈ Xs ] ⊢ (chi v) ⇒ ○ X)
+        -> ⊢ (chi v) ⇒ ○ (⇒List Xs Z) -> ⊢ (chi v) ⇒ ○ Z
+    peel []       h d = d
+    peel (X ∷ Xs) h d =
+      peel Xs (λ z m -> h z (there m)) (combine d (h X here) k○)
+
+    -- The same, for premises f y over a list ys.
+    peelMap : {Y : Set} (f : Y -> Formula) (ys : List Y) {Z : Formula}
+           -> (∀[ y ∈ ys ] ⊢ (chi v) ⇒ ○ (f y))
+           -> ⊢ (chi v) ⇒ ○ (⇒List (map f ys) Z) -> ⊢ (chi v) ⇒ ○ Z
+    peelMap f ys h = peel (map f ys) each
+      where
+        each : ∀[ X ∈ map f ys ] ⊢ (chi v) ⇒ ○ X
+        each X m with ∈-map⁻ f ys m
+        ... | y , my , refl = h y my
 
   ----------------------------------------------------------------------
   -- The step lemma
 
   stepLemma : ⊢ (chi v) ⇒ ○ (beta (outs allStates v))
   stepLemma =
-    peel (boxDemand v) (demandedBoxes v) boxMet
-      (peel (nextDemand v) nexts nextMet
-        (peel stateInstance boxes instMet
-          (liftP (○Gen (pcTaut (tautStep v))))))
+    peelMap (untilDemand v) (demandedUntils v) untilMet
+      (peelMap (boxDemand v) (demandedBoxes v) boxMet
+        (peelMap (nextDemand v) nexts nextMet
+          (peel stateInstances instMet
+            (liftP (○Gen (pcTaut (tautStep v)))))))

@@ -3,7 +3,7 @@
 -- LTL.9-Tests.Checks -- the computational checks of the core modules, by refl.
 --
 -- One section per module, in dependency order, with small example formulas
--- (benAri, ◇P, bnb, c5, ...), the states and lassos computed for them, and the
+-- (benAri, ◇P, bnb, c5, the Until targets uEv, uMono, uUnfold, uConv, ...), the states and lassos computed for them, and the
 -- answers of decide.  LTL.9-Tests.GraphExamples holds the checks of
 -- LTL.1-Lib.Graph and LTL.1-Lib.FairGraph.
 
@@ -281,6 +281,75 @@ c5-q : cmTrace c5 c5-cm cq 4 ≡ true ∷ false ∷ true ∷ true ∷ []
 c5-q = refl
 
 ------------------------------------------------------------------------
+-- Until
+--
+-- The targets of the thesis proposal: three valid formulas, which get
+-- derivations, and the invalid converse of the first, which gets a lasso.
+
+up uq ur : Formula
+up = var zero
+uq = var (suc zero)
+ur = var (suc (suc zero))
+
+-- p U q promises q (an instance of (UEv), but decided like any formula)
+uEv : Formula
+uEv = up U uq ⇒ ◇ uq
+
+-- U is monotone in its first argument
+uMono : Formula
+uMono = □ (up ⇒ ur) ⇒ up U uq ⇒ ur U uq
+
+-- the unfolding law (UExp)
+uUnfold : Formula
+uUnfold = up U uq ⇔ uq ∨ up ∧ ○ (up U uq)
+
+-- the converse of uEv: q may come without p before it
+uConv : Formula
+uConv = ◇ uq ⇒ up U uq
+
+-- The atoms of uEv are p U q, its arguments, and □ ¬ q; its one until is
+-- (p , q).
+
+atoms-uEv : atoms uEv ≡ up U uq ∷ up ∷ uq ∷ □ ¬ uq ∷ []
+atoms-uEv = refl
+
+untils-uEv : untils uEv ≡ (up , uq) ∷ []
+untils-uEv = refl
+
+-- Of the 16 rows over those atoms, the state instances  □ ¬ q ⇒ ¬ q ,
+-- q ⇒ p U q  and  p U q ⇒ p ∨ q  leave 8: two where q holds (p free), and
+-- six where it fails (□ ¬ q free, and p U q only with p).
+
+allStates-uEv : length (allStates uEv) ≡ 8
+allStates-uEv = refl
+
+decide-uEv : isProof (decide uEv) ≡ true
+decide-uEv = refl
+
+decide-uMono : isProof (decide uMono) ≡ true
+decide-uMono = refl
+
+decide-uUnfold : isProof (decide uUnfold) ≡ true
+decide-uUnfold = refl
+
+decide-uConv : isProof (decide uConv) ≡ false
+decide-uConv = refl
+
+uConv-cm : LassoCountermodel uConv
+uConv-cm = countermodelFrom (decide uConv) refl
+
+-- On the countermodel neither p nor q holds at time 0 and both at time 1,
+-- so p U q fails at time 0 and holds at time 1, while ◇ q holds at 0.
+
+uConv-trace : cmTrace uConv uConv-cm up 2
+            ∷ cmTrace uConv uConv-cm uq 2
+            ∷ cmTrace uConv uConv-cm (up U uq) 2
+            ∷ cmTrace uConv uConv-cm (◇ uq) 1
+            ∷ [] ≡ (false ∷ true ∷ []) ∷ (false ∷ true ∷ []) ∷ (false ∷ true ∷ [])
+                 ∷ (true ∷ []) ∷ []
+uConv-trace = refl
+
+------------------------------------------------------------------------
 -- LTL.Pretty
 
 -- The printer on a short derivation, the forward half of (Lin) at p, on the
@@ -299,6 +368,8 @@ pretty-sugar :
    ∷ showFormula (var 0 ∧ var 1 ∨ var 2 ⇒ ⊥)
    ∷ showFormula ((var 0 ∨ var 1) ∧ ¬ (var 2 ∧ ⊤))
    ∷ showFormulaRaw (◇ var 0)
+   ∷ showFormula (var 0 U var 1 ⇒ ◇ var 1)
+   ∷ showFormula ((var 0 U var 1) U ¬ (var 2 U var 0))
    ∷ [] ≡
      "□ p ⇒ p ∧ ○ p ∧ ○ □ p"
    ∷ "◇ p ∧ ◇ q ⇒ ◇ (p ∧ q)"
@@ -308,6 +379,8 @@ pretty-sugar :
    ∷ "p ∧ q ∨ r ⇒ ⊥"
    ∷ "(p ∨ q) ∧ ¬ (r ∧ ⊤)"
    ∷ "¬ □ ¬ p"
+   ∷ "p U q ⇒ ◇ q"
+   ∷ "(p U q) U ¬ (r U p)"
    ∷ []
 pretty-sugar = refl
 
@@ -318,10 +391,13 @@ pretty-countermodel = refl
 ------------------------------------------------------------------------
 -- LTL.8-Procedures.Correct
 
--- The Boolean answer of the DecisionProcedure: (S) is valid, ◇ p is not.
+-- The Boolean answer of the DecisionProcedure: (S) and uEv are valid,
+-- ◇ p and uConv are not.
 
 correct-answers :
   S.DecisionProcedure.decideValid decideCorrect (□ var 0 ⇒ var 0)
   ∷ S.DecisionProcedure.decideValid decideCorrect (◇ var 0)
-  ∷ [] ≡ true ∷ false ∷ []
+  ∷ S.DecisionProcedure.decideValid decideCorrect uEv
+  ∷ S.DecisionProcedure.decideValid decideCorrect uConv
+  ∷ [] ≡ true ∷ false ∷ true ∷ false ∷ []
 correct-answers = refl

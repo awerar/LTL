@@ -11,8 +11,9 @@
 -- Each is one pc node, with its premises discharged by modus ponens.
 -- closePC is state completeness relativised to Ust: a state containing P
 -- lies in Ust (LTL.5-States.Taut's tautClose), so refuting Ust block by
--- block refutes P.  Its premises are the state instances □ A ⇒ A, each
--- discharged by □Elim (mpChain), and the block refutations.
+-- block refutes P.  Its premises are the state instances, each discharged
+-- by its derivation (instanceDerivable, through mpChain), and the block
+-- refutations.
 
 open import LTL.2-Syntax.Formula using (Formula)
 
@@ -63,13 +64,14 @@ betaIntro ws m = pcTaut (taut⋁Intro (map chi ws) (∈-map⁺ chi m))
 RefutedBlock : Set
 RefutedBlock = Σ[ C ∈ List Val ] ⊢ ¬ (beta (C ∩ˡ Ust))
 
--- One modus ponens against □Elim per state instance, left to right: a
--- chain rather than a conjunction, so each premise costs one node.
+-- One modus ponens per premise of a chain, left to right, each against its
+-- derivation: a chain rather than a conjunction, so each premise costs one
+-- node.
 
-mpChain : (As : List Formula) {C : Formula}
-       -> ⊢ ⇒List (map stateInstance As) C -> ⊢ C
-mpChain []       d = d
-mpChain (A ∷ As) d = mpChain As (mp d □Elim)
+mpChain : (Xs : List Formula) {C : Formula}
+       -> (∀[ X ∈ Xs ] ⊢ X) -> ⊢ ⇒List Xs C -> ⊢ C
+mpChain []       h d = d
+mpChain (X ∷ Xs) h d = mpChain Xs (λ Y m -> h Y (there m)) (mp d (h X here))
 
 -- One modus ponens per block, against its refutation.
 
@@ -82,7 +84,8 @@ closePC : (bs : List RefutedBlock)
        -> (∀[ z ∈ Ust ] ∃[ b ∈ bs ] z ∈ fst b)
        -> ⊢ ¬ P
 closePC bs cover =
-  mpBlocks bs (mpChain boxes (pcTaut (tautClose (map fst bs) cover')))
+  mpBlocks bs (mpChain stateInstances instanceDerivable
+                       (pcTaut (tautClose (map fst bs) cover')))
   where
     cover' : ∀[ z ∈ Ust ] ∃[ C ∈ map fst bs ] z ∈ C
     cover' z m with cover z m

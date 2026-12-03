@@ -11,7 +11,7 @@
 --
 -- The central fact: ρ gives a valuation skelRow that reads every subformula
 -- of P as ρ does, and it is a state as soon as ρ reads the state instances
--- as true.  No valuation is enumerated: the reading IS the state.  If ρ
+-- (□ A ⇒ A, B ⇒ A U B, A U B ⇒ A ∨ B) as true.  No valuation is enumerated: the reading IS the state.  If ρ
 -- also meets what a step from v demands, skelRow is a successor of v
 -- (tautStep, the step lemma); if ρ makes P true, skelRow is in Ust, so it
 -- is in a refuted block (tautClose, the end of the derivation).
@@ -36,20 +36,18 @@ open import LTL.5-States.Closure P using (Ust; ustSeed)
 module _ (ρ : Formula -> Bool) where
 
   ----------------------------------------------------------------------
-  -- ρ meets the state condition at each B of As: it reads stateInstance B,
-  -- □ B ⇒ B, as true.  Not every reading does, since □ B and B are
-  -- independent atoms, so the instances are premises of the formula the pc
-  -- node proves; □Chain is ⇒Chain at them.
+  -- ρ meets the state condition: it reads every state instance as true.
+  -- Not every reading does, since □ B and B, or A U B and its arguments,
+  -- are independent atoms, so the instances are premises of the formula the
+  -- pc node proves; instanceChain is ⇒Chain at them.
 
-  ReadsAsState : List Formula -> Set
-  ReadsAsState As = ∀[ B ∈ As ] evalSkel ρ (stateInstance B) ≡ true
+  ReadsAsState : Set
+  ReadsAsState = ∀[ X ∈ stateInstances ] evalSkel ρ X ≡ true
 
-  □Chain : (As : List Formula) (C : Formula)
-        -> (ReadsAsState As -> evalSkel ρ C ≡ true)
-        -> evalSkel ρ (⇒List (map stateInstance As) C) ≡ true
-  □Chain As C h =
-    ⇒Chain ρ (map stateInstance As) C
-           (λ g -> h (λ B mB -> g (∈-map⁺ stateInstance mB)))
+  instanceChain : (C : Formula)
+               -> (ReadsAsState -> evalSkel ρ C ≡ true)
+               -> evalSkel ρ (⇒List stateInstances C) ≡ true
+  instanceChain C h = ⇒Chain ρ stateInstances C (λ g -> h (λ X mX -> g mX))
 
   ----------------------------------------------------------------------
   -- The valuation that ρ gives: P's own atoms read by ρ.  It reads every
@@ -73,29 +71,36 @@ module _ (ρ : Formula -> Bool) where
       (litsRead ρ v (atomIsAtom P) (λ k -> ⋀ProjTrue ρ (lits v) k e))
 
   ----------------------------------------------------------------------
-  -- skelRow is a state, given that ρ meets the state condition at the
-  -- arguments of □.
+  -- skelRow is a state, given that ρ meets the state condition: each state
+  -- instance is built from subformulas of P, which skelRow reads as ρ does.
 
-  skelRowIsState : ReadsAsState boxes -> ∀[ B ∈ boxes ] stateAt skelRow B ≡ true
-  skelRowIsState rs B mB =
-    trans (cong₂ _⇒ᵇ_ (rowOf-reads ρ P (□ B) m□)
-                      (rowOf-reads ρ P B (sub-□ P m□)))
-          (rs B mB)
-    where
-      m□ : □ B ∈ sub P
-      m□ = boxSub mB
+  instanceReads : ∀[ X ∈ stateInstances ] holdsIn skelRow X ≡ evalSkel ρ X
+  instanceReads X m with instanceKind m
+  ... | ofBox A mA =
+    cong₂ _⇒ᵇ_ (rowOf-reads ρ P (□ A) (boxSub mA))
+               (rowOf-reads ρ P A (sub-□ P (boxSub mA)))
+  ... | ofUntilNow A B mU =
+    cong₂ _⇒ᵇ_ (rowOf-reads ρ P B (sub-UR P (untilSub mU)))
+               (rowOf-reads ρ P (A U B) (untilSub mU))
+  ... | ofUntilLocal A B mU =
+    cong₂ _⇒ᵇ_ (rowOf-reads ρ P (A U B) (untilSub mU))
+               (cong₂ _∨ᵇ_ (rowOf-reads ρ P A (sub-UL P (untilSub mU)))
+                           (rowOf-reads ρ P B (sub-UR P (untilSub mU))))
 
-  skelRow∈allStates : ReadsAsState boxes -> skelRow ∈ allStates
+  skelRowIsState : ReadsAsState -> ∀[ X ∈ stateInstances ] holdsIn skelRow X ≡ true
+  skelRowIsState rs X m = trans (instanceReads X m) (rs X m)
+
+  skelRow∈allStates : ReadsAsState -> skelRow ∈ allStates
   skelRow∈allStates rs =
     ∈-filter⁺ isState (rows (atoms P))
               (rows-complete (atoms P) skelRow)
-              (all-intro (stateAt skelRow) boxes (skelRowIsState rs))
+              (all-intro (holdsIn skelRow) stateInstances (skelRowIsState rs))
 
   ----------------------------------------------------------------------
   -- skelRow meets the demands of a step from v (LTL.5-States.Step), so it is
   -- a successor of v: (T1) by the bit nextDemand fixes, (T2) and (T3) by the
-  -- bit boxDemand fixes where the condition applies, and at once where it
-  -- does not.
+  -- bit boxDemand fixes and (T4) and (T5) by the bit untilDemand fixes, where
+  -- the condition applies, and at once where it does not.
 
   reads : ∀[ A ∈ sub P ] holdsIn skelRow A ≡ evalSkel ρ A
   reads = rowOf-reads ρ P
@@ -103,6 +108,7 @@ module _ (ρ : Formula -> Bool) where
   module _ (v : Val)
            (hn : ∀ⁱ[ X ∈ map (nextDemand v) nexts ] evalSkel ρ X ≡ true)
            (hb : ∀ⁱ[ X ∈ map (boxDemand v) (demandedBoxes v) ] evalSkel ρ X ≡ true)
+           (hu : ∀ⁱ[ X ∈ map (untilDemand v) (demandedUntils v) ] evalSkel ρ X ≡ true)
            where
 
     private
@@ -113,6 +119,14 @@ module _ (ρ : Formula -> Bool) where
               (litBit ρ (□ A) (holdsIn v (□ A))
                       (hb (∈-map⁺ (boxDemand v)
                                   (∈-filter⁺ (boxDemanded v) boxes m dem))))
+
+      untilRead : (A B : Formula) -> (A , B) ∈ untils -> untilDemanded v (A , B) ≡ true
+               -> holdsIn skelRow (A U B) ≡ holdsIn v (A U B)
+      untilRead A B m dem =
+        trans (reads (A U B) (untilSub m))
+              (litBit ρ (A U B) (holdsIn v (A U B))
+                      (hu (∈-map⁺ (untilDemand v)
+                                  (∈-filter⁺ (untilDemanded v) untils m dem))))
 
       t1 : ∀[ B ∈ nexts ] holdsIn v (○ B) ⇔ᵇ holdsIn skelRow B ≡ true
       t1 B m =
@@ -137,13 +151,34 @@ module _ (ρ : Formula -> Bool) where
         cong ¬ᵇ_ (trans (boxRead A m (∨ᵇ-introʳ (holdsIn v (□ A)) (holdsIn v A) ea))
                         e)
 
+      t4 : ∀[ AB ∈ untils ] t4At v skelRow AB ≡ true
+      t4 (A , B) m with holdsIn v (A U B) in e | holdsIn v B in eb
+      ... | false | _     = refl
+      ... | true  | true  = refl
+      ... | true  | false =
+        trans (untilRead A B m
+                 (∨ᵇ-introˡ _ _ (∧ᵇ-intro (holdsIn v (A U B)) (¬ᵇ holdsIn v B)
+                                          e (cong ¬ᵇ_ eb))))
+              e
+
+      t5 : ∀[ AB ∈ untils ] t5At v skelRow AB ≡ true
+      t5 (A , B) m with holdsIn v (A U B) in e | holdsIn v A in ea
+      ... | true  | _     = refl
+      ... | false | false = refl
+      ... | false | true  =
+        cong ¬ᵇ_ (trans (untilRead A B m
+                           (∨ᵇ-introʳ (holdsIn v (A U B) ∧ᵇ ¬ᵇ holdsIn v B) _
+                                      (∧ᵇ-intro (¬ᵇ holdsIn v (A U B)) (holdsIn v A)
+                                                (cong ¬ᵇ_ e) ea)))
+                        e)
+
     stepSkel : step v skelRow ≡ true
     stepSkel =
-      ∧ᵇ-intro (t1All v skelRow) (t2All v skelRow ∧ᵇ t3All v skelRow)
-        (all-intro (t1At v skelRow) nexts t1)
-        (∧ᵇ-intro (t2All v skelRow) (t3All v skelRow)
-                  (all-intro (t2At v skelRow) boxes t2)
-                  (all-intro (t3At v skelRow) boxes t3))
+      ∧ᵇ-intro (t1All v skelRow) _ (all-intro (t1At v skelRow) nexts t1)
+      (∧ᵇ-intro (t2All v skelRow) _ (all-intro (t2At v skelRow) boxes t2)
+      (∧ᵇ-intro (t3All v skelRow) _ (all-intro (t3At v skelRow) boxes t3)
+      (∧ᵇ-intro (t4All v skelRow) _ (all-intro (t4At v skelRow) untils t4)
+                (all-intro (t5At v skelRow) untils t5))))
 
 ------------------------------------------------------------------------
 -- The step tautology: the state instances and the demands of a step from v
@@ -152,20 +187,22 @@ module _ (ρ : Formula -> Bool) where
 
 stepFormula : Val -> Formula
 stepFormula v =
-  ⇒List (map stateInstance boxes)
+  ⇒List stateInstances
     (⇒List (map (nextDemand v) nexts)
       (⇒List (map (boxDemand v) (demandedBoxes v))
-        (beta (outs allStates v))))
+        (⇒List (map (untilDemand v) (demandedUntils v))
+          (beta (outs allStates v)))))
 
 tautStep : (v : Val) -> isTaut (stepFormula v) ≡ true
 tautStep v =
   isTaut-complete (stepFormula v) λ ρ ->
-    □Chain ρ boxes _ λ rs ->
+    instanceChain ρ _ λ rs ->
     ⇒Chain ρ (map (nextDemand v) nexts) _ λ hn ->
     ⇒Chain ρ (map (boxDemand v) (demandedBoxes v)) _ λ hb ->
+    ⇒Chain ρ (map (untilDemand v) (demandedUntils v)) _ λ hu ->
     ⋁True ρ (map chi (outs allStates v))
           (∈-map⁺ chi (∈-outs⁺ allStates v (skelRow∈allStates ρ rs)
-                                           (stepSkel ρ v hn hb)))
+                                           (stepSkel ρ v hn hb hu)))
           (chiTrue ρ)
 
 ------------------------------------------------------------------------
@@ -176,14 +213,14 @@ tautStep v =
 
 closeFormula : List (List Val) -> Formula
 closeFormula Cs =
-  ⇒List (map stateInstance boxes)
+  ⇒List stateInstances
     (⇒List (map (λ C -> ¬ beta (C ∩ˡ Ust)) Cs) (¬ P))
 
 tautClose : (Cs : List (List Val)) -> (∀[ z ∈ Ust ] ∃[ C ∈ Cs ] z ∈ C)
          -> isTaut (closeFormula Cs) ≡ true
 tautClose Cs cover =
   isTaut-complete (closeFormula Cs) λ ρ ->
-    □Chain ρ boxes _ λ rs ->
+    instanceChain ρ _ λ rs ->
     ⇒Chain ρ (map (λ C -> ¬ beta (C ∩ˡ Ust)) Cs) (¬ P) λ hc ->
     cong ¬ᵇ_ (refuteTrue (evalSkel ρ P) λ eP ->
       inBlock ρ hc (skelRow ρ)

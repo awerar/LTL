@@ -30,10 +30,11 @@ derivation or a certified finite lasso countermodel.
   (`Examples`, `Lecture`) are slow; the core proof
   modules should stay fast.
 - Language: `var n`, `⊤`, `⊥`, `¬ A`, `A ⇒ B`, `A ∧ B`, `A ∨ B`, `○ A`
-  (next), `□ A` (always). `A ⇔ B` and `◇ A` are abbreviations
+  (next), `□ A` (always), `A U B` (until, `infixr 25`). `A ⇔ B` and `◇ A`
+  are abbreviations
   (`LTL/2-Syntax/Formula.agda`, with `⋀`/`⋁` over lists). Implication is `⇒` because Agda
-  reserves `→`. Lemma names use the same symbols (`⇒Trans`, `□Elim`, `k□`).
-  **Until is not implemented** (it is the thesis goal).
+  reserves `→`. Lemma names use the same symbols (`⇒Trans`, `□Elim`, `k□`,
+  `uPersist`).
 - Prelude notation follows Agda's standard library: `x ≡ y` (`sym`, `trans`,
   `cong`, `subst`), `A ⊎ B` (`inl`/`inr`; case analysis `[ f , g ] x`, with
   lambda branches parenthesised), `Σ[ x ∈ A ] B` and `A × B` (both built with
@@ -62,7 +63,7 @@ derivation or a certified finite lasso countermodel.
   `wanted`, `missing`, `∈ᵛ`); facts about it read `p x ≡ true`. A **set** is
   `Subset A`, a record wrapping a test so that it cannot be applied: what a
   statement ranges over or combines as a whole (pools, `Apart x`, `Seeds`,
-  the fairness sets `fs`/`evPred A`, `States`), asked only `x ∈ˢ E` /
+  the fairness sets `fs`/`evPred e`, `States`), asked only `x ∈ˢ E` /
   `x ∉ˢ E`. They meet explicitly: `⟦ p ⟧` is the set a test carves out,
   `test E` the test deciding membership (to pass a set to `any`). By eta
   `x ∈ˢ ⟦ p ⟧` is `p x ≡ true`, so proofs convert for free; where a proof
@@ -74,7 +75,8 @@ derivation or a certified finite lasso countermodel.
   set.
   Boolean-valued operators carry a superscript naming their domain:
   connectives `∧ᵇ ∨ᵇ ¬ᵇ ⇒ᵇ ⇔ᵇ ≢ᵇ` on Bool (the plain symbols are the LTL
-  connectives); tests `n ≡ⁿ m`, `n ≤ⁿ m` on Nat, `v ≡ᵛ w`, `v ≢ᵛ w`,
+  connectives); tests `n ≡ⁿ m`, `n ≤ⁿ m`, `n <ⁿ m` (the builtin `<` that
+  `Statement`'s Until clause uses) on Nat, `v ≡ᵛ w`, `v ≢ᵛ w`,
   `v ∈ᵛ us` on nodes (`LTL/1-Lib/DecEq.agda`, re-exported by `Nodes`; valuations
   at the instance `valEq` made in `LTL/5-States/Valuation.agda`), `A ≡ᶠ B` on formulas (all `infix 4.5`,
   so `v ∈ᵛ us ≡ true` needs no parentheses). Lemmas about a symbol use the
@@ -169,7 +171,7 @@ derivation or a certified finite lasso countermodel.
   checkpoints, or the lemma/theorem numbering of `m4.tex`/`m5.tex`; no history
   ("used to", "now", "before …"), which belongs in git. The labels of axioms,
   rules and conditions — (L0)–(L7), (D1)–(D6),
-  (T1)–(T3), (R1), (Ind), (Lin), (Exp), (PC) — are the code's own
+  (T1)–(T5), (R1), (Ind), (Lin), (Exp), (UExp), (UEv), (PC) — are the code's own
   vocabulary and stay.
 - Computational `refl` checks go in `LTL/9-Tests/Checks.agda` (one section per module)
   or `LTL/9-Tests/GraphExamples.agda`, not in the proof modules.
@@ -202,7 +204,8 @@ module name). Folder names never equal a module name.
    `<`, `nth`, Boolean connectives (`¬ᵇ ⇒ᵇ ∧ᵇ ∨ᵇ` are `Statement`'s) and all Boolean lemmas, `refuteTrue`, and
    membership in both directions for `++`, `map`, `filter`, `any`, `all`).
    Generic set layer, used by the graph layer at
-   any node type: `ListTests` (Boolean tests over lists, what the searches
+   any node type: `ListTests` (Boolean tests over lists, `untilList` (Until
+   over a list, what `evalAt` scans an orbit with), what the searches
    run on: `≤`, `decideAll`, `decideAny`, a shrinking filter, the `null`
    lemmas); `Subsets` (sets with Boolean membership, kept apart from tests:
    the record `Subset A` with `⟦_⟧`/`test`, `∈ˢ ∉ˢ ⊆ˢ`, `∀[ x ∈ˢ E ]`, the
@@ -236,12 +239,12 @@ module name). Folder names never equal a module name.
    inside the P-modules their names read `Reaches ws`, `Cert fs ws`, and
    outside they take P first, `Cert (¬ Q) fs ws`.
 2. **Syntax and proof system** (`2-Syntax/`) — `Formula` (`Statement`'s datatype,
-   abbreviations (with `lit`, `⋀`/`⋁`), decidable `≡ᶠ` (by recursion on the
-   left formula, reading the right one through its parts `tag`, `varArg`,
-   `leftArg`, `rightArg`, so one clause per constructor), the subformula list `sub`); `Skel` (the propositional skeleton: `Statement`'s
+   abbreviations (with `lit`, `⋀`/`⋁`), decidable `≡ᶠ` (equality of the
+   formulas' codes as trees, `encode`, injective by `decode-encode`, so only
+   those two match on every constructor), the subformula list `sub`); `Skel` (the propositional skeleton: `Statement`'s
    `evalSkel` is the one propositional evaluation, of a reading ρ of the atoms;
    rows `Row As` (one bit per member of `As`, constructors `∅` and `_▸_`), `readingOf`,
-   `rowOf`, `lits` (each atom signed by its bit; `chi` is their `⋀`), the truth table `rows`; `nub`, `atoms`, `□Arg`/`○Arg` (the A with X = □ A, resp. ○ A, by pattern matching);
+   `rowOf`, `lits` (each atom signed by its bit; `chi` is their `⋀`), the truth table `rows`; `nub`, `atoms` (the var, ○, □ and U subformulas), `□Arg`/`○Arg`/`UArg` (the A with X = □ A, resp. ○ A, and the pair (A , B) with X = A U B, by pattern matching);
    `evalSkel-cong` (readings agreeing on the atoms agree on `sub P`),
    `evalSkel-agree` (a compositional reading is its own `evalSkel`); `isTaut` for (PC),
    equivalent to `Tautology` by `isTaut-sound`/`isTaut-complete`; schemes:
@@ -250,7 +253,8 @@ module name). Folder names never equal a module name.
    (how `evalSkel` reads `⋁`, `⋀`, literals and implication chains `⇒List`,
    under any reading ρ; `litsRead`; `taut⋁Intro`/`taut⋁Elim`, the tautologies
    behind ⋁ introduction and (L5); the Boolean side of every pc node);
-   `Deriv` (re-exports `Statement`'s `data ⊢_`: the five temporal axioms,
+   `Deriv` (re-exports `Statement`'s `data ⊢_`: the five temporal axioms and
+   the two of Until, (UExp) `uexp` and (UEv) `uev`,
    `mp`, `gen`, and `pc`, the only propositional rule, whose side condition `Tautology` `pcTaut` meets via `isTaut`,
    `pcScheme` at an instance of a scheme checked by refl, and
    `tautologyHolds` reads back).
@@ -258,35 +262,46 @@ module name). Folder names never equal a module name.
    propositional rules the proof uses, each one pc node at a scheme over
    `a b c d` closed by modus ponens: `⇒Trans` (L1), `combine`, `¬Elim` (L7),
    `dne`, `refute`, `¬Intro`, `modusTollens`, `∧Fst`/`∧Snd`/`∧Intro`, `liftP`); `Temporal` (D1–D6 as the proof uses them, `lit○`, `○∧Intro`,
-   `indRule`, `expConv`, and `¬□Persist`, the derivation of (T3)).
+   `indRule`, `expConv`, and `¬□Persist`, the derivation of (T3); for Until
+   the halves `uexpFwd`/`uexpBwd` of (UExp), the state instances `uNow`,
+   `uLocal`, and `uPersist`/`¬uPersist`, the derivations of (T4)/(T5)).
 4. **Semantics on lassos** (`4-Semantics/`) — `Orbit` (positions `(s , rest)`,
    `nextPos`, forward orbits; parameterised by the state type, mirroring
    `Statement`'s `Position`/`step`); `OrbitEval` (Boolean `evalAt` at positions,
-   □ over the forward orbit, and its soundness; any state type, read by `read`).
+   □ over the forward orbit, U as `untilList` (`ListTests`) scanning it in
+   order, `evalU-unfold` and `evalU-witness`, and soundness; any state type,
+   read by `read`).
 5. **States and transitions (m4 §2)** (`5-States/`) — `Common`
    (the formula-independent base of the
-   P-modules: only re-exports `Temporal`, `SkelLemmas`, `ListTests`, `Subsets` and `Exhaustible`); P-modules `Valuation` (the valuations `Val = Row (atoms P)`, so a
+   P-modules: re-exports `Temporal`, `SkelLemmas`, `ListTests`, `Subsets` and
+   `Exhaustible`, and defines the two kinds of eventuality, `data Eventuality`
+   with `ev□ A` (¬ □ A) and `evU A B` (A U B)); P-modules `Valuation` (the valuations `Val = Row (atoms P)`, so a
    valuation's type names its formula; `holdsIn v = evalSkel (readingOf v)`,
    what v makes true; `valEq`, and `Nodes` at `valEq` and
    `Orbit` at `Val`, re-exported); `State` (a valuation is a row of bits over
-   `atoms P`, read by `holdsIn`, so it respects ¬ and ⇒ by construction and
-   one condition makes it a state, the state condition: v makes each
-   `stateInstance A` (`□ A ⇒ A`, for A in `boxes`) true, `stateAt v A`;
+   `atoms P`, read by `holdsIn`, so it respects the connectives by construction and
+   one condition makes it a state, the state condition: v makes every
+   member of `stateInstances` true (`□ A ⇒ A` for A in `boxes`,
+   `B ⇒ A U B` and `A U B ⇒ A ∨ B` for (A , B) in `untils`; `InstanceKind`
+   says which, `instanceDerivable` derives each);
    `isState`, `States = ⟦ isState ⟧` the set of states and `inStates-at` the
    condition read off a member;
-   `boxes` and `nexts` (the arguments of □ and ○), `allStates`, `chi` (a literal per atom), `beta`); `Step` (`step` as
-   T1–T3 over `nexts` and `boxes`, what a step from v demands of its
-   successor as literals (`nextDemand`, `boxDemand` over `demandedBoxes`),
-   and `carry` (T2));
+   `boxes`, `nexts` and `untils` (the arguments of □, ○ and U), `allStates`, `chi` (a literal per atom), `beta`); `Step` (`step` as
+   T1–T5, over `nexts`, `boxes` and `untils`, what a step from v demands of its
+   successor as literals (`nextDemand`, `boxDemand` over `demandedBoxes`,
+   `untilDemand` over `demandedUntils`), and `carry` (T2));
    `StateGraph` (`Graph` and `FairGraph` at `step`, re-exported: the successors
    of v inside us are `outs us v`, a successor-free state is `Sink us v`, walks
    are `Trail v zs w`);
    `Eventuality` (everything about eventualities, and its header says what one
-   is: ¬ □ A, i.e. ◇ ¬ A, one per A in `boxes`; `Pending v A` (□ A fails at v)
-   and `Fulfilled v A` (A fails at v); `persist` (T3) and `trailPersist` along
+   is: ¬ □ A, one per A in `boxes`, or A U B, one per (A , B) in `untils`,
+   listed in `eventualities`, with `Indexed e` the membership behind e;
+   the tests `pending e v` (□ A fails, resp. A U B holds) and
+   `fulfilled e v` (A fails, resp. B holds); `persist` ((T3), resp.
+   (T4)) and `trailPersist` along
    a walk; the fairness sets `evPred`/`evPreds` ("not pending, or fulfilled")
    with their two readings, `evWitness` (inside: fulfilled, for the lasso)
-   and `evMiss` (outside: pending and A holding, for the block case));
+   and `evMiss` (outside: pending and unfulfilled, for the block case));
    `Taut` (Boolean facts about chi/beta under any reading ρ, the side conditions
    of the pc nodes: `skelRow`, `stepSkel` (skelRow meets a step's demands,
    so it is a successor), `chiReads`, `tautProj`, `tautStep`, `tautClose`);
@@ -314,12 +329,15 @@ module name). Folder names never equal a module name.
    `lassoLoop`, `lassoRest` and `startValid`; and `OrbitEval` at `Val`, giving
    `evalAt` and `eval`);
    `Hintikka` (`globalFulfil`, Lemma 5.4, and Hintikka's lemma, all over one
-   `Circuit evPreds Ust r`).
+   `Circuit evPreds Ust r`; its U case unfolds, by induction on the iterate
+   where B comes, resp. along the finite scan, with (T4) and (T5)).
 7. **SCC certificates** (`7-SCC/`, m5, P-modules applying `FairGraph`'s
    theorem to the state graph): `SccExtract` (`certRefutesP`: a certificate
    refutes P, by `certBlocks` with the hypothesis `Refuted ws` and each removed
    component refuted once as a whole (`BlockRef`), then `closePC`; its two cases
-   `extractR1`/`sinkBlock`, a sink, and `extractBlock`), `SccSeed` (`ustSeedTo`: every state of `Ust` is `Seeded`, reached from
+   `extractR1`/`sinkBlock`, a sink, and `extractBlock`, a block where every
+   state implies some X and ¬ □ X: X = A for ¬ □ A, X = ¬ B for A U B by
+   (UEv)), `SccSeed` (`ustSeedTo`: every state of `Ust` is `Seeded`, reached from
    one containing `P`).
 8. **Decision procedure** (`8-Procedures/`) — `Answer`
    (`LassoCountermodel`, `isProof` with `proofFrom` and `countermodelFrom`:
@@ -371,16 +389,22 @@ which writes the same ledger. After a refactor, `/rereview`
   `Statement.DecisionProcedure`.
 - `statement` (`LTL/Main.agda`) — all of `Statement`'s obligations.
 
-## Adding Until (expected touch points)
+## How Until is handled
 
-`Statement` (the constructor and its `⊨` clause; the user must make that change)
-→ `Formula` (with `sub`) → `Deriv` → `State`/`Step` → `Eventuality`
-→ `OrbitEval`/`Correct`/`Hintikka`.
+`Statement` gives `A U B` its `⊨` clause (some k with B at k and A before)
+and two axioms: (UExp) `A U B ⇔ B ∨ (A ∧ ○ (A U B))` and (UEv)
+`A U B ⇒ ◇ B`, which makes Until the least solution of its unfolding. The
+rest mirrors □:
 
-`boxes` has two roles, which Until pulls apart. It indexes the conditions of
-□ itself, the state condition and (T2) (`isState`, `step`, `carry`, `CompletePC`), which
-Until leaves alone. It also indexes the eventualities ¬ □ A (`Pending`,
-`Fulfilled`, `persist` from (T3), `evPreds`, all in `Eventuality`), to which
-A U B adds a second kind: pending where A U B holds, fulfilled where B holds.
-The eventualities are read by `circuitFair` (`Lasso`), `globalFulfil`
-(`Hintikka`) and `blockStep`/`extractBlock` (`SccExtract`).
+- `A U B` is an atom of the skeleton, and a state carries a bit for it. The
+  one-instant parts of (UExp) are state instances (`B ⇒ A U B`,
+  `A U B ⇒ A ∨ B`), its ○ parts the transitions (T4) and (T5).
+- `A U B` is a second kind of eventuality (`evU`), pending where it holds and
+  fulfilled where B does, with fairness set `¬ (A U B) ∨ B`. (T4) is its
+  persistence, as (T3) is for ¬ □ A.
+- A block where it stays pending is refuted by the same `extractBlock` as
+  for □, with X = ¬ B: the invariant implies □ ¬ B by (Ind), and A U B
+  implies ¬ □ ¬ B by (UEv).
+- On a lasso, `evalAt (A U B)` scans the orbit in order; `evalU-unfold` is
+  (UExp) there, and Hintikka's U case and `Correct`'s bridge unfold along
+  it.

@@ -125,6 +125,39 @@ length-≤0-∈ []       l  ()
 length-≤0-∈ (y ∷ ys) () m
 
 ------------------------------------------------------------------------
+-- Until over a list: some member passes q, and every member before it
+-- passes p.  The scan reads the head first, so on the list of positions of
+-- a run it is the Boolean value of Until there (LTL.4-Semantics.OrbitEval).
+
+untilList : (A -> Bool) -> (A -> Bool) -> List A -> Bool
+untilList p q []       = false
+untilList p q (x ∷ xs) = q x ∨ᵇ p x ∧ᵇ untilList p q xs
+
+-- Scanning two lists in turn: the first passes, or all of it passes p and
+-- the second passes.
+untilList-++ : (p q : A -> Bool) (xs ys : List A)
+            -> untilList p q (xs ++ ys) ≡ untilList p q xs ∨ᵇ all p xs ∧ᵇ untilList p q ys
+untilList-++ p q []       ys = refl
+untilList-++ p q (x ∷ xs) ys with q x | p x
+... | true  | _     = refl
+... | false | false = refl
+... | false | true  = untilList-++ p q xs ys
+
+-- So a list scanned twice is the list scanned once.
+untilList-twice : (p q : A -> Bool) (xs : List A)
+               -> untilList p q (xs ++ xs) ≡ untilList p q xs
+untilList-twice p q xs =
+  trans (untilList-++ p q xs xs) (∨ᵇ-absorb (untilList p q xs) (all p xs))
+
+-- A true scan has a member that passes q.
+untilList-true⁻ : (p q : A -> Bool) (xs : List A)
+               -> untilList p q xs ≡ true -> ∃[ x ∈ xs ] q x ≡ true
+untilList-true⁻ p q []       ()
+untilList-true⁻ p q (x ∷ xs) e with q x in eq
+... | true  = x , here , eq
+... | false = there-∃ (untilList-true⁻ p q xs (∧ᵇ-trueʳ (p x) _ e))
+
+------------------------------------------------------------------------
 -- null
 
 null-∈ : (xs : List A) {x : A}

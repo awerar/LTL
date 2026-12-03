@@ -28,6 +28,7 @@
 \newcommand{\Next}{\mathop{\bigcirc}}
 \newcommand{\Always}{\mathop{\square}}
 \newcommand{\Event}{\mathop{\lozenge}}
+\newcommand{\Until}{\mathbin{\mathsf{U}}}
 \newcommand{\Sub}{\mathrm{Sub}}
 \newcommand{\St}{\mathrm{St}}
 \newcommand{\Ust}{\mathrm{U}}
@@ -94,7 +95,7 @@ a theorem about finite graphs with no formula in it (Section~\ref{sec:graph}):
 a search through a graph either finds a cycle that meets every one of
 finitely many given vertex sets, or returns a finite record of why there is
 none.  In the middle, the graph is instantiated to the states of $\neg Q$ and
-the vertex sets to one set per subformula $\Always A$
+the vertex sets to one set per subformula $\Always A$ or $A\Until B$
 (Sections~\ref{sec:states} and~\ref{sec:evpred}).  At the top, the record is
 read as an induction that produces a derivation (Section~\ref{sec:refute}), and
 the cycle as a lasso on which $Q$ evaluates to false
@@ -107,8 +108,8 @@ never edited by the development.
 
 \paragraph{Formulas and derivations.}
 Formulas are built from variables $\mathtt{var}\,n$ and the constants $\top$,
-$\bot$ by $\neg$, $\to$ (written \agda{⇒} in Agda), $\wedge$, $\vee$, $\Next$
-and $\Always$.  The abbreviations are $A\leftrightarrow B:=(A\to B)\wedge(B\to
+$\bot$ by $\neg$, $\to$ (written \agda{⇒} in Agda), $\wedge$, $\vee$, $\Next$,
+$\Always$ and $\Until$ (until).  The abbreviations are $A\leftrightarrow B:=(A\to B)\wedge(B\to
 A)$ and $\Event A:=\neg\Always\neg A$.  The proof system \agda{⊢} has the
 temporal axioms
 \begin{align*}
@@ -116,14 +117,16 @@ temporal axioms
 \text{(K}\Next)\ \Next(A\to B)\to\Next A\to\Next B\\
 &\text{(Exp)}\ \Always A\to A\wedge\Next A\wedge\Next\Always A &&
 \text{(Lin)}\ \Next\neg A\leftrightarrow\neg\Next A\\
-&\text{(Ind)}\ \Always(A\to\Next A)\to A\to\Always A
+&\text{(Ind)}\ \Always(A\to\Next A)\to A\to\Always A &&
+\text{(UEv)}\ A\Until B\to\Event B\\
+&\text{(UExp)}\ A\Until B\leftrightarrow B\vee(A\wedge\Next(A\Until B))
 \end{align*}
 the rules modus ponens and generalisation ($\proves A$ gives
 $\proves\Always A$), and one more rule, (PC), which stands for all of
 propositional logic: $\proves A$ whenever $A$ is a
 \emph{tautology of its propositional skeleton}.  To state this, a
 \emph{reading} $\rho$ assigns a truth value to every atom ---
-every formula of the form $\mathtt{var}\,n$, $\Next A$ or $\Always A$ --- and
+every formula of the form $\mathtt{var}\,n$, $\Next A$, $\Always A$ or $A\Until B$ --- and
 \agda{evalSkel}\,$\rho$ extends it by the truth tables of the connectives.
 \agda{Tautology}\,$A$ says $\agda{evalSkel}\,\rho\,A=\mathrm{true}$ for every
 $\rho$.  So $\Always p\to\Always p$ is a tautology but $\Always p\to p$ is not:
@@ -215,16 +218,22 @@ a formula at a position: variables by \agda{read}, the connectives by truth
 tables, $\Next A$ at \agda{nextPos}, and
 \[
   \agda{evalAt}\,(\Always A)\,\mathit{pos} = \textstyle\bigwedge_{q\in
-  \agda{orbit}\,\mathit{pos}}\agda{evalAt}\,A\,q .
+  \agda{orbit}\,\mathit{pos}}\agda{evalAt}\,A\,q ,
 \]
-The recursion is structural, so \agda{evalAt} is total.  \agda{sound} shows by
+while $\agda{evalAt}\,(A\Until B)\,\mathit{pos}$ scans the orbit in order for a
+position where $B$ holds with $A$ at every one before it (\agda{untilList}).
+The recursion is structural, so \agda{evalAt} is total.  The scan unfolds
+like Until itself (\agda{evalU-unfold}): past the end of a stretch the orbit of
+the successor is the cycle twice, and scanning a list twice gives the same
+answer as scanning it once.  \agda{sound} shows by
 induction on derivations that a derivable formula evaluates to true at every
 position.  (K$\Next$) and (Lin) hold because
 \agda{evalAt} commutes with $\Next$ by definition; (K$\Always$) is pointwise on
 one orbit; (Exp) uses that the orbit contains the position, its successor and
 the successor's orbit.  (Ind) is the one with content: $A$ is pushed along
 \agda{posIter} by induction on the number of steps, and \agda{orbit-all}
-covers the orbit.  (PC) holds because \agda{evalAt} at a position \emph{is}
+covers the orbit.  (UExp) is \agda{evalU-unfold}, and (UEv) holds because a
+true scan meets $B$ on the orbit.  (PC) holds because \agda{evalAt} at a position \emph{is}
 a reading of the atoms that respects the connectives, so a tautology is true
 under it (\agda{tautologyHolds}).
 
@@ -262,7 +271,7 @@ a model of $P$.  The modules of layers 5--7 take $P$ as a module parameter.
 
 \paragraph{Valuations} (\texttt{2-Syntax/Skel}, \texttt{5-States/Valuation}).
 The \emph{atoms} of $P$ (\agda{atoms}) are its subformulas of the forms
-$\mathtt{var}\,n$, $\Next A$, $\Always A$, each listed once.  A valuation is a
+$\mathtt{var}\,n$, $\Next A$, $\Always A$, $A\Until B$, each listed once.  A valuation is a
 row of bits, one per atom: $\agda{Val}=\agda{Row}\,(\agda{atoms}\,P)$.  A
 valuation $v$ is a reading of the atoms, so it gives every formula a truth
 value,
@@ -275,23 +284,32 @@ their truth tables, a valuation automatically respects the propositional
 connectives.
 
 \paragraph{States} (\texttt{5-States/State}).
-Let \agda{boxes} be the formulas $A$ with $\Always A$ an atom of $P$, and
-\agda{nexts} those with $\Next A$ an atom.  A valuation is a \emph{state}
-(\agda{isState}) if it meets the \emph{state condition}: for every $A$ in
-\agda{boxes}, $\Always A\in v$ implies $A\in v$, that is, $v$ makes the
-\emph{state instance} $\Always A\to A$ (\agda{stateInstance}) true
-(\agda{stateAt}).  It is the one condition a row of bits can fail, since the
-skeleton reads $\Always A$ and $A$ as unrelated atoms.
+Let \agda{boxes} be the formulas $A$ with $\Always A$ an atom of $P$,
+\agda{nexts} those with $\Next A$ an atom, and \agda{untils} the pairs
+$(A,B)$ with $A\Until B$ an atom.  A valuation is a \emph{state}
+(\agda{isState}) if it makes every \emph{state instance} true
+(\agda{stateInstances}):
+\[
+  \Always A\to A \ \ (A\in\agda{boxes}),\qquad
+  B\to A\Until B,\quad A\Until B\to A\vee B \ \ ((A,B)\in\agda{untils}).
+\]
+These are the parts of $\Always A\leftrightarrow A\wedge\Next\Always A$ and of
+(UExp) that speak of one instant only, and the only conditions a row of bits
+can fail, since the skeleton reads $\Always A$, $A\Until B$ and their arguments
+as unrelated atoms.  Each is derivable (\agda{instanceDerivable}).
 \agda{States} is the set of states, and \agda{allStates} the list of them
-(the rows over the atoms that pass the test).  The eventuality of $\Always A$
-is $\neg\Always A$, that is $\Diamond\neg A$: a promise that $A$ fails now or
-later.  A state sees only the present, so it records whether the promise is
-open and whether it is kept there: the eventuality is \emph{pending} at $v$ if
-$\Always A\notin v$ (\agda{Pending}) and \emph{fulfilled} at $w$ if
-$A\notin w$ (\agda{Fulfilled}).  The transitions pass an open promise on but
-never force it to be kept, so a cycle of states can put it off for ever with
-every step legal.  That is the one way a path of states can fail to be a
-model, and fairness is the check for it (\texttt{5-States/Eventuality}).
+(the rows over the atoms that pass the test).
+
+An \emph{eventuality} is a promise about the future
+(\texttt{5-States/Eventuality}): $\neg\Always A$, that is $\Event\neg A$,
+promises that $A$ fails now or later, and $A\Until B$ promises $B$.  A state
+sees only the present, so it records whether the promise is open and whether
+it is kept there: the eventuality is \emph{pending} at $v$ (\agda{pending}) if
+$\Always A\notin v$, resp.\ $A\Until B\in v$, and \emph{fulfilled} at $w$
+(\agda{fulfilled}) if $A\notin w$, resp.\ $B\in w$.  The transitions pass an
+open promise on but never force it to be kept, so a cycle of states can put it
+off for ever with every step legal.  That is the one way a path of states can
+fail to be a model, and fairness is the check for it.
 
 \paragraph{Characteristic formulas.}
 For a valuation $v$ and a formula $A$ let $A^v$ (\agda{litOf}) be $A$ if
@@ -318,19 +336,27 @@ $\agda{step}\,v\,w$ holds when
 \item[(T1)] for $B$ in \agda{nexts}: $\Next B\in v$ iff $B\in w$;
 \item[(T2)] for $A$ in \agda{boxes}: $\Always A\in v$ implies $\Always A\in w$;
 \item[(T3)] for $A$ in \agda{boxes}: $\Always A\notin v$ and $A\in v$ imply
-  $\Always A\notin w$.
+  $\Always A\notin w$;
+\item[(T4)] for $(A,B)$ in \agda{untils}: $A\Until B\in v$ and $B\notin v$
+  imply $A\Until B\in w$;
+\item[(T5)] for $(A,B)$ in \agda{untils}: $A\Until B\notin v$ and $A\in v$
+  imply $A\Until B\notin w$.
 \end{itemize}
-(T2), (T3) and the state condition together are $\Always A\leftrightarrow A\wedge\Next\Always A$
-with $\Next\Always A$ read as ``$\Always A$ at the successor''.  Putting the
+(T2), (T3) and the state instances together are $\Always A\leftrightarrow A\wedge\Next\Always A$
+with $\Next\Always A$ read as ``$\Always A$ at the successor'', and (T4), (T5)
+and the state instances are (UExp) read the same way.  Putting the
 unfolding into the transition relation means no closure of $\Sub(P)$ under
-$\Always A\mapsto\Next\Always A$ is needed.  (T3) is \emph{persistence}
+$\Always A\mapsto\Next\Always A$ or $A\Until B\mapsto\Next(A\Until B)$ is
+needed.  (T3) and (T4) are \emph{persistence}
 (\agda{persist}, in \texttt{5-States/Eventuality}): a pending eventuality
 stays pending until it is fulfilled.
 (T2) is \agda{carry}.  Read from $v$, the conditions are literals demanded of
 the successor: $B$ with the bit of $\Next B$ at $v$ for $B$ in \agda{nexts}
 (\agda{nextDemand}), and $\Always A$ with its bit at $v$ for $A$ in
 \agda{boxes}, unless both $\Always A$ and $A$ fail at $v$
-(\agda{boxDemand}, \agda{demandedBoxes}).  A state is a successor of $v$
+(\agda{boxDemand}, \agda{demandedBoxes}), and $A\Until B$ with its bit at $v$
+where the premise of (T4) or (T5) holds at $v$ (\agda{untilDemand},
+\agda{demandedUntils}).  A state is a successor of $v$
 exactly when it meets them; this is what the step lemma derives.
 
 \texttt{5-States/StateGraph} instantiates the graph layer of
@@ -498,20 +524,23 @@ all: it follows, for the instance that matters, from soundness
 \section{Where the temporal content enters}\label{sec:evpred}
 
 The graph layer is applied to $W=\Ust$, $G=\agda{step}$, and one fairness set
-for each $A$ in \agda{boxes} (\texttt{5-States/Eventuality}):
+for each eventuality (\texttt{5-States/Eventuality}): \agda{ev□}\,$A$ for $A$
+in \agda{boxes} and \agda{evU}\,$A$\,$B$ for $(A,B)$ in \agda{untils}, listed in
+\agda{eventualities}, with
 \[
-  \agda{evPred}\,A := \{\, z \;:\; \Always A\in z\ \text{ or }\ A\notin z \,\},
-  \qquad
-  \agda{evPreds} := [\,\agda{evPred}\,A \mid A\in\agda{boxes}\,].
+  \agda{evPred}\,(\agda{ev□}\,A) := \{\, z : \Always A\in z\ \text{or}\ A\notin z \,\},
+  \quad
+  \agda{evPred}\,(\agda{evU}\,A\,B) := \{\, z : A\Until B\notin z\ \text{or}\ B\in z \,\},
 \]
-A state is in $\agda{evPred}\,A$ when the eventuality $\neg\Always A$ is not
-pending there or is fulfilled there.  The same definition is read two ways:
+and $\agda{evPreds}$ the list of them.  A state is in $\agda{evPred}\,e$ when
+the eventuality $e$ is not pending there or is fulfilled there.  The same
+definition is read two ways:
 \begin{itemize}
 \item \emph{membership} at a witness where the eventuality is pending means it
-  is fulfilled there: $\Always A\notin z$ and $z\in\agda{evPred}\,A$ give
-  $A\notin z$ (\agda{evWitness}).  The lasso branch uses this.
+  is fulfilled there (\agda{evWitness}).  The lasso branch uses this.
 \item \emph{non-membership} throughout a block $C$ means that at every $z\in C$
-  the eventuality is pending \emph{and} $A$ holds.  These are exactly the two
+  the eventuality is pending \emph{and} not fulfilled: $\Always A\notin z$ and
+  $A\in z$, resp.\ $A\Until B\in z$ and $B\notin z$.  These are exactly the two
   hypotheses the refutation of a block needs (\agda{evMiss}).
 \end{itemize}
 Putting ``is the eventuality relevant here'' inside the predicate means the
@@ -560,26 +589,31 @@ $\ \proves\chi_v\to\Next\beta_{\outs_{\agda{allStates}}(v)}$.
 \end{lemma}
 \begin{proof}
 The successors are not enumerated.  Let $X_1,\dots,X_n$ be the state
-instances $\Always A\to A$ and the literals a step from $v$ demands.  Then
+instances and the literals a step from $v$ demands.  Then
 $X_1\to\cdots\to X_n\to\beta_{\outs(v)}$ is a tautology (\agda{tautStep}): a
 reading satisfying the premises is a state (\agda{skelRow}) and a successor
 of $v$ (\agda{stepSkel}), and its $\chi$ is a true disjunct.  (D1) puts this
 one (PC) node under $\Next$, and each premise is discharged under $\Next$ by
 (K$\Next$), from $\proves\chi_v\to\Next X_i$:
 \begin{itemize}
-\item a state instance: (D1) on \agda{□Elim};
+\item a state instance: (D1) on its derivation (\agda{□Elim}, or a half of
+  (UExp): \agda{uNow}, \agda{uLocal});
 \item (T1) at $B$: \agda{chiProj} gives the literal of $\Next B$, which is
   $\Next$ of the literal of $B$, by (Lin) when negative (\agda{lit○});
 \item (T2) at $A$: $\chi_v\to\Always A\to\Next\Always A$ (Exp);
 \item (T3) at $A$: $\chi_v$ gives $\neg\Always A$ and $A$, and (D6)
-  contraposed gives $\Next\neg\Always A$ (\agda{¬□Persist}).
+  contraposed gives $\Next\neg\Always A$ (\agda{¬□Persist});
+\item (T4) at $(A,B)$: $\chi_v$ gives $A\Until B$ and $\neg B$, and (UExp)
+  gives $\Next(A\Until B)$ (\agda{uPersist});
+\item (T5) at $(A,B)$: $\chi_v$ gives $\neg(A\Until B)$ and $A$, and (UExp)
+  with (Lin) gives $\Next\neg(A\Until B)$ (\agda{¬uPersist}).
 \end{itemize}
 The derivation grows with $\Sub(P)$, not with the number of states.
 \end{proof}
 
 The step lemma is the only place where the transition relation meets the
 proof system.  (T3) is in the transition relation precisely because (D6)
-derives it.
+derives it, and (T4), (T5) because (UExp) does.
 
 \subsection*{The induction}
 
@@ -611,33 +645,35 @@ all, $\beta_{\outs(u)}=\bot$ and the argument is the same.
 \end{proof}
 
 \begin{lemma}[Block case, \agda{extractBlock}]
-Let $D\subseteq\Ust$ be closed under successors inside $W$, let $A$ be in
-\agda{boxes}, and suppose that at every $z\in D$, $A\in z$ and the
-eventuality $\neg\Always A$ is pending ($\agda{Pending}\,z\,A$).  If
+Let $D\subseteq\Ust$ be closed under successors inside $W$, let $X$ be a
+formula, and suppose that $\proves\chi_z\to X$ and
+$\proves\chi_z\to\neg\Always X$ for every $z\in D$.  If
 $\agda{Refuted}\,W$, then $\proves\neg\beta_D$.
 \end{lemma}
 \begin{proof}
 Take the invariant $B:=\beta_D$.
 \begin{itemize}
-\item[(i)] $\proves B\to A$: each $\chi_z$ gives $A$ by \agda{chiProj};
-  \agda{betaElimPC}.
+\item[(i)] $\proves B\to X$: \agda{betaElimPC}.
 \item[(ii)] $\proves B\to\Next B$: for $z\in D$, the step lemma gives
   $\chi_z\to\Next\beta_{\outs(z)}$.  A successor $w$ outside $W$ is refuted by
   hypothesis (it is in $\Ust$ by \agda{ustClosed}); one inside $W$ is in $D$ by
   closure, so $\chi_w\to B$.  Hence $\beta_{\outs(z)}\to B$, and under $\Next$
   (D2).
-\item[(iii)] $\proves B\to\Always A$: (Ind) through (D5) (\agda{indRule}) gives
-  $B\to\Always B$, and (D3) with (i) gives $\Always B\to\Always A$.
+\item[(iii)] $\proves B\to\Always X$: (Ind) through (D5) (\agda{indRule}) gives
+  $B\to\Always B$, and (D3) with (i) gives $\Always B\to\Always X$.
 \end{itemize}
-And $\proves B\to\neg\Always A$, since each $\chi_z$ gives $\neg\Always A$ by
-\agda{chiProj}; \agda{betaElimPC}.
+And $\proves B\to\neg\Always X$ by \agda{betaElimPC}.
 \end{proof}
 
 One use of (Ind) refutes the whole block, once.  \agda{blockStep}
 adapts the lemma to \agda{certBlocks}'s (block) hypothesis: the missed fairness
-set is read back as some $\agda{evPred}\,A$ (\agda{∈-evPreds⁻}); missing it
-gives, at each $z$, that the eventuality is pending and $A\in z$
-(\agda{evMiss}); and since
+set is read back as some $\agda{evPred}\,e$ (\agda{∈-evPreds⁻}); missing it
+gives, at each $z$, that the eventuality is pending and not fulfilled
+(\agda{evMiss}), and \agda{chiProj} turns both bits into implications from
+$\chi_z$.  For $\neg\Always A$ take $X:=A$: $\chi_z$ gives $A$ and $\neg\Always
+A$.  For $A\Until B$ take $X:=\neg B$: $\chi_z$ gives $\neg B$, and gives
+$A\Until B$, hence $\neg\Always\neg B$ by (UEv).  So (UEv) is where Until's
+promise is cashed in, as $\neg\Always A$ is for $\Always$; and since
 \agda{certBlocks} knows nothing of $\Ust$, the block is cut down to $D=C\cap\Ust$,
 which is still closed because $\Ust$ is.
 
@@ -648,13 +684,14 @@ If $C_1,\dots,C_k$ cover $\Ust$ and $\proves\neg\beta_{C_i\cap\Ust}$ for each
 $i$, then $\proves\neg P$.
 \end{lemma}
 \begin{proof}
-The formula $(\Always A_1\to A_1)\to\cdots\to(\Always A_m\to A_m)\to
+With $X_1,\dots,X_m$ the state instances, the formula $X_1\to\cdots\to X_m\to
 \neg\beta_{C_1\cap\Ust}\to\cdots\to\neg\beta_{C_k\cap\Ust}\to\neg P$ is a
 tautology (\agda{tautClose}): a reading $\rho$ satisfying the state instances
 is a state (\agda{skelRow}); if it made $P$ true, that state would contain
 $P$, so lie in $\Ust$ (\agda{ustSeed}), so in some $C_i$, whose $\beta$ it
-makes true.  Each state instance is discharged by \agda{□Elim}
-(\agda{mpChain}), and each block by its refutation.
+makes true.  Each state instance is discharged by its derivation
+(\agda{instanceDerivable}, through \agda{mpChain}), and each block by its
+refutation.
 \end{proof}
 
 This is state completeness relativised to $\Ust$: no state outside $\Ust$
@@ -699,13 +736,13 @@ constructor, without arithmetic.
 
 \paragraph{Fairness is needed only at $r$.}
 \begin{lemma}[\agda{circuitFair}]
-If the eventuality $\neg\Always A$ is pending at $r$, it is fulfilled at some
-state $z$ on the cycle: $A\notin z$ (\agda{Fulfilled}).
+If an eventuality $e$ is pending at $r$, it is fulfilled at some state $z$ on
+the cycle (\agda{fulfilled}).
 \end{lemma}
 \begin{proof}
-The circuit has a witness $z$ on its cycle in $\agda{evPred}\,A$.  Walk the
+The circuit has a witness $z$ on its cycle in $\agda{evPred}\,e$.  Walk the
 cycle from $r$ to $z$: by persistence along the walk (\agda{trailPersist},
-iterated (T3), in \texttt{5-States/Eventuality}) either the eventuality is
+iterated (T3), resp.\ (T4), in \texttt{5-States/Eventuality}) either the eventuality is
 fulfilled on the way, or it is still pending at $z$, and then
 \agda{evWitness} fulfils it there.
 \end{proof}
@@ -738,7 +775,15 @@ the same truth tables.  $\Next B$: (T1) at the step to the next position
 along every iterate (\agda{□Along}) and the state condition gives $B$ there
 (\agda{□True}), so $B$ holds on the whole orbit by \agda{orbit-all}; if not,
 the eventuality $\neg\Always B$ is pending, and \agda{globalFulfil} gives a
-position of the orbit where $B$ fails.
+position of the orbit where $B$ fails.  $B\Until C$: unfold
+(\agda{evalU-unfold}).  If $B\Until C$ is in the state, it is pending unless
+$C$ is, so \agda{globalFulfil} gives an iterate $t$ where $C$ holds; by
+induction on $t$, before it $C$ fails, the state instance
+$B\Until C\to B\vee C$ gives $B$, and (T4) passes $B\Until C$ on.  This is
+where ``$B$ holds along the way'' enters: from the state instance, not from
+fairness.  If $B\Until C$ is not in the state, $C$ is not either (by the
+instance $C\to B\Until C$), and wherever $B$ holds (T5) passes the failure on;
+induction along the finite scan of the orbit makes it false.
 \end{proof}
 
 \agda{hintikkaStart} applies this at the start $(v_0,\agda{lassoRest})$.  Since
@@ -787,6 +832,12 @@ checked.
   (\agda{cmUnderivable}).
 \item \emph{Validity is over lassos.}  \agda{Statement} quantifies over
   ultimately periodic models only.
+\item \emph{Until.}  \texttt{m4} and \texttt{m5} treat $\Always$ only.  Until
+  is added as a second kind of eventuality, with (UExp) split into state
+  instances and the transitions (T4), (T5), and the fairness set
+  $A\Until B\notin z\vee B\in z$ that \texttt{m5} proposes.  With (UEv) the
+  block case needs only $\neg B$ throughout the block, not $A$ and the
+  persistence of $A\Until B$ that \texttt{m4}'s closing remark expected.
 \end{enumerate}
 
 \appendix
@@ -809,13 +860,13 @@ The graph theorem & \agda{fairOrCert} & \texttt{1-Lib/FairGraph}\\
 Certificate induction & \agda{certBlocks} & \texttt{1-Lib/FairGraph}\\
 Tautology test for (PC), schemes & \agda{isTaut}, \agda{instantiate} & \texttt{2-Syntax/Skel}\\
 Propositional rules & \agda{⇒Trans}, \agda{refute}, \dots & \texttt{3-Rules/Prop}\\
-Derived rules (D1)--(D6) & \agda{○Gen}, \agda{indRule}, \agda{expConv}, \agda{¬□Persist}, \dots & \texttt{3-Rules/Temporal}\\
+Derived rules (D1)--(D6), Until's & \agda{○Gen}, \agda{indRule}, \agda{expConv}, \agda{¬□Persist}, \agda{uPersist}, \dots & \texttt{3-Rules/Temporal}\\
 Orbits & \agda{orbit}, \agda{orbit-split}, \agda{orbit-all} & \texttt{4-Semantics/Orbit}\\
-Soundness on lassos & \agda{sound} & \texttt{4-Semantics/OrbitEval}\\
+Soundness on lassos & \agda{sound}, \agda{evalU-unfold} & \texttt{4-Semantics/OrbitEval}\\
 Valuations & \agda{Val}, \agda{holdsIn} & \texttt{5-States/Valuation}\\
-States, $\chi$, $\beta$ & \agda{isState}, \agda{chi}, \agda{beta} & \texttt{5-States/State}\\
-Transitions (T1)--(T3) & \agda{step}, \agda{carry}, \agda{nextDemand} & \texttt{5-States/Step}\\
-Eventualities, persistence, fairness sets & \agda{Pending}, \agda{persist}, \agda{trailPersist}, \agda{evPred} & \texttt{5-States/Eventuality}\\
+States, $\chi$, $\beta$ & \agda{stateInstances}, \agda{isState}, \agda{chi}, \agda{beta} & \texttt{5-States/State}\\
+Transitions (T1)--(T5) & \agda{step}, \agda{carry}, \agda{nextDemand} & \texttt{5-States/Step}\\
+Eventualities, persistence, fairness sets & \agda{pending}, \agda{persist}, \agda{trailPersist}, \agda{evPred} & \texttt{5-States/Eventuality}\\
 Explored states & \agda{Ust}, \agda{ustSeed}, \agda{ustClosed} & \texttt{5-States/Closure}\\
 Tautologies about $\chi$, $\beta$ & \agda{tautStep}, \agda{tautClose} & \texttt{5-States/Taut}\\
 (L5), closing & \agda{betaElimPC}, \agda{closePC} & \texttt{5-States/CompletePC}\\

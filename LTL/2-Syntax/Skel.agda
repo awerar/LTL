@@ -5,7 +5,7 @@
 -- (PC) rule of LTL.2-Syntax.Deriv uses.
 --
 -- There is one propositional evaluation, Statement's evalSkel: given a
--- reading ρ of the atoms (the var, ○ and □ formulas), it interprets ⊤, ⊥,
+-- reading ρ of the atoms (the var, ○, □ and U formulas), it interprets ⊤, ⊥,
 -- ¬, ⇒, ∧ and ∨.
 -- Everything else is a choice of ρ.  A row r : Row As holds one bit per atom
 -- of As, and readingOf r is the reading it gives; a valuation of
@@ -102,9 +102,9 @@ nub-sub (A ∷ As) (there m) =
   there (nub-sub As (∈-filter⁻ (λ B -> ¬ᵇ (A ≡ᶠ B)) (nub As) m))
 
 ------------------------------------------------------------------------
--- The atoms of a formula: the var, ○ and □ formulas in sub B, each once (a
+-- The atoms of a formula: the var, ○, □ and U formulas in sub B, each once (a
 -- repeated atom would double the truth table).  They include the atoms
--- nested under ○ and □: a valuation of LTL.5-States.Valuation has a bit for
+-- nested under ○, □ and U: a valuation of LTL.5-States.Valuation has a bit for
 -- each, and reads every other subformula of P off them.
 
 isAtom : Formula -> Bool
@@ -117,6 +117,7 @@ isAtom (A ∧ B) = false
 isAtom (A ∨ B) = false
 isAtom (○ A)   = true
 isAtom (□ A)   = true
+isAtom (A U B) = true
 
 atoms : Formula -> List Formula
 atoms B = filter isAtom (nub (sub B))
@@ -147,6 +148,7 @@ atomIsAtom B {A} m = filter-prop isAtom (nub (sub B)) A m
 □Arg (A ∨ B) = []
 □Arg (○ A)   = []
 □Arg (□ A)   = A ∷ []
+□Arg (A U B) = []
 
 □Arg-inv : (X : Formula) -> ∀ⁱ[ A ∈ □Arg X ] X ≡ □ A
 □Arg-inv (var n) ()
@@ -159,6 +161,7 @@ atomIsAtom B {A} m = filter-prop isAtom (nub (sub B)) A m
 □Arg-inv (○ B)   ()
 □Arg-inv (□ B)   here       = refl
 □Arg-inv (□ B)   (there ())
+□Arg-inv (B U C) ()
 
 ○Arg : Formula -> List Formula
 ○Arg (var n) = []
@@ -170,6 +173,7 @@ atomIsAtom B {A} m = filter-prop isAtom (nub (sub B)) A m
 ○Arg (A ∨ B) = []
 ○Arg (○ A)   = A ∷ []
 ○Arg (□ A)   = []
+○Arg (A U B) = []
 
 ○Arg-inv : (X : Formula) -> ∀ⁱ[ A ∈ ○Arg X ] X ≡ ○ A
 ○Arg-inv (var n) ()
@@ -182,6 +186,35 @@ atomIsAtom B {A} m = filter-prop isAtom (nub (sub B)) A m
 ○Arg-inv (○ B)   here       = refl
 ○Arg-inv (○ B)   (there ())
 ○Arg-inv (□ B)   ()
+○Arg-inv (B U C) ()
+
+-- The arguments of the U-formulas, as pairs: UArg (A U B) is [ (A , B) ],
+-- collected into LTL.5-States.State's untils the same way.
+
+UArg : Formula -> List (Formula × Formula)
+UArg (var n) = []
+UArg ⊤       = []
+UArg ⊥       = []
+UArg (¬ A)   = []
+UArg (A ⇒ B) = []
+UArg (A ∧ B) = []
+UArg (A ∨ B) = []
+UArg (○ A)   = []
+UArg (□ A)   = []
+UArg (A U B) = (A , B) ∷ []
+
+UArg-inv : (X : Formula) {A B : Formula} -> (A , B) ∈ UArg X -> X ≡ A U B
+UArg-inv (var n) ()
+UArg-inv ⊤       ()
+UArg-inv ⊥       ()
+UArg-inv (¬ C)   ()
+UArg-inv (C ⇒ D) ()
+UArg-inv (C ∧ D) ()
+UArg-inv (C ∨ D) ()
+UArg-inv (○ C)   ()
+UArg-inv (□ C)   ()
+UArg-inv (C U D) here       = refl
+UArg-inv (C U D) (there ())
 
 ------------------------------------------------------------------------
 -- The skeleton evaluation is evalSkel (LTL.Statement): ρ reads the atoms,
@@ -199,6 +232,7 @@ evalSkel-atom ρ (A ∧ B) ()
 evalSkel-atom ρ (A ∨ B) ()
 evalSkel-atom ρ (○ A)   e  = refl
 evalSkel-atom ρ (□ A)   e  = refl
+evalSkel-atom ρ (A U B) e  = refl
 
 -- Two readings that agree on the atoms of P read every subformula of P alike.
 
@@ -209,6 +243,7 @@ module _ (ρ ρ' : Formula -> Bool) (P : Formula)
   evalSkel-cong (var n) m = at (var n) (∈-atoms⁺ P (var n) m refl)
   evalSkel-cong (○ A)   m = at (○ A) (∈-atoms⁺ P (○ A) m refl)
   evalSkel-cong (□ A)   m = at (□ A) (∈-atoms⁺ P (□ A) m refl)
+  evalSkel-cong (A U B) m = at (A U B) (∈-atoms⁺ P (A U B) m refl)
   evalSkel-cong ⊤       m = refl
   evalSkel-cong ⊥       m = refl
   evalSkel-cong (¬ A)   m = cong ¬ᵇ_ (evalSkel-cong A (sub-¬ P m))
@@ -249,6 +284,7 @@ module _ (f : Formula -> Bool)
     trans (cong₂ _∨ᵇ_ (evalSkel-agree A) (evalSkel-agree B)) (sym (fo A B))
   evalSkel-agree (○ A)   = refl
   evalSkel-agree (□ A)   = refl
+  evalSkel-agree (A U B) = refl
 
 ------------------------------------------------------------------------
 -- (PC), as a decidable condition on A alone: A is true in every row of the
@@ -285,6 +321,7 @@ instantiate σ (A ∧ B) = instantiate σ A ∧ instantiate σ B
 instantiate σ (A ∨ B) = instantiate σ A ∨ instantiate σ B
 instantiate σ (○ A)   = ○ instantiate σ A
 instantiate σ (□ A)   = □ instantiate σ A
+instantiate σ (A U B) = instantiate σ A U instantiate σ B
 
 evalSkel-instantiate : (ρ : Formula -> Bool) (σ : List Formula) (A : Formula)
                     -> evalSkel ρ (instantiate σ A)
@@ -301,6 +338,7 @@ evalSkel-instantiate ρ σ (A ∨ B) =
   cong₂ _∨ᵇ_ (evalSkel-instantiate ρ σ A) (evalSkel-instantiate ρ σ B)
 evalSkel-instantiate ρ σ (○ A)   = refl
 evalSkel-instantiate ρ σ (□ A)   = refl
+evalSkel-instantiate ρ σ (A U B) = refl
 
 instantiate-taut : (σ : List Formula) (A : Formula)
                 -> Tautology A -> Tautology (instantiate σ A)
