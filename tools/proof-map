@@ -63,6 +63,7 @@ import difflib
 import hashlib
 import html
 import os
+import pickle
 import re
 import subprocess
 import sys
@@ -80,6 +81,7 @@ LEDGER = os.environ.get("PROOF_MAP_LEDGER") or os.path.join(REPO, "docs", "revie
 # A copy of each reviewed definition's source, by its hash, so a change made
 # after the review can be shown against it.  Local, like the HTML.
 SNAPSHOTS = os.path.join(BUILD, "proof-map-reviewed")
+GRAPH_CACHE = os.path.join(BUILD, "proof-map-graph.pickle")
 # Claude's grouping of the stale reviews (written by /rereview).  Local.
 TRIAGE = (os.environ.get("PROOF_MAP_TRIAGE")
           or os.path.join(BUILD, "proof-map-triage.json"))
@@ -171,18 +173,21 @@ class Def:
     def qname(self):
         return self.module + "." + self.name
 
-    @property
+    @functools.cached_property
     def leaf(self):
         """Not tracked: builtins and the hand-checked Statement and Main."""
         return self.module.startswith(UNTRACKED)
 
-    @property
+    @functools.cached_property
     def folded(self):
         """Tracked, but not expanded from outside: Base and Prelude."""
         return self.module.startswith(FOLDED)
 
     def digest(self):
-        return hashlib.sha1("\n".join(self.text).encode()).hexdigest()[:12]
+        # Read only once the graph is built, when the text no longer grows.
+        if "_digest" not in self.__dict__:
+            self._digest = hashlib.sha1("\n".join(self.text).encode()).hexdigest()[:12]
+        return self._digest
 
 
 class Graph:
@@ -337,10 +342,14 @@ class Graph:
 
     def expand(self, key):
         """The tree's children of key: its tracked uses, without folded
-        ones unless key is folded itself."""
-        inside = self.defs[key].folded
-        return [k for k in self.deps.get(key, []) if not self.defs[k].leaf
-                and (inside or not self.defs[k].folded)]
+        ones unless key is folded itself.  Kept once computed (the graph
+        does not change after finish)."""
+        cache = self.__dict__.setdefault("_expand", {})
+        if key not in cache:
+            inside = self.defs[key].folded
+            cache[key] = [k for k in self.deps.get(key, []) if not self.defs[k].leaf
+                          and (inside or not self.defs[k].folded)]
+        return cache[key]
 
     def library(self, key):
         """The uses of key the tree does not show."""
@@ -363,16 +372,19 @@ class Graph:
 
     def reach(self, key):
         """Every definition the tree shows below key, key included, in
-        depth-first preorder."""
-        seen, order, stack = set(), [], [key]
-        while stack:
-            k = stack.pop()
-            if k in seen:
-                continue
-            seen.add(k)
-            order.append(k)
-            stack.extend(reversed(self.expand(k)))
-        return order
+        depth-first preorder (a tuple, kept once computed)."""
+        cache = self.__dict__.setdefault("_reach", {})
+        if key not in cache:
+            seen, order, stack = set(), [], [key]
+            while stack:
+                k = stack.pop()
+                if k in seen:
+                    continue
+                seen.add(k)
+                order.append(k)
+                stack.extend(reversed(self.expand(k)))
+            cache[key] = tuple(order)
+        return cache[key]
 
     def find(self, name):
         bare = name.replace("_", "")
@@ -401,14 +413,34 @@ def build_graph(cached=False):
                   + error + "\n", file=sys.stderr)
     if not os.path.isdir(HTML_DIR):
         sys.exit("proof-map: no HTML to read")
-    g = Graph()
+    modules = []
     for fname in sorted(os.listdir(HTML_DIR)):
         module = fname.removesuffix(".html")
         source = os.path.join(REPO, module.replace(".", "/") + ".agda")
         if fname.endswith(".html") and (module.startswith("Agda.")
                                         or os.path.exists(source)):
-            g.add_module(module, os.path.join(HTML_DIR, fname))
+            st = os.stat(os.path.join(HTML_DIR, fname))
+            modules.append((module, fname, st.st_mtime_ns, st.st_size))
+    # Reading the HTML is most of a run's time, so the graph is kept between
+    # runs while the HTML (and this script) are unchanged.
+    key = (modules, os.stat(__file__).st_mtime_ns, UNTRACKED, FOLDED)
+    try:
+        with open(GRAPH_CACHE, "rb") as f:
+            saved_key, g = pickle.load(f)
+        if saved_key == key:
+            return g, error
+    except (OSError, EOFError, pickle.UnpicklingError, AttributeError, ValueError):
+        pass
+    g = Graph()
+    for module, fname, _, _ in modules:
+        g.add_module(module, os.path.join(HTML_DIR, fname))
     g.finish()
+    try:
+        with open(GRAPH_CACHE + ".tmp", "wb") as f:
+            pickle.dump((key, g), f)
+        os.replace(GRAPH_CACHE + ".tmp", GRAPH_CACHE)
+    except OSError:
+        pass
     return g, error
 
 
@@ -943,7 +975,13 @@ def orphan_source(marks, qname):
     if module is None:
         return None, qname, None
     path = module.replace(".", "/") + ".agda"
-    old = recorded_source(qname, marks[qname][0], path, name)
+    old = None
+    saved = os.path.join(SNAPSHOTS, marks[qname][0] + ".txt")
+    if os.path.exists(saved):                 # the copy kept at review time
+        with open(saved, encoding="utf-8") as f:
+            old = f.read()
+    if old is None:
+        old = recorded_source(qname, marks[qname][0], path, name)
     if old is None:
         for commit in (git("log", "-n", "50", "--format=%H", "--", path) or "").split():
             old = old_block(git("show", f"{commit}:{path}") or "", name)

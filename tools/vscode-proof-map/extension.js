@@ -25,10 +25,12 @@ let folder = null;          // the workspace folder holding tools/proof-map
 
 let queue = Promise.resolve();
 
-function run(args) {
+// `start`, if given, runs when the job's turn comes, just before the script.
+function run(args, start) {
   const config = vscode.workspace.getConfiguration('proofMap');
   const script = path.resolve(folder, config.get('command'));
   const job = queue.then(() => new Promise((resolve, reject) => {
+    if (start) start();
     cp.execFile(script, args, { cwd: folder, maxBuffer: 64 << 20 },
       (err, stdout, stderr) => {
         if (stderr.trim()) output.appendLine(stderr.trim());
@@ -53,7 +55,8 @@ function refresh(full) {
     pending = null;
     pendingFull = false;
     try {
-      data = JSON.parse(await run([...args, 'json', currentRoot()]));
+      data = JSON.parse(await run([...args, 'json', currentRoot()],
+        () => { seenLedger = readLedger(); }));
       if (data.agdaError) {
         output.appendLine('Agda failed; showing the last checked state.');
       }
@@ -78,8 +81,29 @@ function reportRenames(out) {
   if (line) vscode.window.showInformationMessage(`Proof Map: ${line.slice(1).trim()}`);
 }
 
+// The ledger, and its text as the last map was read with: a change to it
+// that the map already shows (the extension's own marks) needs no refresh.
+function ledgerPath() {
+  return process.env.PROOF_MAP_LEDGER || path.join(folder, 'docs', 'review.tsv');
+}
+function readLedger() {
+  try { return fs.readFileSync(ledgerPath(), 'utf8'); } catch (e) { return null; }
+}
+let seenLedger;
+
 async function mark(qnames, done, note) {
   if (!qnames.length) return;
+  // Show the new state at once; the script's answer follows.
+  if (data) {
+    const today = new Date().toISOString().slice(0, 10);
+    for (const qn of qnames) {
+      const d = def(qn);
+      if (!d) continue;
+      d.status = done ? 'done' : 'open';
+      d.reviewed = done ? { date: today, note: note || (d.reviewed && d.reviewed.note) || '' } : null;
+    }
+    listeners.forEach(f => f());
+  }
   const args = ['--cached', done ? 'done' : 'undo', ...qnames];
   if (done && note) args.push('-m', note);
   try {
@@ -1035,10 +1059,6 @@ function activate(context) {
   // Accepting a triage group re-marks its members (those still as triaged)
   // through `proof-map accept`. Undo puts the ledger back as it was, unless
   // it has changed again since.
-  const ledgerPath = process.env.PROOF_MAP_LEDGER || path.join(folder, 'docs', 'review.tsv');
-  const readLedger = () => {
-    try { return fs.readFileSync(ledgerPath, 'utf8'); } catch (e) { return null; }
-  };
   // Accept triaged reviews by group ids, risk levels, definitions or old
   // names, through `proof-map accept`. Undo puts the ledger back as it was,
   // unless it has changed again since.
@@ -1059,7 +1079,7 @@ function activate(context) {
         vscode.window.showWarningMessage('Proof Map: the ledger has changed since; not undone.');
         return;
       }
-      fs.writeFileSync(ledgerPath, before);
+      fs.writeFileSync(ledgerPath(), before);
       await refresh(false);
     });
   };
@@ -1244,9 +1264,10 @@ function activate(context) {
   );
   const ledger = vscode.workspace.createFileSystemWatcher(
     new vscode.RelativePattern(folder, 'docs/review.tsv'));
-  sub(ledger, ledger.onDidChange(() => refresh(false)),
-    ledger.onDidCreate(() => refresh(false)),
-    ledger.onDidDelete(() => refresh(false)));
+  const ledgerChanged = () => { if (readLedger() !== seenLedger) refresh(false); };
+  sub(ledger, ledger.onDidChange(ledgerChanged),
+    ledger.onDidCreate(ledgerChanged),
+    ledger.onDidDelete(ledgerChanged));
   const triageFile = process.env.PROOF_MAP_TRIAGE ||
     path.join(process.env.PROOF_MAP_BUILD || path.join(folder, '_build'), 'proof-map-triage.json');
   const triage = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(
