@@ -110,6 +110,23 @@ module _ (loop : Pos) where
           before zero    lt = ea
           before (suc j) lt = subst (λ q -> evalAt A q ≡ true) (posIter-next loop p j) (at j lt)
 
+  -- Conversely, a witness makes A U B true: unfold once per step before it.
+
+  evalU-intro : (A B : Formula) (pos : Pos) (t : Nat)
+             -> evalAt B (posIter loop pos t) ≡ true
+             -> ((j : Nat) -> j <ⁿ t ≡ true -> evalAt A (posIter loop pos j) ≡ true)
+             -> evalAt (A U B) pos ≡ true
+  evalU-intro A B pos zero    bt at =
+    trans (evalU-unfold A B pos) (∨ᵇ-introˡ (evalAt B pos) _ bt)
+  evalU-intro A B pos (suc t) bt at =
+    trans (evalU-unfold A B pos)
+      (∨ᵇ-introʳ (evalAt B pos) _
+         (∧ᵇ-intro (evalAt A pos) _ (at zero refl)
+            (evalU-intro A B (nextPos loop pos) t
+               (subst (λ q -> evalAt B q ≡ true) (sym (posIter-next loop pos t)) bt)
+               (λ j lt -> subst (λ q -> evalAt A q ≡ true) (sym (posIter-next loop pos j))
+                                (at (suc j) lt)))))
+
   ------------------------------------------------------------------------
   -- Conjunction, as (Exp) and (Lin) need it
 

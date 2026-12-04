@@ -165,10 +165,8 @@ module _ {r : Val} (c : Circuit evPreds Ust r) where
                (hintikka C (sub-∨ʳ P mA) pos vp)
 
   hintikka (○ B) mA pos vp =
-    trans (⇔ᵇ-sound (holdsIn (posState pos) (○ B))
-                    (holdsIn (posState (nextPos loop pos)) B)
-                    (stepT1 (posState pos) (posState (nextPos loop pos))
-                            B (nextIn mA) (snd (posStep vp))))
+    trans (sym (nextKept (posState pos) (posState (nextPos loop pos))
+                         B (nextIn mA) (snd (posStep vp))))
           (hintikka B (sub-○ P mA)
                     (nextPos loop pos) (fst (posStep vp)))
 
@@ -276,13 +274,12 @@ module _ {r : Val} (c : Circuit evPreds Ust r) where
           ... | true  =
             ∧ᵇ-false-introʳ (evalAt loop B q) rest
               (uFalse n (nextPos loop q) (fst (posStep vq))
-                 (¬ᵇ-true (holdsIn (posState (nextPos loop q)) (B U C))
-                    (⇒ᵇ-mp (¬ᵇ holdsIn (posState q) (B U C) ∧ᵇ holdsIn (posState q) B)
-                           (¬ᵇ holdsIn (posState (nextPos loop q)) (B U C))
-                           (stepT5 (posState q) (posState (nextPos loop q)) B C mBC
-                                   (snd (posStep vq)))
-                           (∧ᵇ-intro (¬ᵇ holdsIn (posState q) (B U C))
-                                     (holdsIn (posState q) B) (cong ¬ᵇ_ e) eB))))
+                 (trans (untilKept (posState q) (posState (nextPos loop q)) B C mBC
+                           (∨ᵇ-introʳ (holdsIn (posState q) (B U C) ∧ᵇ ¬ᵇ holdsIn (posState q) C) _
+                              (∧ᵇ-intro (¬ᵇ holdsIn (posState q) (B U C))
+                                        (holdsIn (posState q) B) (cong ¬ᵇ_ e) eB))
+                           (snd (posStep vq)))
+                        e))
 
       -- B U C holds: globalFulfil gives a position of the orbit where C
       -- holds, an iterate of pos.

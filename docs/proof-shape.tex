@@ -344,7 +344,8 @@ $B$ with the bit of $\Next B$ at $v$ for $B$ in \agda{nexts}
 for $(A,B)$ in \agda{untils}, where $A\Until B$ holds and $B$ fails, or
 $A\Until B$ fails and $A$ holds, at $v$ (\agda{untilDemand},
 \agda{demandedUntils}).  $\agda{step}\,v\,w$ holds when $w$ makes every
-demand true.  Read back (\agda{stepT1}--\agda{stepT5}), this is
+demand true.  Read back (\agda{nextKept}, \agda{boxKept}, \agda{untilKept}),
+this is
 \begin{itemize}
 \item[(T1)] for $B$ in \agda{nexts}: $\Next B\in v$ iff $B\in w$;
 \item[(T2)] for $A$ in \agda{boxes}: $\Always A\in v$ implies $\Always A\in w$;
@@ -398,9 +399,9 @@ apart from it can only go on finitely often.  At nodes the apartness is
 ``differs from'', and this is \agda{Finiteᵛ}.  A search carries the invariant
 that what it may still pick lies in the pool and gives up one element per
 round.  This is what lets \agda{closure} terminate even though its accumulator
-grows rather than shrinks.  The pools come from \agda{listFinite} (any list in
-hand) and \agda{statesFinite} (the states, via \agda{subsetsFinite} in
-\texttt{5-States/RowFinite}).
+grows rather than shrinks.  Every pool comes from \agda{listFinite}: each
+search runs over a list in hand (for $\Ust$, \agda{allStates}), and a list is
+a union of one-point pools (\agda{exhaustibleUnion}).
 
 \section{A theorem about finite graphs}\label{sec:graph}
 

@@ -41,12 +41,6 @@ _⇔ᵇ_ : Bool -> Bool -> Bool
 true  ⇔ᵇ b = b
 false ⇔ᵇ b = ¬ᵇ b
 
--- Inequality of Booleans, a test like ≡ⁿ (infix 4.5).
-infix 4.5 _≢ᵇ_
-
-_≢ᵇ_ : Bool -> Bool -> Bool
-a ≢ᵇ b = ¬ᵇ (a ⇔ᵇ b)
-
 ------------------------------------------------------------------------
 -- Natural numbers
 --
@@ -75,10 +69,6 @@ suc n ≡ⁿ suc m = n ≡ⁿ m
 +-identityʳ : (m : Nat) -> m + zero ≡ m
 +-identityʳ zero    = refl
 +-identityʳ (suc m) = cong suc (+-identityʳ m)
-
-+-suc : (m n : Nat) -> m + suc n ≡ suc (m + n)
-+-suc zero    n = refl
-+-suc (suc m) n = cong suc (+-suc m n)
 
 -- The strict order as a test: Agda's builtin, the one LTL.Statement's
 -- clause for Until uses, so  j <ⁿ k ≡ true  is that clause's  (j < k) ≡ true.
@@ -176,12 +166,6 @@ refuteTrue false no = refl
 ¬ᵇ∧ᵇ-cancelˡ true  false q  e = refl
 ¬ᵇ∧ᵇ-cancelˡ false b     q  ()
 
--- De Morgan, in the direction the searches use
-¬ᵇ-∧ᵇ : (a b : Bool) -> ¬ᵇ (a ∧ᵇ b) ≡ true -> ¬ᵇ a ∨ᵇ ¬ᵇ b ≡ true
-¬ᵇ-∧ᵇ true  true  ()
-¬ᵇ-∧ᵇ true  false e = refl
-¬ᵇ-∧ᵇ false b     e = refl
-
 -- Disjunction
 
 ∨ᵇ-true : (a b : Bool) -> a ∨ᵇ b ≡ true -> a ≡ true ⊎ b ≡ true
@@ -248,10 +232,6 @@ refuteTrue false no = refl
 ⇒ᵇ-intro false b f = refl
 
 -- Equivalence
-
-⇔ᵇ-refl : (a : Bool) -> a ⇔ᵇ a ≡ true
-⇔ᵇ-refl true  = refl
-⇔ᵇ-refl false = refl
 
 ⇔ᵇ-sound : (a b : Bool) -> a ⇔ᵇ b ≡ true -> a ≡ b
 ⇔ᵇ-sound true  true  e = refl

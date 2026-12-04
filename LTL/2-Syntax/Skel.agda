@@ -18,6 +18,7 @@
 module LTL.2-Syntax.Skel where
 
 open import LTL.2-Syntax.Formula public
+open import LTL.1-Lib.DecEq using (DecEq)
 import LTL.Statement as S
 open S public using (evalSkel; Tautology)
 
@@ -78,6 +79,31 @@ rows-complete (X ∷ As) (true  ▸ r) =
 rows-complete (X ∷ As) (false ▸ r) =
   ∈-++⁺ʳ (map (λ r -> true ▸ r) (rows As)) (map (λ r -> false ▸ r) (rows As))
          (∈-map⁺ (λ r -> false ▸ r) (rows-complete As r))
+
+-- Rows have decidable equality, bit by bit: rowEq, which makes a valuation
+-- of LTL.5-States.Valuation a node of the graph layer.
+
+private
+  sameRow : {As : List Formula} -> Row As -> Row As -> Bool
+  sameRow ∅       ∅       = true
+  sameRow (b ▸ v) (c ▸ w) = (b ⇔ᵇ c) ∧ᵇ sameRow v w
+
+  sameRow-refl : {As : List Formula} (v : Row As) -> sameRow v v ≡ true
+  sameRow-refl ∅           = refl
+  sameRow-refl (true  ▸ v) = sameRow-refl v
+  sameRow-refl (false ▸ v) = sameRow-refl v
+
+  sameRow-sound : {As : List Formula} (v w : Row As) -> sameRow v w ≡ true -> v ≡ w
+  sameRow-sound ∅       ∅       e = refl
+  sameRow-sound (b ▸ v) (c ▸ w) e
+    with ⇔ᵇ-sound b c (∧ᵇ-trueˡ (b ⇔ᵇ c) (sameRow v w) e)
+       | sameRow-sound v w (∧ᵇ-trueʳ (b ⇔ᵇ c) (sameRow v w) e)
+  ... | refl | refl = refl
+
+rowEq : (As : List Formula) -> DecEq (Row As)
+rowEq As = record { _≡ᵛ_    = sameRow
+                  ; ≡ᵛ-sound = sameRow-sound
+                  ; ≡ᵛ-refl  = sameRow-refl }
 
 ------------------------------------------------------------------------
 -- A list of formulas without repetition, keeping first occurrences.  sub P

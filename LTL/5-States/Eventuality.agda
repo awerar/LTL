@@ -73,7 +73,9 @@ fulfilled (evU A B) z = holdsIn z B
 
 ------------------------------------------------------------------------
 -- Persistence: a pending eventuality stays pending unless it is fulfilled
--- now.  It is (T3), resp. (T4), read off.
+-- now.  It is (T3), resp. (T4): where it is pending and unfulfilled, the
+-- demand on □ A, resp. A U B, is made, and the step keeps the bit
+-- (boxKept, untilKept).
 
 persist : (v w : Val) (e : Eventuality)
        -> e ∈ eventualities
@@ -86,13 +88,17 @@ persist v w e me = byKind e (∈-eventualities⁻ me)
     byKind : (e : Eventuality) -> Indexed e -> step v w ≡ true
           -> pending e v ≡ true -> fulfilled e v ≡ false -> pending e w ≡ true
     byKind (ev□ A) mA st pend a =
-      ⇒ᵇ-mp (¬ᵇ holdsIn v (□ A) ∧ᵇ holdsIn v A) (¬ᵇ holdsIn w (□ A))
-            (stepT3 v w A mA st)
-            (∧ᵇ-intro (¬ᵇ holdsIn v (□ A)) (holdsIn v A) pend (¬ᵇ-false (holdsIn v A) a))
+      trans (cong ¬ᵇ_ (boxKept v w A mA
+                         (∨ᵇ-introʳ (holdsIn v (□ A)) (holdsIn v A)
+                                    (¬ᵇ-false (holdsIn v A) a))
+                         st))
+            pend
     byKind (evU A B) mU st pend b =
-      ⇒ᵇ-mp (holdsIn v (A U B) ∧ᵇ ¬ᵇ holdsIn v B) (holdsIn w (A U B))
-            (stepT4 v w A B mU st)
-            (∧ᵇ-intro (holdsIn v (A U B)) (¬ᵇ holdsIn v B) pend (cong ¬ᵇ_ b))
+      trans (untilKept v w A B mU
+               (∨ᵇ-introˡ _ (¬ᵇ holdsIn v (A U B) ∧ᵇ holdsIn v A)
+                  (∧ᵇ-intro (holdsIn v (A U B)) (¬ᵇ holdsIn v B) pend (cong ¬ᵇ_ b)))
+               st)
+            pend
 
 -- Persistence along a walk, a Trail of the state graph from v to x: either
 -- the eventuality is fulfilled at a state visited on the way, or it is still

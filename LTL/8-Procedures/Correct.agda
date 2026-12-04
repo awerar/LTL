@@ -12,7 +12,7 @@
 -- forward orbit: every iterate of a position is in its orbit, and every member
 -- of the orbit is an iterate.
 -- The U case reads a witness off a true scan (evalU-witness) one way, and
--- unfolds (evalU-unfold) along the semantics' witness the other way.
+-- builds a true scan from the semantics' witness (evalU-intro) the other.
 --
 -- ⊢-valid uses the bridge on an arbitrary Statement lasso, toCountermodel on the
 -- lasso a countermodel reads off; together they give cmUnderivable.  With
@@ -153,25 +153,11 @@ module _ {St : Set} (read : St -> S.Instant) where
            (λ t -> subst (EvalsTrue A) (O.posIter-+ loop pos0 t n)
                          (holds-evalAt A (t + n) (h t))))
 
-    holds-evalAt (A U B) n (k , hb , ha) = holdsU k n hb ha
-      where
-        -- B is k instants on: unfold k times, moving the stage on by one
-        -- each time
-        holdsU : (k n : Nat) -> S.interpret L , k + n ⊨ B
-              -> ((j : Nat) -> j <ⁿ k ≡ true -> S.interpret L , j + n ⊨ A)
-              -> EvalsTrue (A U B) (stage n)
-        holdsU zero    n hb ha =
-          trans (E.evalU-unfold loop A B (stage n))
-                (∨ᵇ-introˡ (E.evalAt loop B (stage n)) _ (holds-evalAt B n hb))
-        holdsU (suc k) n hb ha =
-          trans (E.evalU-unfold loop A B (stage n))
-                (∨ᵇ-introʳ (E.evalAt loop B (stage n)) _
-                   (∧ᵇ-intro (E.evalAt loop A (stage n)) _
-                      (holds-evalAt A n (ha zero refl))
-                      (holdsU k (suc n)
-                         (subst (λ i -> S.interpret L , i ⊨ B) (sym (+-suc k n)) hb)
-                         (λ j lt -> subst (λ i -> S.interpret L , i ⊨ A) (sym (+-suc j n))
-                                          (ha (suc j) lt)))))
+    holds-evalAt (A U B) n (k , hb , ha) =
+      E.evalU-intro loop A B (stage n) k
+        (subst (EvalsTrue B) (O.posIter-+ loop pos0 k n) (holds-evalAt B (k + n) hb))
+        (λ j lt -> subst (EvalsTrue A) (O.posIter-+ loop pos0 j n)
+                         (holds-evalAt A (j + n) (ha j lt)))
 
 ------------------------------------------------------------------------
 -- Soundness: a derivable formula is valid.  A Statement lasso l is a lasso of

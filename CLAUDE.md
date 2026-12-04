@@ -74,7 +74,7 @@ derivation or a certified finite lasso countermodel.
   `Inside xs E`, never written out. `evPred` keeps m5's name although it is a
   set.
   Boolean-valued operators carry a superscript naming their domain:
-  connectives `∧ᵇ ∨ᵇ ¬ᵇ ⇒ᵇ ⇔ᵇ ≢ᵇ` on Bool (the plain symbols are the LTL
+  connectives `∧ᵇ ∨ᵇ ¬ᵇ ⇒ᵇ ⇔ᵇ` on Bool (the plain symbols are the LTL
   connectives); tests `n ≡ⁿ m`, `n ≤ⁿ m` (`Pretty`'s), `n <ⁿ m` (the builtin `<` that
   `Statement`'s Until clause uses) on Nat, `v ≡ᵛ w`, `v ≢ᵛ w`,
   `v ∈ᵛ us` on nodes (`LTL/1-Lib/DecEq.agda`, re-exported by `Nodes`; valuations
@@ -98,9 +98,8 @@ derivation or a certified finite lasso countermodel.
   difference `ws ∖ C`, `listSet xs` and `singleton v` are `Membership`'s, in
   `LTL/1-Lib/DecEq.agda`, and a growing search's invariant is
   `Inside (ws ∖ acc) Pool`), `Lasso P v0` (`LTL/6-Countermodel/Lasso.agda`).
-  The set algebra is `Subsets`': `E ∩ F`, `E ∪ F`, `f ⁻¹ E`, `E ×ˢ F`,
-  `everything`, `E ⊆ˢ F`, with membership lemmas `∈-∩⁺`, `∈-∩⁻`, `∈-∪⁻`,
-  `∈-×ˢ⁻`; a pool shrunk by a pick is `Pool ∩ ⟦ x ≢ᵛ_ ⟧`. The searches recurse on
+  The set algebra is `Subsets`': `E ∩ F`, `E ∪ F`, `E ⊆ˢ F`, with membership
+  lemmas `∈-∩⁺`, `∈-∩⁻`, `∈-∪⁻`; a pool shrunk by a pick is `Pool ∩ ⟦ x ≢ᵛ_ ⟧`. The searches recurse on
   `Exhaustible Apart Pool` (`Finiteᵛ Pool` at nodes): `Pool` is the set
   still to pick from, `Apart x` what may follow a pick of x.
   A run of lemmas that share leading arguments, passed on
@@ -113,7 +112,7 @@ derivation or a certified finite lasso countermodel.
   the fairness sets come before the subgraph (`Cert fs ws`, `FairIn fs ws`,
   `Circuit fs ws r`, `FairLoop fs vs v`), and a lemma about one step takes its
   two states, the formula and its membership, then the step
-  (`stepT1 v w B m st`, `carry v w A mA st`). A start or base point fixed by
+  (`nextKept v w B m st`, `carry v w A mA st`). A start or base point fixed by
   another argument's type is implicit (`eval l A i` for `l : Lasso v0`).
 - Implicit arguments: a leading implicit that no clause or `where` block
   names is a `private variable`, declared at the top of the module
@@ -147,7 +146,7 @@ derivation or a certified finite lasso countermodel.
   re-exports `Nodes` at `valEq` and `Orbit` at `Val`; `StateGraph`, which re-exports its
   applications of `Graph` and `FairGraph` at `step`; and `Lasso`, which re-exports `OrbitEval`
   at `assignment`. Code that does not mention P goes in an unparameterised
-  module (`Common`, `RowFinite`, or below layer 5), or an importer opening the
+  module (`Common`, or below layer 5), or an importer opening the
   P-module unapplied would see a spurious P argument. `Decide` works the same
   way one level up: its parameter is the input Q, and it opens the P-modules
   at `¬ Q`. Everywhere else (`Answer`, `Inspect`, `Correct`, `Pretty`, the tests) these
@@ -208,16 +207,16 @@ module name). Folder names never equal a module name.
    over a list, what `evalAt` scans an orbit with), what the searches
    run on: `decideAll`, `decideAny`, the `null` lemmas); `Subsets` (sets with Boolean membership, kept apart from tests:
    the record `Subset A` with `⟦_⟧`/`test`, `∈ˢ ∉ˢ ⊆ˢ`, `∀[ x ∈ˢ E ]`, the
-   algebra `∩ ∪ ⁻¹ ×ˢ everything` and its membership lemmas); `Exhaustible`
+   algebra `∩ ∪` and its membership lemmas); `Exhaustible`
    (`Apartness A = A -> Subset A`; inductively
    finite sets `Exhaustible Apart Pool`, Coquand–Siles's bar type, built by
-   `everyPick`, and their closure lemmas `exhaustibleSubset`, `exhaustibleUnion`,
-   `exhaustibleProd`, `exhaustiblePreimage`; all searches recurse on one); `DecEq` (the record `DecEq A` bundling a Boolean
+   `everyPick`, and their closure lemmas `exhaustibleSubset`, `exhaustibleUnion`;
+   all searches recurse on one); `DecEq` (the record `DecEq A` bundling a Boolean
    equality test `_≡ᵛ_` with its soundness and reflexivity; module
    `Membership`: lists decided by the test, `∈ᵛ`, `≢ᵛ`, list difference `∖`,
    intersection `∩ˡ`, and their lemmas, and the sets `singleton v` and
    `listSet xs`, which is `singleton x ∪ listSet ys` at `x ∷ ys` by computation; `Finite eq Pool`, `Exhaustible`
-   with `⟦ x ≢ᵛ_ ⟧` as apartness; the instance `boolEq` at Bool and `boolFinite`);
+   with `⟦ x ≢ᵛ_ ⟧` as apartness);
    `Nodes` (parameterised by a
    node type and `eq : DecEq Node`, re-exporting `Membership eq`: `Finiteᵛ`
    (`Finite eq`),
@@ -243,7 +242,7 @@ module name). Folder names never equal a module name.
    those two match on every constructor), the subformula list `sub`); `Skel` (the propositional skeleton: `Statement`'s
    `evalSkel` is the one propositional evaluation, of a reading ρ of the atoms;
    rows `Row As` (one bit per member of `As`, constructors `∅` and `_▸_`), `readingOf`,
-   `rowOf`, `lits` (each atom signed by its bit; `chi` is their `⋀`), the truth table `rows`; `nub`, `atoms` (the var, ○, □ and U subformulas), `□Arg`/`○Arg`/`UArg` (the A with X = □ A, resp. ○ A, and the pair (A , B) with X = A U B, by pattern matching);
+   `rowOf`, `lits` (each atom signed by its bit; `chi` is their `⋀`), the truth table `rows`, `rowEq` (the `DecEq` of rows); `nub`, `atoms` (the var, ○, □ and U subformulas), `□Arg`/`○Arg`/`UArg` (the A with X = □ A, resp. ○ A, and the pair (A , B) with X = A U B, by pattern matching);
    `evalSkel-cong` (readings agreeing on the atoms agree on `sub P`),
    `evalSkel-agree` (a compositional reading is its own `evalSkel`); `isTaut`, the
    truth-table test that implies `Tautology` (`isTaut-sound`); schemes:
@@ -270,7 +269,7 @@ module name). Folder names never equal a module name.
    `nextPos`, forward orbits; parameterised by the state type, mirroring
    `Statement`'s `Position`/`step`); `OrbitEval` (Boolean `evalAt` at positions,
    □ over the forward orbit, U as `untilList` (`ListTests`) scanning it in
-   order, `evalU-unfold` and `evalU-witness`, and soundness; any state type,
+   order, `evalU-unfold`, `evalU-witness` and its converse `evalU-intro`, and soundness; any state type,
    read by `read`).
 5. **States and transitions (m4 §2)** (`5-States/`) — `Common`
    (the formula-independent base of the
@@ -294,7 +293,8 @@ module name). Folder names never equal a module name.
    `nexts`, `boxDemand` over `demandedBoxes`, `untilDemand` over
    `demandedUntils`, the last two `litOf`; `step v w` is that w makes them all
    true, and `forDemands` shows a property of every demand kind by kind;
-   T1–T5 read back as `stepT1`–`stepT5`, stated by `t1At`–`t5At`; `carry` (T2));
+   T1–T5 read back as `nextKept`, `boxKept` ((T2), (T3)) and `untilKept`
+   ((T4), (T5)); `carry` (T2));
    `StateGraph` (`Graph` and `FairGraph` at `step`, re-exported: the successors
    of v inside us are `outs us v`, a successor-free state is `Sink us v`, walks
    are `Trail v zs w`);
@@ -316,12 +316,10 @@ module name). Folder names never equal a module name.
    `stepLemma : ⊢ chi v ⇒ ○ (beta (outs allStates v))`: the pc node
    `tautStep` under ○, its premises (the demands and state instances)
    discharged by (K○), so its size grows with `sub P`, not with the states).
-   The finite search infrastructure, in the same folder: `RowFinite`
-   (unparameterised: `rowEq`, the `DecEq` of rows, and every set of rows is
-   inductively finite, `SubsetsFinite`, `subsetsFinite`); `Closure` (`Ust`, the
-   explored states: `Graph`'s `ClosureOf` at `step` over `allStates`, applied
-   once as `UstSearch`, seeded by `withP`, the valuations containing `P`, on
-   the pool `States` (`statesFinite`); its members are states, `ustInStates`,
+   The explored states, in the same folder: `Closure` (`Ust`: `Graph`'s
+   `ClosureOf` at `step` over `allStates`, applied once as `UstSearch`, seeded
+   by `withP`, the valuations containing `P`, on the pool
+   `listFinite allStates`; its members are states, `ustInStates`,
    reached from a seed, `ustSeeded`, and from one inside `Ust`, `ustSeedTo`;
    a P-module).
    m4's elimination (§3) is not formalised: the SCC search replaces it, and

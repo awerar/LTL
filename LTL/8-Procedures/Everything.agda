@@ -11,7 +11,6 @@
 module LTL.8-Procedures.Everything where
 
 open import LTL.5-States.Common           public
-open import LTL.5-States.RowFinite        public
 open import LTL.5-States.Valuation        public
 open import LTL.5-States.State            public
 open import LTL.5-States.Step             public

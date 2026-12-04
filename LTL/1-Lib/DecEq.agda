@@ -4,15 +4,15 @@
 -- lists decided by it, and finiteness.
 --
 -- DecEq A bundles the test with its two lemmas, so the graph layer takes one
--- argument for it; boolEq is the instance at Bool, LTL.5-States.Valuation
--- builds the one at Val, and LTL.9-Tests.GraphExamples one at Nat.  Membership eq
+-- argument for it; LTL.2-Syntax.Skel's rowEq is the instance at rows (so at
+-- valuations), and LTL.9-Tests.GraphExamples has one at Nat.  Membership eq
 -- opens the record and adds membership ∈ᵛ, inequality ≢ᵛ, list difference
 -- ∖, list intersection ∩ˡ, and the sets listSet xs and singleton v
 -- (LTL.1-Lib.Subsets).  It is a module rather than definitions inside the
 -- record, so each lemma stays a definition of its own.
 -- Finite eq Pool is exhaustibility (LTL.1-Lib.Exhaustible) with ≢ᵛ as the
 -- apartness; LTL.1-Lib.Nodes fixes eq.  The superscript ᵛ reads "vertex", the
--- use every instance but boolEq has.
+-- use every instance has.
 
 module LTL.1-Lib.DecEq where
 
@@ -123,27 +123,3 @@ module Membership {A : Set} (eq : DecEq A) where
 
 Finite : {A : Set} -> DecEq A -> Subset A -> Set
 Finite eq Pool = Exhaustible (λ x -> ⟦ Membership._≢ᵛ_ eq x ⟧) Pool
-
-------------------------------------------------------------------------
--- Bool, compared by ⇔ᵇ, so that its ≢ᵛ is ≢ᵇ, is inductively finite
-
-boolEq : DecEq Bool
-boolEq = record { _≡ᵛ_ = _⇔ᵇ_ ; ≡ᵛ-sound = ⇔ᵇ-sound ; ≡ᵛ-refl = ⇔ᵇ-refl }
-
-noThreeDistinct : (x y z : Bool) -> x ≢ᵇ y ≡ true -> x ≢ᵇ z ≡ true
-               -> y ≢ᵇ z ≡ true -> Empty
-noThreeDistinct true  true  z     () e2 e3
-noThreeDistinct true  false true  e1 () e3
-noThreeDistinct true  false false e1 e2 ()
-noThreeDistinct false false z     () e2 e3
-noThreeDistinct false true  false e1 () e3
-noThreeDistinct false true  true  e1 e2 ()
-
-boolFinite : Finite boolEq everything
-boolFinite =
-  everyPick (λ x x∈ ->
-  everyPick (λ y y∈ ->
-  everyPick (λ z z∈ ->
-    emptyElim (noThreeDistinct x y z y∈
-                 (∧ᵇ-trueˡ (x ≢ᵇ z) (y ≢ᵇ z) z∈)
-                 (∧ᵇ-trueʳ (x ≢ᵇ z) (y ≢ᵇ z) z∈)))))

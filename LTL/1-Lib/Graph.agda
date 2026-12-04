@@ -14,7 +14,7 @@
 -- when a round adds nothing; completeness comes from the stopping condition,
 -- not a bound.  The search is generic in its set of seeds, and
 -- LTL.5-States.Closure builds Ust with it too.  closure takes its Finiteᵛ
--- proof as an argument: Ust passes statesFinite, and reachable listFinite.
+-- proof as an argument; both Ust and reachable pass listFinite of their list.
 
 open import LTL.1-Lib.Prelude
 open import LTL.1-Lib.DecEq using (DecEq)

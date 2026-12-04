@@ -18,8 +18,8 @@
 -- Ust is the successor closure of the states containing P, by the growing
 -- search closure of the state graph (LTL.5-States.StateGraph) over
 -- allStates.  That search GROWS its accumulator, so it recurses on a
--- Finiteᵛ proof rather than a length: the states are a finite set
--- (statesFinite), and allStates lies in it.
+-- Finiteᵛ proof rather than a length: the list allStates in hand is a
+-- finite pool (listFinite), as for every other search.
 
 open import LTL.2-Syntax.Formula using (Formula)
 
@@ -27,21 +27,14 @@ module LTL.5-States.Closure (P : Formula) where
 
 open import LTL.5-States.Common
 open import LTL.5-States.Valuation P
-open import LTL.5-States.RowFinite using (subsetsFinite)
+
 open import LTL.5-States.State P
 open import LTL.5-States.Step P
 open import LTL.5-States.StateGraph P
   using (Seeded; seededBy; module ClosureOf; reachesInto)
 
 ------------------------------------------------------------------------
--- The pool of the search: the states.  Each round picks a new one, and
--- statesFinite says that cannot go on forever; every set of rows is finite
--- (LTL.5-States.RowFinite), States among them.
-
-statesFinite : Finiteᵛ States
-statesFinite = subsetsFinite (atoms P) States
-
--- Named rather than applied inline: giving filter-prop its list argument
+-- Every member of allStates is a state.  Named rather than applied inline: giving filter-prop its list argument
 -- against the folded  allStates  keeps the elaborator from unfolding Ust.
 
 allStatesAreStates : Inside allStates States
@@ -56,7 +49,7 @@ withP = ⟦ (λ v -> holdsIn v P) ⟧
 -- runs on it.  UstSearch is that one search, applied once.
 
 private
-  module UstSearch = ClosureOf withP allStates allStatesAreStates statesFinite
+  module UstSearch = ClosureOf withP allStates (∈ᵛ-complete allStates) (listFinite allStates)
 
 Ust : Subgraph
 Ust = UstSearch.closure
