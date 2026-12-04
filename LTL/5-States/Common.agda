@@ -2,8 +2,8 @@
 
 -- LTL.5-States.Common -- the formula-independent base of the P-modules.
 --
--- The modules from LTL.5-States.State to LTL.7-SCC.SccSeed are parameterised by
--- the formula P.  What they share that does not mention P is opened from
+-- The modules from LTL.5-States.State to LTL.7-SCC.SccExtract are
+-- parameterised by the formula P.  What they share that does not mention P is opened from
 -- here, so that an importer who opens them unapplied does not see a spurious
 -- P argument: the derived rules (LTL.3-Rules.Temporal, with the
 -- propositional ones of LTL.3-Rules.Prop), the skeleton lemmas behind the pc nodes

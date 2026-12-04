@@ -79,7 +79,7 @@ posIn (vpos s rest wk subset) = subset s here
 -- first edge of the loop's trail is the closing step from r to it.
 
 loopPos : {r : Val} -> Loop Ust r -> Pos
-loopPos lp = Loop.next lp , Loop.back lp
+loopPos lp = Loop.first lp , Loop.back lp
 
 loopValid : {r : Val} (lp : Loop Ust r) -> ValidPos r (loopPos lp)
 loopValid (loopBy q qs (tCons e t) h) = vpos q qs t h
@@ -122,9 +122,12 @@ module ValidAlong {r : Val} (lp : Loop Ust r) where
 lassoLoop : Lasso v0 -> Pos
 lassoLoop l = loopPos (Circuit.loop (FairLoop.fairCircuit l))
 
+-- The stem: the states after v0 up to r.
+lassoStem : Lasso v0 -> List Val
+lassoStem l = Reaches.via (FairLoop.stem l)
+
 lassoRest : Lasso v0 -> List Val
-lassoRest l =
-  Reaches.via (FairLoop.stem l) ++ Loop.cycle (Circuit.loop (FairLoop.fairCircuit l))
+lassoRest l = lassoStem l ++ Loop.cycle (Circuit.loop (FairLoop.fairCircuit l))
 
 startValid : v0 ∈ Ust -> (l : Lasso v0) -> ValidPos (FairLoop.r l) (v0 , lassoRest l)
 startValid mv0 (fairLoop r (reachesBy st ts sst) (circuit (loopBy q qs t h) wit)) =

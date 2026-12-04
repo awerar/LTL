@@ -1,14 +1,13 @@
 {-# OPTIONS --safe --without-K --exact-split #-}
 
--- LTL.1-Lib.ListTests -- Boolean tests over lists, at any element type,
--- which the searches run on: an order on Nat to measure lists by, deciding
--- whether every member passes a test (decideAll, with a counterexample if not)
--- and its dual (decideAny, a member that passes or the fact that none does),
--- and the facts that a filter removing something shrinks its list and that a
--- list is empty or has a member.  A test p is stated about as p x ≡ true;
--- sets are LTL.1-Lib.Subsets'.  Plain membership lemmas are in
--- LTL.1-Lib.Prelude; the part that needs an equality test on the elements is
--- LTL.1-Lib.DecEq.
+-- LTL.1-Lib.ListTests -- Boolean tests over lists, at any element type:
+-- deciding whether every member passes a test (decideAll, with a
+-- counterexample if not) and its dual (decideAny, a member that passes or the
+-- fact that none does), which the searches run on; that a list is empty or
+-- has a member; and Until over a list (untilList), which the evaluation on a
+-- lasso scans an orbit with.  A test p is stated about as p x ≡ true; sets
+-- are LTL.1-Lib.Subsets'.  Plain membership lemmas are in LTL.1-Lib.Prelude;
+-- the part that needs an equality test on the elements is LTL.1-Lib.DecEq.
 
 module LTL.1-Lib.ListTests where
 
@@ -17,36 +16,10 @@ open import LTL.1-Lib.Prelude public
 -- The implicit arguments the signatures below leave out.
 
 private variable
-  n m a b c : Nat
   A         : Set
   p         : A -> Bool
   y         : A
   ys        : List A
-
-------------------------------------------------------------------------
--- Order on Nat, named as in the standard library.  Only finiteOfList
--- (LTL.1-Lib.Nodes) uses it, to bound the length of a list.
-
-infix 4 _≤_
-
-data _≤_ : Nat -> Nat -> Set where
-  z≤n : {n : Nat}            -> zero ≤ n
-  s≤s : {n m : Nat} -> n ≤ m -> suc n ≤ suc m
-
-≤-refl : (n : Nat) -> n ≤ n
-≤-refl zero    = z≤n
-≤-refl (suc n) = s≤s (≤-refl n)
-
-≤-step : n ≤ m -> n ≤ suc m
-≤-step z≤n     = z≤n
-≤-step (s≤s l) = s≤s (≤-step l)
-
-≤-trans : a ≤ b -> b ≤ c -> a ≤ c
-≤-trans z≤n     l       = z≤n
-≤-trans (s≤s k) (s≤s l) = s≤s (≤-trans k l)
-
-≤-pred : suc a ≤ suc b -> a ≤ b
-≤-pred (s≤s l) = l
 
 ------------------------------------------------------------------------
 -- Deciding whether every member of a list passes a boolean test, with a
@@ -90,39 +63,6 @@ decideAny p xs = fromAll (decideAll (λ x -> ¬ᵇ p x) xs)
     fromAll : AllDecision (λ x -> ¬ᵇ p x) xs -> AnyDecision p xs
     fromAll (counterexample x m q) = witness x m (¬ᵇ-false (p x) q)
     fromAll (allTrue f)            = noneTrue (λ {x} m -> ¬ᵇ-true (p x) (f m))
-
-------------------------------------------------------------------------
--- filter against length: a filter that removes a member shrinks the list
-
-filter-≤ : (p : A -> Bool) (xs : List A)
-        -> length (filter p xs) ≤ length xs
-filter-≤ p []       = z≤n
-filter-≤ p (y ∷ ys) = aux (p y)
-  where
-    aux : (b : Bool)
-       -> length (if b then (y ∷ filter p ys) else filter p ys) ≤ suc (length ys)
-    aux true  = s≤s    (filter-≤ p ys)
-    aux false = ≤-step (filter-≤ p ys)
-
-filter-< : (p : A -> Bool) (xs : List A)
-        -> ∃[ x ∈ xs ] p x ≡ false
-        -> suc (length (filter p xs)) ≤ length xs
-filter-< p []       (x , ()      , e)
-filter-< p (y ∷ ys) (x , here    , e) =
-  subst (λ b -> suc (length (if b then (y ∷ filter p ys) else filter p ys))
-                ≤ suc (length ys))
-        (sym e) (s≤s (filter-≤ p ys))
-filter-< p (y ∷ ys) (x , there m , e) = aux (p y)
-  where
-    aux : (b : Bool)
-       -> suc (length (if b then (y ∷ filter p ys) else filter p ys)) ≤ suc (length ys)
-    aux true  = s≤s    (filter-< p ys (x , m , e))
-    aux false = ≤-step (filter-< p ys (x , m , e))
-
-length-≤0-∈ : (xs : List A) {x : A}
-           -> length xs ≤ zero -> x ∈ xs -> Empty
-length-≤0-∈ []       l  ()
-length-≤0-∈ (y ∷ ys) () m
 
 ------------------------------------------------------------------------
 -- Until over a list: some member passes q, and every member before it

@@ -4,9 +4,9 @@
 -- test eq (LTL.1-Lib.DecEq): the names of the hypotheses the graph searches
 -- repeat, inductive finiteness (Finiteᵛ, listFinite), and the invariant of the
 -- searches, Inside xs Pool.  That invariant is the bridge between the lists a
--- search walks and the set its pool is, and it gets the algebra
--- (Inside-⊆, Inside-∩, Inside-apart) that LTL.1-Lib.Subsets gives ⊆ˢ.  Lists
--- on their own (∈ᵛ, ∖, ∩ˡ) are Membership's, in LTL.1-Lib.DecEq.
+-- search walks and the set its pool is, and it gets the algebra (Inside-⊆,
+-- Inside-∩, Inside-apart, Inside-∖) that LTL.1-Lib.Subsets gives ⊆ˢ.  Lists on
+-- their own (∈ᵛ, ∖, ∩ˡ) are Membership's, in LTL.1-Lib.DecEq.
 --
 -- The graph layer (LTL.1-Lib.Graph, LTL.1-Lib.FairGraph) uses it at any node
 -- type; LTL.5-States.Valuation instantiates it at Val, and that instance is
@@ -73,23 +73,6 @@ Finiteᵛ : Subset Node -> Set
 Finiteᵛ Pool = Finite eq Pool
 
 ------------------------------------------------------------------------
--- A list gives an inductively finite set.  The length bound is paid once, here,
--- and no search counts anything afterwards.
-
-finiteOfList : {Pool : Subset Node} (bound : Nat) (xs : List Node)
-            -> length xs ≤ bound
-            -> (∀[ x ∈ˢ Pool ] x ∈ xs) -> Finiteᵛ Pool
-finiteOfList               zero        xs short subset =
-  everyPick (λ x x∈ -> emptyElim (length-≤0-∈ xs short (subset x x∈)))
-finiteOfList {Pool = Pool} (suc bound) xs short subset =
-  everyPick (λ x x∈ -> finiteOfList bound (filter (x ≢ᵛ_) xs)
-    (≤-pred (≤-trans (filter-< (x ≢ᵛ_) xs (x , subset x x∈ , ≢ᵛ-self x))
-                     short))
-    (λ z z∈ -> ∈-filter⁺ (x ≢ᵛ_) xs
-                 (subset z (∩-fst {E = Pool} {F = ⟦ x ≢ᵛ_ ⟧} z z∈))
-                 (∩-snd {E = Pool} {F = ⟦ x ≢ᵛ_ ⟧} z z∈)))
-
-------------------------------------------------------------------------
 -- The invariant the searches carry.  Inside xs Pool says every member of the
 -- list xs is in the set Pool.  Taking x out of the candidates passes to
 -- Pool ∩ ⟦ x ≢ᵛ_ ⟧ , exactly the smaller pool that next hands over, so the
@@ -150,8 +133,26 @@ Inside-∖ ws C {x} s subset m =
                          (filter-prop _ ws))
 
 ------------------------------------------------------------------------
--- A list in hand is a finite pool.
+-- A list in hand is a finite pool.  A one-point pool is exhausted after one
+-- pick, since nothing in it differs from that point; and listSet (x ∷ xs) is
+-- singleton x ∪ listSet xs by computation, so exhaustibleUnion adds the
+-- points one at a time.  No search counts anything.
+
+singletonFinite : (x : Node) -> Finiteᵛ (singleton x)
+singletonFinite x =
+  everyPick (λ y y∈ -> everyPick (λ z z∈ -> emptyElim (sameAgain y z y∈ z∈)))
+  where
+    -- y and z are both x, so z is no pick apart from y
+    sameAgain : (y z : Node) -> y ≡ᵛ x ≡ true -> (z ≡ᵛ x) ∧ᵇ (y ≢ᵛ z) ≡ true
+             -> Empty
+    sameAgain y z ey ez =
+      true≢false
+        (trans (sym (∧ᵇ-trueʳ (z ≡ᵛ x) (y ≢ᵛ z) ez))
+               (subst (λ u -> y ≢ᵛ u ≡ false)
+                      (trans (≡ᵛ-sound y x ey)
+                             (sym (≡ᵛ-sound z x (∧ᵇ-trueˡ (z ≡ᵛ x) (y ≢ᵛ z) ez))))
+                      (≢ᵛ-self y)))
 
 listFinite : (xs : List Node) -> Finiteᵛ (listSet xs)
-listFinite xs = finiteOfList (length xs) xs (≤-refl (length xs))
-                       (∈ᵛ-sound xs)
+listFinite []       = everyPick (λ x ())
+listFinite (x ∷ xs) = exhaustibleUnion (singletonFinite x) (listFinite xs)

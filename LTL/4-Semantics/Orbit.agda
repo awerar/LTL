@@ -131,8 +131,11 @@ module _ (loop : Pos) where
   -- The rest of the stretch from pos, then one turn of the cycle: the
   -- stretch from loop.
 
+  orbitLength : Pos -> Nat
+  orbitLength pos = length (stretch pos) + length (stretch loop)
+
   orbit : Pos -> List Pos
-  orbit pos = orbitN (length (stretch pos) + length (stretch loop)) pos
+  orbit pos = orbitN (orbitLength pos) pos
 
   -- Every position of an orbit is reached from its start by iterating.  The
   -- search starts at the j-th iterate and counts j up as it walks on.
@@ -144,8 +147,7 @@ module _ (loop : Pos) where
   ∈orbitN-iter pos (suc n) j q (there m) = ∈orbitN-iter pos n (suc j) q m
 
   ∈orbit-iter : (pos : Pos) -> ∀[ q ∈ orbit pos ] Σ[ t ∈ Nat ] posIter pos t ≡ q
-  ∈orbit-iter pos q m =
-    ∈orbitN-iter pos (length (stretch pos) + length (stretch loop)) zero q m
+  ∈orbit-iter pos q m = ∈orbitN-iter pos (orbitLength pos) zero q m
 
   -- So what holds at every iterate holds on the whole orbit.
 

@@ -69,7 +69,7 @@ derivable exactly when it is valid, and that it has a lasso countermodel
 exactly when it is not valid.  All three are obtained from a single total
 function
 \[
-  \agda{decide}\;:\;(Q:\mathrm{Formula})\to\;\proves Q\ \uplus\ \mathrm{LassoCountermodel}(Q),
+  \agda{decide}\;:\;(Q:\mathrm{Formula})\to\;\proves Q\ \uplus\ \mathrm{Countermodel}(Q),
 \]
 which returns either a Hilbert derivation of $Q$ or a finite lasso on which $Q$
 is false.  Neither answer is obtained by refuting the other: each branch builds
@@ -86,7 +86,7 @@ statement                                  Main                   §1
 │   └─ decide Q                            8-Procedures/Decide
 │       └─ sccGraph = fairOrCert evPreds Ust                      §4, §5
 │           ├─ Cert   → provableSCC      : ⊢ Q                    §6
-│           └─ FairIn → fairCountermodel : LassoCountermodel Q    §7
+│           └─ FairIn → fairCountermodel : Countermodel Q         §7
 └─ (states, steps, eventualities, Ust, finiteness: the ground) §3
 \end{verbatim}
 
@@ -167,7 +167,7 @@ nothing beneath it uses postulates, holes or unchecked termination.
 
 \paragraph{The procedure's own answer type.}
 \agda{decide} does not return \agda{Statement}'s countermodel but its own,
-\at{LassoCountermodel}{8-Procedures/Answer}: a valuation \agda{start}, a lasso
+\at{Countermodel}{8-Procedures/Answer}: a valuation \agda{start}, a lasso
 of states from it (Section~\ref{sec:lasso}), and the fact that a
 \emph{boolean} evaluation of $Q$ on that lasso at stage $0$ is false.  Boolean
 evaluation is what the search can compute with; the gap between it and
@@ -296,7 +296,12 @@ $(A,B)$ with $A\Until B$ an atom.  A valuation is a \emph{state}
 These are the parts of $\Always A\leftrightarrow A\wedge\Next\Always A$ and of
 (UExp) that speak of one instant only, and the only conditions a row of bits
 can fail, since the skeleton reads $\Always A$, $A\Until B$ and their arguments
-as unrelated atoms.  Each is derivable (\agda{instanceDerivable}).
+as unrelated atoms.  Each is derivable (\agda{instanceDerivable}), and so is
+their conjunction $\Sigma$ (\agda{stateCondition},
+\agda{stateConditionDerivable}): one (PC) node
+$X_1\to\cdots\to X_m\to X_1\wedge\cdots\wedge X_m$ (\agda{taut⋀Intro}) and a
+modus ponens per instance.  The tautologies below take $\Sigma$ as their one
+premise, so each use of them costs a single modus ponens for the instances.
 \agda{States} is the set of states, and \agda{allStates} the list of them
 (the rows over the atoms that pass the test).
 
@@ -331,7 +336,15 @@ as $v$ reads them, hence so is every subformula (\agda{chiReads},
 \end{proof}
 
 \paragraph{Transitions} (\texttt{5-States/Step}).
-$\agda{step}\,v\,w$ holds when
+A step from $v$ demands literals of the successor (\agda{demands}):
+$B$ with the bit of $\Next B$ at $v$ for $B$ in \agda{nexts}
+(\agda{nextDemand}); $\Always A$ with its bit at $v$ for $A$ in
+\agda{boxes}, unless both $\Always A$ and $A$ fail at $v$
+(\agda{boxDemand}, \agda{demandedBoxes}); and $A\Until B$ with its bit at $v$
+for $(A,B)$ in \agda{untils}, where $A\Until B$ holds and $B$ fails, or
+$A\Until B$ fails and $A$ holds, at $v$ (\agda{untilDemand},
+\agda{demandedUntils}).  $\agda{step}\,v\,w$ holds when $w$ makes every
+demand true.  Read back (\agda{stepT1}--\agda{stepT5}), this is
 \begin{itemize}
 \item[(T1)] for $B$ in \agda{nexts}: $\Next B\in v$ iff $B\in w$;
 \item[(T2)] for $A$ in \agda{boxes}: $\Always A\in v$ implies $\Always A\in w$;
@@ -350,14 +363,9 @@ $\Always A\mapsto\Next\Always A$ or $A\Until B\mapsto\Next(A\Until B)$ is
 needed.  (T3) and (T4) are \emph{persistence}
 (\agda{persist}, in \texttt{5-States/Eventuality}): a pending eventuality
 stays pending until it is fulfilled.
-(T2) is \agda{carry}.  Read from $v$, the conditions are literals demanded of
-the successor: $B$ with the bit of $\Next B$ at $v$ for $B$ in \agda{nexts}
-(\agda{nextDemand}), and $\Always A$ with its bit at $v$ for $A$ in
-\agda{boxes}, unless both $\Always A$ and $A$ fail at $v$
-(\agda{boxDemand}, \agda{demandedBoxes}), and $A\Until B$ with its bit at $v$
-where the premise of (T4) or (T5) holds at $v$ (\agda{untilDemand},
-\agda{demandedUntils}).  A state is a successor of $v$
-exactly when it meets them; this is what the step lemma derives.
+(T2) is \agda{carry}.  Since \agda{step} is stated by its demands, a state
+meeting them is a successor of $v$ by definition; they are what the step
+lemma derives.
 
 \texttt{5-States/StateGraph} instantiates the graph layer of
 Section~\ref{sec:graph} at $G=\agda{step}$, so the successors of $v$ inside a
@@ -368,13 +376,15 @@ $U$ when there are none.
 The step lemma speaks of all state-successors.  The search runs on a smaller list,
 $\Ust$ (\agda{Ust}): the states reachable by steps from a state containing
 $P$, computed by the growing search of Section~\ref{sec:graph} seeded with
-\agda{withP} (applied once, as \agda{UstSearch}).  Three properties are all
+\agda{withP} (applied once, as \agda{UstSearch}).  Four properties are all
 that is used of it:
 \begin{itemize}
 \item \agda{ustInStates}: every member of $\Ust$ is a state;
 \item \agda{ustSeed}: every state containing $P$ is in $\Ust$;
 \item \agda{ustClosed}: every state-successor of a member of $\Ust$ is in
-  $\Ust$.
+  $\Ust$;
+\item \agda{ustSeedTo}: every member of $\Ust$ is reached inside $\Ust$ from
+  a member containing $P$ (Section~\ref{sec:lasso}).
 \end{itemize}
 Later, \agda{ustClosed} lets a refutation use \emph{all} successors of a state
 in $\Ust$, and \agda{ustSeed} disposes of the states outside $\Ust$ without any
@@ -554,14 +564,13 @@ The search itself is one line, in \texttt{7-SCC/SccExtract}:
 \]
 and \agda{decide} (\texttt{8-Procedures/Decide}) is the case split
 \begin{verbatim}
-decide : ⊢ Q ⊎ LassoCountermodel Q
+decide : ⊢ Q ⊎ Countermodel Q
 decide with sccGraph
 ... | inl fair = inr (fairCountermodel fair)
 ... | inr cert = inl (provableSCC cert)
 \end{verbatim}
-The search runs on the whole of $\Ust$ rather than from a single vertex
-(\agda{fairGraph} would do the latter) because the derivation has to account
-for every state.
+The search runs on the whole of $\Ust$ rather than on what a single vertex
+reaches because the derivation has to account for every state.
 
 \section{The refutation branch: a certificate gives $\proves Q$}\label{sec:refute}
 
@@ -588,16 +597,15 @@ For every valuation $v$,
 $\ \proves\chi_v\to\Next\beta_{\outs_{\agda{allStates}}(v)}$.
 \end{lemma}
 \begin{proof}
-The successors are not enumerated.  Let $X_1,\dots,X_n$ be the state
-instances and the literals a step from $v$ demands.  Then
-$X_1\to\cdots\to X_n\to\beta_{\outs(v)}$ is a tautology (\agda{tautStep}): a
-reading satisfying the premises is a state (\agda{skelRow}) and a successor
-of $v$ (\agda{stepSkel}), and its $\chi$ is a true disjunct.  (D1) puts this
-one (PC) node under $\Next$, and each premise is discharged under $\Next$ by
-(K$\Next$), from $\proves\chi_v\to\Next X_i$:
+The successors are not enumerated.  Let $X_1,\dots,X_n$ be the literals a
+step from $v$ demands.  Then
+$\Sigma\to X_1\to\cdots\to X_n\to\beta_{\outs(v)}$ is a tautology
+(\agda{tautStep}): a reading satisfying the premises is a state
+(\agda{skelRow}) and a successor of $v$ (\agda{stepSkel}), and its $\chi$ is a
+true disjunct.  Modus ponens with \agda{stateConditionDerivable} discharges
+$\Sigma$, (D1) puts the rest under $\Next$, and each $X_i$ is discharged
+under $\Next$ by (K$\Next$), from $\proves\chi_v\to\Next X_i$:
 \begin{itemize}
-\item a state instance: (D1) on its derivation (\agda{□Elim}, or a half of
-  (UExp): \agda{uNow}, \agda{uLocal});
 \item (T1) at $B$: \agda{chiProj} gives the literal of $\Next B$, which is
   $\Next$ of the literal of $B$, by (Lin) when negative (\agda{lit○});
 \item (T2) at $A$: $\chi_v\to\Always A\to\Next\Always A$ (Exp);
@@ -645,8 +653,8 @@ all, $\beta_{\outs(u)}=\bot$ and the argument is the same.
 \end{proof}
 
 \begin{lemma}[Block case, \agda{extractBlock}]
-Let $D\subseteq\Ust$ be closed under successors inside $W$, let $X$ be a
-formula, and suppose that $\proves\chi_z\to X$ and
+Let $C$ be closed under successors inside $W$, let $D=C\cap\Ust$, let $X$ be
+a formula, and suppose that $\proves\chi_z\to X$ and
 $\proves\chi_z\to\neg\Always X$ for every $z\in D$.  If
 $\agda{Refuted}\,W$, then $\proves\neg\beta_D$.
 \end{lemma}
@@ -656,8 +664,9 @@ Take the invariant $B:=\beta_D$.
 \item[(i)] $\proves B\to X$: \agda{betaElimPC}.
 \item[(ii)] $\proves B\to\Next B$: for $z\in D$, the step lemma gives
   $\chi_z\to\Next\beta_{\outs(z)}$.  A successor $w$ outside $W$ is refuted by
-  hypothesis (it is in $\Ust$ by \agda{ustClosed}); one inside $W$ is in $D$ by
-  closure, so $\chi_w\to B$.  Hence $\beta_{\outs(z)}\to B$, and under $\Next$
+  hypothesis (it is in $\Ust$ by \agda{ustClosed}); one inside $W$ is in $C$
+  by closure and in $\Ust$ by \agda{ustClosed}, so in $D$, and
+  $\chi_w\to B$.  Hence $\beta_{\outs(z)}\to B$, and under $\Next$
   (D2).
 \item[(iii)] $\proves B\to\Always X$: (Ind) through (D5) (\agda{indRule}) gives
   $B\to\Always B$, and (D3) with (i) gives $\Always B\to\Always X$.
@@ -669,13 +678,11 @@ One use of (Ind) refutes the whole block, once.  \agda{blockStep}
 adapts the lemma to \agda{certBlocks}'s (block) hypothesis: the missed fairness
 set is read back as some $\agda{evPred}\,e$ (\agda{∈-evPreds⁻}); missing it
 gives, at each $z$, that the eventuality is pending and not fulfilled
-(\agda{evMiss}), and \agda{chiProj} turns both bits into implications from
+(\agda{evMiss}), and \agda{chiLit} turns both bits into implications from
 $\chi_z$.  For $\neg\Always A$ take $X:=A$: $\chi_z$ gives $A$ and $\neg\Always
 A$.  For $A\Until B$ take $X:=\neg B$: $\chi_z$ gives $\neg B$, and gives
 $A\Until B$, hence $\neg\Always\neg B$ by (UEv).  So (UEv) is where Until's
-promise is cashed in, as $\neg\Always A$ is for $\Always$; and since
-\agda{certBlocks} knows nothing of $\Ust$, the block is cut down to $D=C\cap\Ust$,
-which is still closed because $\Ust$ is.
+promise is cashed in, as $\neg\Always A$ is for $\Always$.
 
 \subsection*{Closing: \agda{certRefutesP} and \agda{provableSCC}}
 
@@ -684,14 +691,13 @@ If $C_1,\dots,C_k$ cover $\Ust$ and $\proves\neg\beta_{C_i\cap\Ust}$ for each
 $i$, then $\proves\neg P$.
 \end{lemma}
 \begin{proof}
-With $X_1,\dots,X_m$ the state instances, the formula $X_1\to\cdots\to X_m\to
+The formula $\Sigma\to
 \neg\beta_{C_1\cap\Ust}\to\cdots\to\neg\beta_{C_k\cap\Ust}\to\neg P$ is a
-tautology (\agda{tautClose}): a reading $\rho$ satisfying the state instances
+tautology (\agda{tautClose}): a reading $\rho$ satisfying $\Sigma$
 is a state (\agda{skelRow}); if it made $P$ true, that state would contain
 $P$, so lie in $\Ust$ (\agda{ustSeed}), so in some $C_i$, whose $\beta$ it
-makes true.  Each state instance is discharged by its derivation
-(\agda{instanceDerivable}, through \agda{mpChain}), and each block by its
-refutation.
+makes true.  $\Sigma$ is discharged by \agda{stateConditionDerivable}, and
+each block by its refutation.
 \end{proof}
 
 This is state completeness relativised to $\Ust$: no state outside $\Ust$
@@ -704,7 +710,7 @@ by double negation.  This branch never mentions a lasso.
 \paragraph{From a fair circuit to a lasso.}
 The search returns a circuit at some $r\in\Ust$, which may lie anywhere in
 $\Ust$.  A countermodel must start at a state containing $\neg Q$.
-\begin{lemma}[\at{ustSeedTo}{7-SCC/SccSeed}]
+\begin{lemma}[\at{ustSeedTo}{5-States/Closure}]
 Every $w\in\Ust$ is reached inside $\Ust$ from a state of $\Ust$ containing $P$.
 \end{lemma}
 \begin{proof}
@@ -788,7 +794,7 @@ induction along the finite scan of the orbit makes it false.
 
 \agda{hintikkaStart} applies this at the start $(v_0,\agda{lassoRest})$.  Since
 $v_0$ contains $\neg Q$ and $Q\in\Sub(\neg Q)$, $Q$ evaluates to false at stage
-$0$, which is the field \agda{falseAtStart} of the countermodel.  No infinite
+$0$, which is the field \agda{evalFalse} of the countermodel.  No infinite
 sequence is constructed, no lasso is ``unwound'', and no pigeonhole is
 needed: the search delivered the cycle.
 
@@ -865,16 +871,16 @@ Orbits & \agda{orbit}, \agda{orbit-split}, \agda{orbit-all} & \texttt{4-Semantic
 Soundness on lassos & \agda{sound}, \agda{evalU-unfold} & \texttt{4-Semantics/OrbitEval}\\
 Valuations & \agda{Val}, \agda{holdsIn} & \texttt{5-States/Valuation}\\
 States, $\chi$, $\beta$ & \agda{stateInstances}, \agda{isState}, \agda{chi}, \agda{beta} & \texttt{5-States/State}\\
-Transitions (T1)--(T5) & \agda{step}, \agda{carry}, \agda{nextDemand} & \texttt{5-States/Step}\\
+Transitions (T1)--(T5) & \agda{step}, \agda{demands}, \agda{carry} & \texttt{5-States/Step}\\
 Eventualities, persistence, fairness sets & \agda{pending}, \agda{persist}, \agda{trailPersist}, \agda{evPred} & \texttt{5-States/Eventuality}\\
-Explored states & \agda{Ust}, \agda{ustSeed}, \agda{ustClosed} & \texttt{5-States/Closure}\\
+Explored states & \agda{Ust}, \agda{ustSeed}, \agda{ustClosed}, \agda{ustSeedTo} & \texttt{5-States/Closure}\\
 Tautologies about $\chi$, $\beta$ & \agda{tautStep}, \agda{tautClose} & \texttt{5-States/Taut}\\
 (L5), closing & \agda{betaElimPC}, \agda{closePC} & \texttt{5-States/CompletePC}\\
 Step lemma & \agda{stepLemma}, \agda{chiProj} & \texttt{5-States/StepLemma}\\
 Lassos & \agda{Lasso}, \agda{circuitFair} & \texttt{6-Countermodel/Lasso}\\
 Hintikka's lemma & \agda{globalFulfil}, \agda{hintikka} & \texttt{6-Countermodel/Hintikka}\\
 Refutation by certificate & \agda{extractR1}, \agda{extractBlock}, \agda{certRefutesP} & \texttt{7-SCC/SccExtract}\\
-Seeds & \agda{ustSeedTo} & \texttt{7-SCC/SccSeed}\\
+
 The procedure & \agda{provableSCC}, \agda{decide} & \texttt{8-Procedures/Decide}\\
 Bridge to \agda{Statement} & \agda{⊢-valid}, \agda{toCountermodel} & \texttt{8-Procedures/Correct}\\
 The obligations & \agda{statement} & \texttt{Main}\\

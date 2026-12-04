@@ -16,7 +16,8 @@ can be mixed.  ASCII words and operators are translated as follows:
     true  false        ⊤  ⊥
 
 and the variables p q r s t and x0, x1, ... become var 0 .. var 4 and
-var N, the names LTL.Pretty prints them with.  Until is U in both.
+var N; LTL.Pretty prints var 0 .. var 4 as p .. t and later ones as x5, x6,
+...  Until is U in both.
 Precedence is Agda's: the prefix operators bind tightest, then U, ∧, ∨, ⇒
 (right associative), ⇔.
 Any other name is passed to Agda unchanged.  The formula is evaluated in a

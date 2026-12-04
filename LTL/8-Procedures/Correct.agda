@@ -4,12 +4,13 @@
 --
 -- A DecisionProcedure answers true only for formulas valid on every lasso, and
 -- false only with a lasso on which the formula fails.  decide answers with
--- ⊢ Q ⊎ LassoCountermodel Q , and the two branches meet Statement through one
+-- ⊢ Q ⊎ Countermodel Q , and the two branches meet Statement through one
 -- bridge: when a Statement lasso L starts at pos0 and loops back to loop
 -- (ReadsAs L loop pos0), the Boolean evaluation of LTL.4-Semantics.OrbitEval
 -- at stage n IS truth at time n of S.interpret L (evalAt-holds,
--- holds-evalAt, by induction on the formula).  The □ case uses the finite forward orbit: every iterate of a
--- position is in its orbit, and every member of the orbit is an iterate.
+-- holds-evalAt, by induction on the formula).  The □ case uses the finite
+-- forward orbit: every iterate of a position is in its orbit, and every member
+-- of the orbit is an iterate.
 -- The U case reads a witness off a true scan (evalU-witness) one way, and
 -- unfolds (evalU-unfold) along the semantics' witness the other way.
 --
@@ -146,6 +147,12 @@ module _ {St : Set} (read : St -> S.Instant) where
 
     holds-evalAt (○ A) n h = holds-evalAt A (suc n) h
 
+    holds-evalAt (□ A) n h =
+      E.eval□-intro loop A (stage n)
+        (O.orbit-all loop (EvalsTrue A) (stage n)
+           (λ t -> subst (EvalsTrue A) (O.posIter-+ loop pos0 t n)
+                         (holds-evalAt A (t + n) (h t))))
+
     holds-evalAt (A U B) n (k , hb , ha) = holdsU k n hb ha
       where
         -- B is k instants on: unfold k times, moving the stage on by one
@@ -165,12 +172,6 @@ module _ {St : Set} (read : St -> S.Instant) where
                          (subst (λ i -> S.interpret L , i ⊨ B) (sym (+-suc k n)) hb)
                          (λ j lt -> subst (λ i -> S.interpret L , i ⊨ A) (sym (+-suc j n))
                                           (ha (suc j) lt)))))
-
-    holds-evalAt (□ A) n h =
-      E.eval□-intro loop A (stage n)
-        (O.orbit-all loop (EvalsTrue A) (stage n)
-           (λ t -> subst (EvalsTrue A) (O.posIter-+ loop pos0 t n)
-                         (holds-evalAt A (t + n) (h t))))
 
 ------------------------------------------------------------------------
 -- Soundness: a derivable formula is valid.  A Statement lasso l is a lasso of
@@ -198,13 +199,13 @@ module _ {St : Set} (read : St -> S.Instant) where
 ------------------------------------------------------------------------
 -- A countermodel is a Statement countermodel.  Its lasso, read through
 -- assignment (¬ Q), is a Statement lasso: start followed by rest, then the
--- cycle from loop for ever.  Q is false at stage 0 (falseAtStart), so it is not true at
--- time 0.
+-- cycle from loop for ever.  Q is false at stage 0 (evalFalse), so it is
+-- not true at time 0.
 
-toCountermodel : (Q : Formula) -> LassoCountermodel Q -> S.LassoCountermodel Q
+toCountermodel : (Q : Formula) -> Countermodel Q -> S.LassoCountermodel Q
 toCountermodel Q c = S.counter L qFalse
   where
-    open LassoCountermodel c
+    open Countermodel c
     loop : Pos (¬ Q)
     loop = lassoLoop (¬ Q) lasso
 
@@ -225,12 +226,12 @@ toCountermodel Q c = S.counter L qFalse
     qFalse h =
       true≢false
         (trans (sym (holds-evalAt read agree Q zero h))
-               falseAtStart)
+               evalFalse)
 
 -- So a countermodel rules out a derivation: the derivation would be valid,
 -- in particular on the countermodel's own lasso.
 
-cmUnderivable : (Q : Formula) -> LassoCountermodel Q -> ⊢ Q -> Empty
+cmUnderivable : (Q : Formula) -> Countermodel Q -> ⊢ Q -> Empty
 cmUnderivable Q c d with toCountermodel Q c
 ... | S.counter L notQ = notQ (⊢-valid d L)
 

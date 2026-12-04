@@ -17,12 +17,13 @@
 -- soundness holds for any derivable C at any position.
 --
 -- In soundness, (PC) holds because evalAt reads the connectives as evalSkel
--- does, and (K ○) and (Lin) because evalAt commutes with ○ definitionally.  (K □) is pointwise on one
--- orbit; (Exp) needs the orbit to contain the position, its successor and the
--- successor's orbit (iter∈orbit).  (Ind) is the one with content: A propagates
--- along posIter pos t by induction on t, and every member of the orbit is
--- such a posIter (orbit-all).  (UExp) is evalU-unfold, and (UEv) holds
--- because a true scan meets B on the orbit, which refutes □ ¬ B.
+-- does, and (K ○) and (Lin) because evalAt commutes with ○ definitionally.
+-- (K □) is pointwise on one orbit; (Exp) needs the orbit to contain the
+-- position, its successor and the successor's orbit (iter∈orbit).  (Ind) is
+-- the one with content: A propagates along posIter pos t by induction on t,
+-- and every member of the orbit is such a posIter (orbit-all).  (UExp) is
+-- evalU-unfold, and (UEv) holds because a true scan meets B on the orbit,
+-- which refutes □ ¬ B.
 
 open import LTL.2-Syntax.Deriv
 open import LTL.1-Lib.ListTests using (untilList; untilList-twice; untilList-true⁻)
@@ -90,7 +91,7 @@ module _ (loop : Pos) where
                -> Σ[ t ∈ Nat ] (evalAt B (posIter loop pos t) ≡ true
                                 × ((j : Nat) -> j <ⁿ t ≡ true
                                      -> evalAt A (posIter loop pos j) ≡ true))
-  evalU-witness A B pos = scan (length (stretch pos) + length (stretch loop)) pos
+  evalU-witness A B pos = scan (orbitLength loop pos) pos
     where
       scan : (n : Nat) (p : Pos)
           -> untilList (evalAt A) (evalAt B) (orbitN loop n p) ≡ true
@@ -142,8 +143,7 @@ module _ (loop : Pos) where
   -- (Exp)
 
   expSound : (A : Formula) (pos : Pos)
-          -> evalAt (□ A ⇒ A ∧ ○ A ∧ ○ □ A) pos ≡
-             true
+          -> evalAt (□ A ⇒ A ∧ ○ A ∧ ○ □ A) pos ≡ true
   expSound A pos =
     ⇒ᵇ-intro (evalAt (□ A) pos)
               (evalAt (A ∧ ○ A ∧ ○ □ A) pos) body
@@ -212,8 +212,6 @@ module _ (loop : Pos) where
           (⇒ᵇ-refl (¬ᵇ evalAt A (nextPos loop pos)))
           (⇒ᵇ-refl (¬ᵇ evalAt A (nextPos loop pos)))
 
-  -- (PC): evalAt is DEFINED by the Boolean connectives at the formula
-  -- connectives, so it is one of the readings a Tautology is true under.
   -- (UExp): after unfolding, both halves are r ⇒ᵇ r.
   sound (uexp {A} {B}) pos =
     subst (λ u -> (u ⇒ᵇ r) ∧ᵇ (r ⇒ᵇ u) ≡ true) (sym (evalU-unfold A B pos))
@@ -232,6 +230,8 @@ module _ (loop : Pos) where
       byWitness (q , m , eq) =
         cong ¬ᵇ_ (all-false-intro (evalAt (¬ B)) (orbit loop pos) (q , m , cong ¬ᵇ_ eq))
 
+  -- (PC): evalAt is DEFINED by the Boolean connectives at the formula
+  -- connectives, so it is one of the readings a Tautology is true under.
   sound (pc {C} t) pos =
     tautologyHolds (λ X -> evalAt X pos) refl refl (λ X -> refl)
                    (λ X Y -> refl) (λ X Y -> refl) (λ X Y -> refl) C t

@@ -2,7 +2,7 @@
 
 -- LTL.8-Procedures.Decide -- the decision procedure:
 --
---   decide : (Q : Formula) -> ⊢ Q ⊎ LassoCountermodel Q
+--   decide : (Q : Formula) -> ⊢ Q ⊎ Countermodel Q
 --
 -- It searches Ust (¬ Q) for a fair component (sccGraph).  A certificate gives
 -- a derivation (provableSCC).  A fair component gives a countermodel,
@@ -33,8 +33,8 @@ open import LTL.5-States.Eventuality     (¬ Q)
 open import LTL.6-Countermodel.Lasso     (¬ Q)
 open import LTL.6-Countermodel.Hintikka  (¬ Q)
 open import LTL.7-SCC.SccExtract         (¬ Q)
-open import LTL.7-SCC.SccSeed            (¬ Q)
-open import LTL.8-Procedures.Answer using (LassoCountermodel; countermodel)
+
+open import LTL.8-Procedures.Answer using (Countermodel; countermodel)
 
 ------------------------------------------------------------------------
 -- The derivation of Q: the certificate refutes ¬ Q (certRefutesP), and
@@ -50,17 +50,17 @@ provableSCC c = mp dne (certRefutesP c)
 -- lemma at stage 0 transfers that to the evaluation.
 
 buildCountermodel : {v0 : Val} -> v0 ∈ Ust -> Lasso v0 -> holdsIn v0 (¬ Q) ≡ true
-       -> LassoCountermodel Q
-buildCountermodel {v0} mv0 l ev = countermodel v0 l evalFalse
+                 -> Countermodel Q
+buildCountermodel {v0} mv0 l ev = countermodel v0 l qFalse
   where
-    evalFalse : eval l Q 0 ≡ false
-    evalFalse = trans (sym (hintikkaStart mv0 l Q (there (sub-self Q))))
-                      (¬ᵇ-true (holdsIn v0 Q) ev)
+    qFalse : eval l Q 0 ≡ false
+    qFalse = trans (sym (hintikkaStart mv0 l Q (there (sub-self Q))))
+                   (¬ᵇ-true (holdsIn v0 Q) ev)
 
 -- A fair circuit through r, reached from a state s containing ¬ Q, is a fair
 -- loop from s, and so a countermodel.
 
-fairCountermodel : FairIn evPreds Ust -> LassoCountermodel Q
+fairCountermodel : FairIn evPreds Ust -> Countermodel Q
 fairCountermodel (fairIn r c) =
   buildCountermodel seedIn (fairLoop r reaches c) seedInSeeds
   where open Seeded (ustSeedTo r (loopBase (Circuit.loop c)))
@@ -69,7 +69,7 @@ fairCountermodel (fairIn r c) =
 -- The decision: the search's certificate gives a derivation, its fair
 -- component a countermodel.
 
-decide : ⊢ Q ⊎ LassoCountermodel Q
+decide : ⊢ Q ⊎ Countermodel Q
 decide with sccGraph
 ... | inl fair = inr (fairCountermodel fair)
 ... | inr cert = inl (provableSCC cert)

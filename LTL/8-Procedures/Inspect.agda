@@ -18,12 +18,16 @@ open import LTL.6-Countermodel.Lasso
 -- The states of a countermodel
 
 -- The states after the start: the stem followed by the cycle (see cmShape).
-cmRest : (Q : Formula) -> LassoCountermodel Q -> List (Val (¬ Q))
-cmRest Q c = lassoRest (¬ Q) (LassoCountermodel.lasso c)
+cmRest : (Q : Formula) -> Countermodel Q -> List (Val (¬ Q))
+cmRest Q c = lassoRest (¬ Q) (Countermodel.lasso c)
+
+-- The stem alone: the states after the start and before the cycle.
+cmStem : (Q : Formula) -> Countermodel Q -> List (Val (¬ Q))
+cmStem Q c = lassoStem (¬ Q) (Countermodel.lasso c)
 
 -- The states of the cycle, which the run repeats forever.
-cmCycle : (Q : Formula) -> LassoCountermodel Q -> List (Val (¬ Q))
-cmCycle Q c = stretchStates (¬ Q) (lassoLoop (¬ Q) (LassoCountermodel.lasso c))
+cmCycle : (Q : Formula) -> Countermodel Q -> List (Val (¬ Q))
+cmCycle Q c = stretchStates (¬ Q) (lassoLoop (¬ Q) (Countermodel.lasso c))
 
 ------------------------------------------------------------------------
 -- Looking at a derivation.  One pass over the tree counts the nodes, and how
@@ -55,11 +59,8 @@ derivCounts (mp d e) =
 derivCounts (gen d)  = counts (suc size) mps (suc gens) inds pcs
   where open DerivCounts (derivCounts d)
 
-derivSize derivMP derivGen derivInd derivPC : {A : Formula} -> ⊢ A -> Nat
+derivSize derivPC : {A : Formula} -> ⊢ A -> Nat
 derivSize d = DerivCounts.size (derivCounts d)
-derivMP   d = DerivCounts.mps  (derivCounts d)
-derivGen  d = DerivCounts.gens (derivCounts d)
-derivInd  d = DerivCounts.inds (derivCounts d)
 derivPC   d = DerivCounts.pcs  (derivCounts d)
 
 ------------------------------------------------------------------------
@@ -67,19 +68,19 @@ derivPC   d = DerivCounts.pcs  (derivCounts d)
 -- of the run, by eval of LTL.6-Countermodel.Lasso.  The formula is arbitrary,
 -- since evalAt is total on all formulas.
 
-cmEval : (Q : Formula) -> LassoCountermodel Q -> Formula -> Nat -> Bool
+cmEval : (Q : Formula) -> Countermodel Q -> Formula -> Nat -> Bool
 cmEval Q c A i = eval (¬ Q) lasso A i
-  where open LassoCountermodel c
+  where open Countermodel c
 
 -- The values of A at the n stages i, i+1, ..., i+n-1.
 
-cmFrom : (Q : Formula) -> LassoCountermodel Q -> Formula -> Nat -> Nat -> List Bool
+cmFrom : (Q : Formula) -> Countermodel Q -> Formula -> Nat -> Nat -> List Bool
 cmFrom Q c A i zero    = []
 cmFrom Q c A i (suc n) = cmEval Q c A i ∷ cmFrom Q c A (suc i) n
 
 -- The values of A at stages 0, ..., n-1 of the run.
 
-cmTrace : (Q : Formula) -> LassoCountermodel Q -> Formula -> Nat -> List Bool
+cmTrace : (Q : Formula) -> Countermodel Q -> Formula -> Nat -> List Bool
 cmTrace Q c A = cmFrom Q c A zero
 
 -- The shape of the lasso: its run is the start followed by cmRest, whose tail
@@ -87,5 +88,5 @@ cmTrace Q c A = cmFrom Q c A zero
 -- agree) and the run is periodic from stage  1 + |cmRest| - |cmCycle|  on,
 -- with period |cmCycle|.
 
-cmShape : (Q : Formula) -> LassoCountermodel Q -> Nat × Nat
+cmShape : (Q : Formula) -> Countermodel Q -> Nat × Nat
 cmShape Q c = length (cmRest Q c) , length (cmCycle Q c)

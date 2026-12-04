@@ -19,8 +19,8 @@
 -- leaves them unfolded.
 -- Variables are p q r s t, then x5, x6, ...
 --
--- To read the output: C-u C-u C-c C-n  prove (□ pv ⇒ pv)  prints the string
--- raw (show is the identity on String, which is all that mode needs).  Over
+-- To read the output: C-u C-u C-c C-n  prove (□ var 0 ⇒ var 0)  prints the
+-- string raw (show is the identity on String, which is all that mode needs).  Over
 -- --interaction-json, plain C-c C-n on  proveLines Q  shows one line per row.
 -- tools/show-proof does the same from a terminal.  Nothing else in the
 -- development depends on this module.
@@ -277,16 +277,16 @@ mutual
   linFound d s notFound    = linNew d s
 
   linNew : {A : Formula} -> ⊢ A -> ProofState -> ProofState × Nat
-  linNew {A} k□       s = push A (byAx "K□")  s
-  linNew {A} k○       s = push A (byAx "K○")  s
-  linNew {A} exp      s = push A (byAx "Exp") s
-  linNew {A} ind      s = push A (byAx "Ind") s
-  linNew {A} lin      s = push A (byAx "Lin") s
-  linNew {A} uexp     s = push A (byAx "UExp") s
-  linNew {A} uev      s = push A (byAx "UEv") s
-  linNew {A} (pc e)   s = push A (byAx "PC")  s
   linNew {A} (mp d e) s = linMP A (linearise d s) e
   linNew {A} (gen d)  s = linGen A (linearise d s)
+  linNew {A} d@k□     s = push A (byAx (axName d)) s
+  linNew {A} d@k○     s = push A (byAx (axName d)) s
+  linNew {A} d@exp    s = push A (byAx (axName d)) s
+  linNew {A} d@ind    s = push A (byAx (axName d)) s
+  linNew {A} d@lin    s = push A (byAx (axName d)) s
+  linNew {A} d@uexp   s = push A (byAx (axName d)) s
+  linNew {A} d@uev    s = push A (byAx (axName d)) s
+  linNew {A} d@(pc e) s = push A (byAx (axName d)) s
 
   linMP : (B : Formula) {A : Formula} -> ProofState × Nat -> ⊢ A
        -> ProofState × Nat
@@ -368,14 +368,23 @@ renderTree n d = unlines (treeLines n d)
 ------------------------------------------------------------------------
 -- Countermodels
 --
--- A countermodel starting at v0 with rest rest and cycle c0 ∷ c1 is
---   v0, rest            (a walk from v0 ending at b)
---   c0, c1, c0, c1, ... (the cycle, repeated forever)
+-- A countermodel starting at v0, with stem s and cycle c, runs
+--   v0, s               (a walk from v0 into the cycle)
+--   c, c, c, ...        (the cycle, repeated forever)
 -- and Q is false at time 0.  Each time point is shown as the set of variables
 -- true there.
 
 isVar : Formula -> Bool
-isVar A = tag A ≡ⁿ 0
+isVar (var n) = true
+isVar ⊤       = false
+isVar ⊥       = false
+isVar (¬ A)   = false
+isVar (A ⇒ B) = false
+isVar (A ∧ B) = false
+isVar (A ∨ B) = false
+isVar (○ A)   = false
+isVar (□ A)   = false
+isVar (A U B) = false
 
 stateStr : (P : Formula) -> Val P -> String
 stateStr P v =
@@ -387,25 +396,25 @@ statesLines P i []       = []
 statesLines P i (v ∷ vs) =
   ("  " <> padL 3 (showNat i) <> "  " <> stateStr P v) ∷ statesLines P (suc i) vs
 
-cmLines : (Q : Formula) -> LassoCountermodel Q -> List String
+cmLines : (Q : Formula) -> Countermodel Q -> List String
 cmLines Q c =
   ("⊬ " <> showFormula Q) ∷ ""
   ∷ "Countermodel: the formula is false at time 0.  Variables true at each time:"
-  ∷ statesLines (¬ Q) zero (LassoCountermodel.start c ∷ cmRest Q c)
+  ∷ statesLines (¬ Q) zero (Countermodel.start c ∷ cmStem Q c)
   ++ "then repeating forever:"
   ∷ statesLines (¬ Q) loopStart (cmCycle Q c)
   ++ ("  (back to time " <> showNat loopStart <> ")") ∷ []
   where
     loopStart : Nat
-    loopStart = suc (length (cmRest Q c))
+    loopStart = suc (length (cmStem Q c))
 
-renderCM : (Q : Formula) -> LassoCountermodel Q -> String
+renderCM : (Q : Formula) -> Countermodel Q -> String
 renderCM Q c = unlines (cmLines Q c)
 
 ------------------------------------------------------------------------
 -- Entry points
 
-resultLines : (Q : Formula) -> ⊢ Q ⊎ LassoCountermodel Q
+resultLines : (Q : Formula) -> ⊢ Q ⊎ Countermodel Q
            -> List String
 resultLines Q (inl d) = proofLines d
 resultLines Q (inr c) = cmLines Q c
@@ -420,6 +429,6 @@ prove Q = unlines (proveLines Q)
 proveTree : Nat -> Formula -> String
 proveTree n Q = go (decide Q)
   where
-    go : ⊢ Q ⊎ LassoCountermodel Q -> String
+    go : ⊢ Q ⊎ Countermodel Q -> String
     go (inl d) = renderTree n d
     go (inr c) = renderCM Q c

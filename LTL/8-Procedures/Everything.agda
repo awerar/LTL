@@ -24,7 +24,7 @@ open import LTL.5-States.Closure          public
 open import LTL.6-Countermodel.Lasso      public
 open import LTL.6-Countermodel.Hintikka   public
 open import LTL.7-SCC.SccExtract          public
-open import LTL.7-SCC.SccSeed             public
+
 open import LTL.8-Procedures.Answer       public
 open import LTL.8-Procedures.Inspect      public
 open import LTL.8-Procedures.Decide       public

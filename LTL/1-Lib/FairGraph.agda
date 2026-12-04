@@ -8,8 +8,8 @@
 --     (b) a well-founded certificate that removes the graph one terminal
 --         component at a time, each a sink or missing some set (Cert).
 --
--- fairGraph runs it on what a vertex v reaches, and turns (a) into a lasso
--- from v (FairLoop); certBlocks is the induction principle a Cert supplies.  The
+-- A fair circuit with a stem into it from a vertex v is a FairLoop, what a
+-- lasso is; certBlocks is the induction principle a Cert supplies.  The
 -- module is parameterised like LTL.1-Lib.Graph, whose trails and reachable
 -- vertices it uses; the fairness sets are fs : List (Subset Node).
 --
@@ -194,20 +194,20 @@ module _ (ws : Subgraph) where
 -- It is built by picking a witness for each set and joining them by
 -- trails inside the component.
 --
--- A loop is non-empty by its index: it visits next first, then back on the
--- way round to r.  So every fact that rests on the first step holds by
--- computation.  The vertices it visits lie in ws; r among them, as the end.
+-- A loop is non-empty by its index: it visits the vertex first, then the
+-- list back on the way round to r.  So every fact that rests on the first
+-- step holds by computation.  The vertices it visits lie in ws; r among them, as the end.
 
 record Loop (ws : Subgraph) (r : Node) : Set where
   constructor loopBy
   field
-    next    : Node
+    first   : Node
     back    : List Node
-    trail   : Trail r (next ∷ back) r
-    staysIn : next ∷ back ⊆ ws
+    trail   : Trail r (first ∷ back) r
+    staysIn : first ∷ back ⊆ ws
 
   cycle : List Node
-  cycle = next ∷ back
+  cycle = first ∷ back
 
 record Circuit (fs : List (Subset Node)) (ws : Subgraph)
                (r : Node) : Set where
@@ -308,8 +308,8 @@ module _ {ws : Subgraph} {r : Node} where
 -- indexed by what is LEFT.  ws is the vertices still under consideration, and
 -- every graph notion of a step (outs ws, IsTerminal ws, sccOf ws) is taken in
 -- the subgraph on ws.  Each step (cRemove) removes a terminal component of it,
--- with the Reason it may go: it is trivial, a sink, or it misses a fairness
--- set.  The components are those of the starting graph, since removing
+-- with the Reason it may go: its representative is a sink, or it misses a
+-- fairness set.  The components are those of the starting graph, since removing
 -- a closed union of components splits no other; only "terminal" is relative
 -- to what is left.  cNil says nothing is left.
 
@@ -382,10 +382,7 @@ module _ (fs : List (Subset Node)) where
       C : List Node
       C = component t
 
-
 ------------------------------------------------------------------------
--- The theorem
-
 -- A fair lasso from v: a stem from v to r, then a fair circuit at r.
 
 record FairLoop (fs : List (Subset Node)) (vs : Subgraph)
@@ -395,21 +392,6 @@ record FairLoop (fs : List (Subset Node)) (vs : Subgraph)
     r           : Node   -- where the cycle starts and ends
     stem        : Reaches vs v r
     fairCircuit : Circuit fs vs r
-
-fairGraph : (fs : List (Subset Node)) (vs : Subgraph)
-         -> ∀[ v ∈ vs ] (FairLoop fs vs v ⊎ Cert fs (reachable vs v))
-fairGraph fs vs v mv =
-  [ (λ fi -> inl (toLoop fi)) , inr ]
-    (fairOrCert fs (reachable vs v) (∈ᵛ-complete (reachable vs v))
-                (listFinite (reachable vs v)))
-  where
-    into : reachable vs v ⊆ vs
-    into z m = reachIn vs v m
-
-    toLoop : FairIn fs (reachable vs v) -> FairLoop fs vs v
-    toLoop (fairIn r c) =
-      fairLoop r (reachTrail vs v (loopBase (Circuit.loop c)))
-                 (circuitMono into c)
 
 ------------------------------------------------------------------------
 -- What a certificate is for: an induction over the removal order.  R is the

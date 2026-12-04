@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 Constructive LTL decision procedures in Agda. Given `Q : Formula`, the
-procedures return `⊢ Q ⊎ LassoCountermodel Q`: a Hilbert-style
+procedures return `⊢ Q ⊎ Countermodel Q`: a Hilbert-style
 derivation or a certified finite lasso countermodel.
 
 ## Ground rules
@@ -39,7 +39,7 @@ derivation or a certified finite lasso countermodel.
   `cong`, `subst`), `A ⊎ B` (`inl`/`inr`; case analysis `[ f , g ] x`, with
   lambda branches parenthesised), `Σ[ x ∈ A ] B` and `A × B` (both built with
   `_,_`; `fst`/`snd`; `Statement`'s `σ , n ⊨ A` parses beside it), `x ∷ xs`,
-  `xs ++ ys`, `x ∈ xs` (`here`/`there`), `xs ⊆ ys`, `m < n`, `m ≤ n`, `m + n`, `m ∸ n`,
+  `xs ++ ys`, `x ∈ xs` (`here`/`there`), `xs ⊆ ys`, `m + n`, `m ∸ n`,
   `if b then x else y` (a branch with an infix operator parenthesised,
   `if p x then (x ∷ xs) else xs`), and list helpers `filter any all null concat concatMap`.
   Quantifiers bounded by a list: `∀[ x ∈ xs ] B` for `(x : _) -> x ∈ xs -> B`,
@@ -75,7 +75,7 @@ derivation or a certified finite lasso countermodel.
   set.
   Boolean-valued operators carry a superscript naming their domain:
   connectives `∧ᵇ ∨ᵇ ¬ᵇ ⇒ᵇ ⇔ᵇ ≢ᵇ` on Bool (the plain symbols are the LTL
-  connectives); tests `n ≡ⁿ m`, `n ≤ⁿ m`, `n <ⁿ m` (the builtin `<` that
+  connectives); tests `n ≡ⁿ m`, `n ≤ⁿ m` (`Pretty`'s), `n <ⁿ m` (the builtin `<` that
   `Statement`'s Until clause uses) on Nat, `v ≡ᵛ w`, `v ≢ᵛ w`,
   `v ∈ᵛ us` on nodes (`LTL/1-Lib/DecEq.agda`, re-exported by `Nodes`; valuations
   at the instance `valEq` made in `LTL/5-States/Valuation.agda`), `A ≡ᶠ B` on formulas (all `infix 4.5`,
@@ -123,7 +123,7 @@ derivation or a certified finite lasso countermodel.
   `⇒Trans : ⊢ A ⇒ B -> ⊢ B ⇒ C -> ⊢ A ⇒ C`. A variable is not in scope in the
   body: a definition whose clauses bind its implicits (`∧Fst {A} {B} = …`)
   keeps its binders, and one whose body needs a single name binds it by name
-  (`finiteOfList {Pool = Pool} …`) or sits in a `module _ {ws : Subgraph}` block,
+  (`exhaustibleUnion {A} {Apart} {Pool₁} …`) or sits in a `module _ {ws : Subgraph}` block,
   which also carries shared explicit arguments (`reachesInto`'s `cl`).
   Generalised arguments come in order of first appearance in the signature.
   A variable clashes with any definition of the same name in the module,
@@ -137,7 +137,7 @@ derivation or a certified finite lasso countermodel.
   Agda cannot infer it there.
 - P-modules: the modules that work over one formula P — `Valuation`, `State`, `Step`,
   `StateGraph`, `Eventuality`, `Taut`, `CompletePC`, `StepLemma`, `Closure`,
-  `Lasso`, `Hintikka`, `SccExtract`, `SccSeed` — take it as a module parameter,
+  `Lasso`, `Hintikka`, `SccExtract` — take it as a module parameter,
   `module LTL.5-States.Step (P : Formula) where` (with `Formula` imported above
   the header), so P is never written at a call site inside them. A P-module
   opens `LTL.5-States.Common`, `LTL.5-States.Valuation P` and each P-module it uses at P
@@ -201,13 +201,12 @@ module name). Folder names never equal a module name.
 0. **Specification** (root) — `Statement` (read-only, see above).
 1. **Foundations** (`1-Lib/`) — `Base` (Nat and Bool from `Agda.Builtin`, `Statement`'s Empty and Unit,
    `≡`); `Prelude` (`≡ⁿ`, `Statement`'s `⊎`, `Σ`, `×`, List from `Agda.Builtin.List`, `∈`, `⊆`,
-   `<`, `nth`, Boolean connectives (`¬ᵇ ⇒ᵇ ∧ᵇ ∨ᵇ` are `Statement`'s) and all Boolean lemmas, `refuteTrue`, and
+   `nth`, Boolean connectives (`¬ᵇ ⇒ᵇ ∧ᵇ ∨ᵇ` are `Statement`'s) and all Boolean lemmas, `refuteTrue`, and
    membership in both directions for `++`, `map`, `filter`, `any`, `all`).
    Generic set layer, used by the graph layer at
    any node type: `ListTests` (Boolean tests over lists, `untilList` (Until
    over a list, what `evalAt` scans an orbit with), what the searches
-   run on: `≤`, `decideAll`, `decideAny`, a shrinking filter, the `null`
-   lemmas); `Subsets` (sets with Boolean membership, kept apart from tests:
+   run on: `decideAll`, `decideAny`, the `null` lemmas); `Subsets` (sets with Boolean membership, kept apart from tests:
    the record `Subset A` with `⟦_⟧`/`test`, `∈ˢ ∉ˢ ⊆ˢ`, `∀[ x ∈ˢ E ]`, the
    algebra `∩ ∪ ⁻¹ ×ˢ everything` and its membership lemmas); `Exhaustible`
    (`Apartness A = A -> Subset A`; inductively
@@ -215,14 +214,14 @@ module name). Folder names never equal a module name.
    `everyPick`, and their closure lemmas `exhaustibleSubset`, `exhaustibleUnion`,
    `exhaustibleProd`, `exhaustiblePreimage`; all searches recurse on one); `DecEq` (the record `DecEq A` bundling a Boolean
    equality test `_≡ᵛ_` with its soundness and reflexivity; module
-   `Membership`: lists decided by the test, `∈ᵛ`, `≢ᵛ`, list difference `∖`/`∖ᵛ`
-   (`ws ∖ᵛ x` is `ws ∖ (x ∷ [])`), intersection `∩ˡ`, and their lemmas, and
-   the sets `listSet xs` and `singleton v`; `Finite eq Pool`, `Exhaustible`
+   `Membership`: lists decided by the test, `∈ᵛ`, `≢ᵛ`, list difference `∖`,
+   intersection `∩ˡ`, and their lemmas, and the sets `singleton v` and
+   `listSet xs`, which is `singleton x ∪ listSet ys` at `x ∷ ys` by computation; `Finite eq Pool`, `Exhaustible`
    with `⟦ x ≢ᵛ_ ⟧` as apartness; the instance `boolEq` at Bool and `boolFinite`);
    `Nodes` (parameterised by a
    node type and `eq : DecEq Node`, re-exporting `Membership eq`: `Finiteᵛ`
    (`Finite eq`),
-   `listFinite`, the hypothesis names (with `Subgraph`), and the algebra of `Inside xs Pool`,
+   `listFinite`, one point at a time by `exhaustibleUnion`, the hypothesis names (with `Subgraph`), and the algebra of `Inside xs Pool`,
    the bridge from lists to pools: `Inside-⊆`, `Inside-∩`, `Inside-apart`,
    `Inside-∖`). m5's graph layer, parameterised like `Nodes` and by the
    edge test `G`: `Graph` (trails, the growing search from a set `Seeds`, the named
@@ -232,7 +231,7 @@ module name). Folder names never equal a module name.
    `component` and the facts about it; certificates `Cert`, whose one step
    `cRemove` removes a `TerminalIn` with its `Reason`, `sink` or `unfair`;
    `decideTerminal`, one step of the search, gives a `FairIn` or a `Reason`;
-   the search `fairOrCert`, its form from one vertex `fairGraph`, and
+   the search `fairOrCert`, the record `FairLoop` (a fair circuit with a stem), and
    `certBlocks`, the induction a `Cert` supplies, whose answer is the removed
    components each with a property `S` (`Blocks`); largest module).
    The P-module `StateGraph` applies both at `G = step` and re-exports them, so
@@ -246,22 +245,24 @@ module name). Folder names never equal a module name.
    rows `Row As` (one bit per member of `As`, constructors `∅` and `_▸_`), `readingOf`,
    `rowOf`, `lits` (each atom signed by its bit; `chi` is their `⋀`), the truth table `rows`; `nub`, `atoms` (the var, ○, □ and U subformulas), `□Arg`/`○Arg`/`UArg` (the A with X = □ A, resp. ○ A, and the pair (A , B) with X = A U B, by pattern matching);
    `evalSkel-cong` (readings agreeing on the atoms agree on `sub P`),
-   `evalSkel-agree` (a compositional reading is its own `evalSkel`); `isTaut` for (PC),
-   equivalent to `Tautology` by `isTaut-sound`/`isTaut-complete`; schemes:
+   `evalSkel-agree` (a compositional reading is its own `evalSkel`); `isTaut`, the
+   truth-table test that implies `Tautology` (`isTaut-sound`); schemes:
    `instantiate σ S` puts the i-th formula of σ for `var i`, and an instance
    of a tautology is one, `instantiate-taut`); `SkelLemmas`
    (how `evalSkel` reads `⋁`, `⋀`, literals and implication chains `⇒List`,
-   under any reading ρ; `litsRead`; `taut⋁Intro`/`taut⋁Elim`, the tautologies
-   behind ⋁ introduction and (L5); the Boolean side of every pc node);
+   under any reading ρ; `litsRead`; `taut⋁Intro`/`taut⋁Elim`/`taut⋀Intro`, the
+   tautologies behind ⋁ introduction, (L5) and ⋀ introduction; the Boolean side of every pc node);
    `Deriv` (re-exports `Statement`'s `data ⊢_`: the five temporal axioms and
    the two of Until, (UExp) `uexp` and (UEv) `uev`,
-   `mp`, `gen`, and `pc`, the only propositional rule, whose side condition `Tautology` `pcTaut` meets via `isTaut`,
-   `pcScheme` at an instance of a scheme checked by refl, and
+   `mp`, `gen`, and `pc`, the only propositional rule, whose side condition
+   `Tautology` the procedure proves directly (`LTL.5-States.Taut`), or by
+   `pcScheme` at an instance of a scheme checked by `isTaut` and refl, and
    `tautologyHolds` reads back).
 3. **Derived rules (m4 Lemmas 1.1–1.2)** (`3-Rules/`) — `Prop` (the
    propositional rules the proof uses, each one pc node at a scheme over
    `a b c d` closed by modus ponens: `⇒Trans` (L1), `combine`, `¬Elim` (L7),
-   `dne`, `refute`, `¬Intro`, `modusTollens`, `∧Fst`/`∧Snd`/`∧Intro`, `liftP`); `Temporal` (D1–D6 as the proof uses them, `lit○`, `○∧Intro`,
+   `dne`, `refute`, `¬Intro`, `modusTollens`, `∧Fst`/`∧Snd`/`∧Intro`, `liftP`;
+   and `mpChain`, modus ponens along an implication chain `⇒List`); `Temporal` (D1–D6 as the proof uses them, `lit○`, `○∧Intro`,
    `indRule`, `expConv`, and `¬□Persist`, the derivation of (T3); for Until
    the halves `uexpFwd`/`uexpBwd` of (UExp), the state instances `uNow`,
    `uLocal`, and `uPersist`/`¬uPersist`, the derivations of (T4)/(T5)).
@@ -283,13 +284,17 @@ module name). Folder names never equal a module name.
    one condition makes it a state, the state condition: v makes every
    member of `stateInstances` true (`□ A ⇒ A` for A in `boxes`,
    `B ⇒ A U B` and `A U B ⇒ A ∨ B` for (A , B) in `untils`; `InstanceKind`
-   says which, `instanceDerivable` derives each);
+   says which, `instanceDerivable` derives each, and
+   `stateConditionDerivable` their conjunction `stateCondition`, the one
+   premise the tautologies of `Taut` take for them);
    `isState`, `States = ⟦ isState ⟧` the set of states and `inStates-at` the
    condition read off a member;
-   `boxes`, `nexts` and `untils` (the arguments of □, ○ and U), `allStates`, `chi` (a literal per atom), `beta`); `Step` (`step` as
-   T1–T5, over `nexts`, `boxes` and `untils`, what a step from v demands of its
-   successor as literals (`nextDemand`, `boxDemand` over `demandedBoxes`,
-   `untilDemand` over `demandedUntils`), and `carry` (T2));
+   `boxes`, `nexts` and `untils` (the arguments of □, ○ and U), `allStates`, `chi` (a literal per atom), `beta`); `Step` (what a step from v
+   demands of its successor as literals, `demands v`: `nextDemand` over
+   `nexts`, `boxDemand` over `demandedBoxes`, `untilDemand` over
+   `demandedUntils`, the last two `litOf`; `step v w` is that w makes them all
+   true, and `forDemands` shows a property of every demand kind by kind;
+   T1–T5 read back as `stepT1`–`stepT5`, stated by `t1At`–`t5At`; `carry` (T2));
    `StateGraph` (`Graph` and `FairGraph` at `step`, re-exported: the successors
    of v inside us are `outs us v`, a successor-free state is `Sink us v`, walks
    are `Trail v zs w`);
@@ -303,11 +308,11 @@ module name). Folder names never equal a module name.
    with their two readings, `evWitness` (inside: fulfilled, for the lasso)
    and `evMiss` (outside: pending and unfulfilled, for the block case));
    `Taut` (Boolean facts about chi/beta under any reading ρ, the side conditions
-   of the pc nodes: `skelRow`, `stepSkel` (skelRow meets a step's demands,
-   so it is a successor), `chiReads`, `tautProj`, `tautStep`, `tautClose`);
+   of the pc nodes: `skelRow`, `stepSkel` (skelRow meets the demands ρ
+   meets, so it is a successor), `chiReads`, `tautProj`, `tautStep`, `tautClose`);
    `CompletePC` (`betaElimPC` (L5), `betaIntro`, `¬Beta`, and `closePC`:
    refuted blocks covering `Ust` refute P, state completeness relativised to
-   `Ust`); `StepLemma` (`chiProj`, Lemmas 2.7–2.8,
+   `Ust`); `StepLemma` (`chiProj` and `chiLit`, Lemmas 2.7–2.8,
    `stepLemma : ⊢ chi v ⇒ ○ (beta (outs allStates v))`: the pc node
    `tautStep` under ○, its premises (the demands and state instances)
    discharged by (K○), so its size grows with `sub P`, not with the states).
@@ -317,7 +322,8 @@ module name). Folder names never equal a module name.
    explored states: `Graph`'s `ClosureOf` at `step` over `allStates`, applied
    once as `UstSearch`, seeded by `withP`, the valuations containing `P`, on
    the pool `States` (`statesFinite`); its members are states, `ustInStates`,
-   reached from a seed, `ustSeeded`; a P-module).
+   reached from a seed, `ustSeeded`, and from one inside `Ust`, `ustSeedTo`;
+   a P-module).
    m4's elimination (§3) is not formalised: the SCC search replaces it, and
    countermodels live in `Ust`.
 6. **Lasso countermodel branch (m4 §5)** (`6-Countermodel/`, all P-modules) —
@@ -326,7 +332,7 @@ module name). Folder names never equal a module name.
    fairness at the base point r read off the circuit's witnesses; valid
    positions, preserved along a loop by the named module `ValidAlong lp`,
    with `loopPos` the loop's head as in `Statement`'s `Lasso`,
-   `lassoLoop`, `lassoRest` and `startValid`; and `OrbitEval` at `Val`, giving
+   `lassoLoop`, `lassoStem`, `lassoRest` and `startValid`; and `OrbitEval` at `Val`, giving
    `evalAt` and `eval`);
    `Hintikka` (`globalFulfil`, Lemma 5.4, and Hintikka's lemma, all over one
    `Circuit evPreds Ust r`; its U case unfolds, by induction on the iterate
@@ -337,12 +343,12 @@ module name). Folder names never equal a module name.
    component refuted once as a whole (`BlockRef`), then `closePC`; its two cases
    `extractR1`/`sinkBlock`, a sink, and `extractBlock`, a block where every
    state implies some X and ¬ □ X: X = A for ¬ □ A, X = ¬ B for A U B by
-   (UEv)), `SccSeed` (`ustSeedTo`: every state of `Ust` is `Seeded`, reached from
-   one containing `P`).
+   (UEv)).
 8. **Decision procedure** (`8-Procedures/`) — `Answer`
-   (`LassoCountermodel`, `isProof` with `proofFrom` and `countermodelFrom`:
+   (`Countermodel`, the procedure's own countermodel, kept apart from
+   `Statement`'s `LassoCountermodel`; `isProof` with `proofFrom` and `countermodelFrom`:
    only what `decideCorrect` uses); `Inspect` (off the proof path, for
-   `Pretty`, tests and benchmarks: `cmRest`, `cmCycle`, `cmTrace`, `cmShape`,
+   `Pretty`, tests and benchmarks: `cmRest`, `cmStem`, `cmCycle`, `cmTrace`, `cmShape`,
    `derivCounts`);
    `Decide` (parameterised by the input Q: `provableSCC`, `dne` after `certRefutesP`,
    and `decide`, Thm 6.1); `Everything` (re-exports
@@ -384,7 +390,7 @@ which writes the same ledger. After a refactor, `/rereview`
 ## Public API
 
 - `decide` (`LTL/8-Procedures/Decide.agda`) — of type
-  `(Q : Formula) -> ⊢ Q ⊎ LassoCountermodel Q` (`LTL/8-Procedures/Answer.agda`).
+  `(Q : Formula) -> ⊢ Q ⊎ Countermodel Q` (`LTL/8-Procedures/Answer.agda`).
 - `decideCorrect` (`LTL/8-Procedures/Correct.agda`) — the same procedure as a
   `Statement.DecisionProcedure`.
 - `statement` (`LTL/Main.agda`) — all of `Statement`'s obligations.

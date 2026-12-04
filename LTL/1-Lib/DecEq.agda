@@ -7,9 +7,9 @@
 -- argument for it; boolEq is the instance at Bool, LTL.5-States.Valuation
 -- builds the one at Val, and LTL.9-Tests.GraphExamples one at Nat.  Membership eq
 -- opens the record and adds membership ∈ᵛ, inequality ≢ᵛ, list difference
--- ∖ and ∖ᵛ, list intersection ∩ˡ, and the sets listSet xs and singleton v
--- (LTL.1-Lib.Subsets).  It is a module rather than
--- definitions inside the record, so each lemma stays a definition of its own.
+-- ∖, list intersection ∩ˡ, and the sets listSet xs and singleton v
+-- (LTL.1-Lib.Subsets).  It is a module rather than definitions inside the
+-- record, so each lemma stays a definition of its own.
 -- Finite eq Pool is exhaustibility (LTL.1-Lib.Exhaustible) with ≢ᵛ as the
 -- apartness; LTL.1-Lib.Nodes fixes eq.  The superscript ᵛ reads "vertex", the
 -- use every instance but boolEq has.
@@ -58,35 +58,28 @@ module Membership {A : Set} (eq : DecEq A) where
   ∉ᵛ-intro : (us : List A) (v : A) -> (v ∈ us -> Empty) -> v ∈ᵛ us ≡ false
   ∉ᵛ-intro us v no = refuteTrue (v ∈ᵛ us) λ e -> no (∈ᵛ-sound us v e)
 
-  null-∈ᵛ : (ws : List A) (z : A) -> null ws ≡ true -> z ∈ᵛ ws ≡ false
-  null-∈ᵛ []       z e = refl
-  null-∈ᵛ (w ∷ ws) z ()
-
   -- A set that holds z and not x separates them.
   separate : (E : Subset A) {x z : A} -> x ∉ˢ E -> z ∈ˢ E -> x ≢ᵛ z ≡ true
   separate E {x} {z} q e = cong ¬ᵇ_ (refuteTrue (x ≡ᵛ z) λ eb ->
     true≢false (trans (sym (subst (λ u -> u ∈ˢ E) (sym (≡ᵛ-sound x z eb)) e)) q))
 
-  -- The set of a list's members, and the set of one element.
+  -- The set of one element, and the set of a list's members.  Both test
+  -- z ≡ᵛ v, so listSet (v ∷ us) is singleton v ∪ listSet us by computation.
+
+  singleton : A -> Subset A
+  singleton v = ⟦ _≡ᵛ v ⟧
 
   listSet : List A -> Subset A
   listSet us = ⟦ _∈ᵛ us ⟧
 
-  singleton : A -> Subset A
-  singleton v = ⟦ v ≡ᵛ_ ⟧
+  -- List difference.  ws ∖ C is what is left of ws once C is taken out.  The
+  -- lemmas take both lists explicitly, as filter's do, since Agda cannot read
+  -- them back off the filter.
 
-  -- List difference.  ws ∖ C is what is left of ws once C is taken out, and
-  -- ws ∖ᵛ x is the case C = x ∷ [], so that removing a vertex and removing a
-  -- block are one operation with one set of lemmas.  The lemmas take both lists
-  -- explicitly, as filter's do, since Agda cannot read them back off the filter.
-
-  infixl 6 _∖ᵛ_ _∖_
+  infixl 6 _∖_
 
   _∖_ : List A -> List A -> List A
   ws ∖ C = filter (λ z -> ¬ᵇ (z ∈ᵛ C)) ws
-
-  _∖ᵛ_ : List A -> A -> List A
-  ws ∖ᵛ x = ws ∖ (x ∷ [])
 
   ∖-⊆ : (ws C : List A) -> ws ∖ C ⊆ ws
   ∖-⊆ ws C z m = ∈-filter⁻ (λ y -> ¬ᵇ (y ∈ᵛ C)) ws m
@@ -97,13 +90,6 @@ module Membership {A : Set} (eq : DecEq A) where
 
   ∈-∖⁻ : (ws C : List A) -> ∀ⁱ[ z ∈ ws ∖ C ] z ∈ᵛ C ≡ false
   ∈-∖⁻ ws C {z} m = ¬ᵇ-true (z ∈ᵛ C) (filter-prop (λ y -> ¬ᵇ (y ∈ᵛ C)) ws z m)
-
-  -- A part of ws that misses C stays in ws ∖ C: how a cycle survives a
-  -- removal step.
-
-  ⊆-∖ : {zs ws : List A} (C : List A)
-      -> zs ⊆ ws -> (∀[ z ∈ zs ] (z ∈ C -> Empty)) -> zs ⊆ ws ∖ C
-  ⊆-∖ C subset out z mz = ∈-∖⁺ C (subset z mz) (∉ᵛ-intro C z (out z mz))
 
   ∖-antitone : (ws : List A) {C D : List A} -> C ⊆ D -> ws ∖ D ⊆ ws ∖ C
   ∖-antitone ws {C} {D} s z m =

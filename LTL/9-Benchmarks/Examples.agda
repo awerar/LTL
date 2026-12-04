@@ -188,7 +188,7 @@ check-K5 = refl
 -- two states where one would do: the SCC construction prepends a leg per
 -- eventuality to the bare loop.
 
-pb2-cm : LassoCountermodel pb2
+pb2-cm : Countermodel pb2
 pb2-cm = countermodelFrom (decide pb2) refl
 
 pb2-shape : cmShape pb2 pb2-cm ≡ (4 , 2)
@@ -216,7 +216,7 @@ pb2-input = refl
 -- fails wherever p holds, infinitely often.  So □ (p ⇒ □ p) holds nowhere and
 -- axM2 is false at every stage, not just at stage 0.
 
-axM2-cm : LassoCountermodel axM2
+axM2-cm : Countermodel axM2
 axM2-cm = countermodelFrom (decide axM2) refl
 
 axM2-shape : cmShape axM2 axM2-cm ≡ (8 , 8)

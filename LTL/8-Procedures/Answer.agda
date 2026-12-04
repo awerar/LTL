@@ -2,7 +2,7 @@
 
 -- LTL.8-Procedures.Answer -- what the decision procedure returns,
 --
---   ⊢ Q ⊎ LassoCountermodel Q
+--   ⊢ Q ⊎ Countermodel Q
 --
 -- a derivation of Q, or a lasso countermodel: a lasso through states of Ust
 -- (¬ Q) on which Q evaluates to false at stage 0.  LTL.8-Procedures.Correct
@@ -22,30 +22,30 @@ open import LTL.6-Countermodel.Lasso
 ------------------------------------------------------------------------
 -- What a countermodel is.
 
-record LassoCountermodel (Q : Formula) : Set where
+record Countermodel (Q : Formula) : Set where
   constructor countermodel
   field
     start        : Val (¬ Q)
     lasso        : Lasso (¬ Q) start
-    falseAtStart : eval (¬ Q) lasso Q 0 ≡ false
+    evalFalse    : eval (¬ Q) lasso Q 0 ≡ false
 
 ------------------------------------------------------------------------
 -- Reading the answer
 
 -- Did the procedure answer with a derivation?  This is the Boolean that
 -- LTL.8-Procedures.Correct hands to Statement as decideValid.
-isProof : {Q : Formula} -> ⊢ Q ⊎ LassoCountermodel Q -> Bool
+isProof : {Q : Formula} -> ⊢ Q ⊎ Countermodel Q -> Bool
 isProof = isInl
 
 -- The countermodel, given that isProof says the answer is one.  On a closed
 -- answer, such as decide Q for a concrete Q, the equation is refl.
-countermodelFrom : {Q : Formula} (s : ⊢ Q ⊎ LassoCountermodel Q)
-                -> isProof s ≡ false -> LassoCountermodel Q
+countermodelFrom : {Q : Formula} (s : ⊢ Q ⊎ Countermodel Q)
+                -> isProof s ≡ false -> Countermodel Q
 countermodelFrom (inl d) ()
 countermodelFrom (inr c) e = c
 
 -- The derivation, given that isProof says the answer is one.
-proofFrom : {Q : Formula} (s : ⊢ Q ⊎ LassoCountermodel Q)
+proofFrom : {Q : Formula} (s : ⊢ Q ⊎ Countermodel Q)
          -> isProof s ≡ true -> ⊢ Q
 proofFrom (inl d) e = d
 proofFrom (inr c) ()

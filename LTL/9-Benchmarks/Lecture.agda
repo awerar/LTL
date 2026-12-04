@@ -103,11 +103,11 @@ lec-edges = refl
 lec-notValid : isProof (decide fab) ≡ false
 lec-notValid = refl
 
-lec-cm : LassoCountermodel fab
+lec-cm : Countermodel fab
 lec-cm = countermodelFrom (decide fab) refl
 
 lo : Val R × List (Val R) × List (Val R)
-lo = LassoCountermodel.start lec-cm , cmRest fab lec-cm , cmCycle fab lec-cm
+lo = Countermodel.start lec-cm , cmRest fab lec-cm , cmCycle fab lec-cm
 
 -- Start, stem-and-cycle, cycle: s7, then s4 and the loop at s0.  One equation,
 -- because every mention of lo re-runs the countermodel branch.  The file takes

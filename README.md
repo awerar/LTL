@@ -104,9 +104,10 @@ ASCII forms are:
 | `<->`, `<=>` | `⇔` |
 | `true`, `false` | `⊤`, `⊥` |
 
-The variables `p q r s t` and `x0`, `x1`, … are `var 0` to `var 4` and `var N`,
-which are also the names used in the output. Precedence is Agda's: prefix
-operators bind tightest, then `∧`, `∨`, `⇒` (right associative), `⇔`. The
+The variables `p q r s t` and `x0`, `x1`, … are `var 0` to `var 4` and `var N`.
+In the output, `var 0` to `var 4` are printed `p` to `t`, and later variables `x5`, `x6`, ….
+Precedence is Agda's: prefix operators bind tightest, then `U`, `∧`, `∨`, `⇒`
+(right associative), `⇔`. The
 formula is evaluated with `LTL.Pretty` and `LTL.9-Tests.Figure11` open, so `pv`, `qv`,
 `axT`, … can also be used. `tools/show-proof --help` lists all of this. Set
 `AGDA` to choose the Agda binary. Quote the formula: unquoted, the shell reads
@@ -297,9 +298,9 @@ formalise. A module's name follows its path, so `LTL/2-Syntax/Formula.agda` is
 | `LTL/4-Semantics/` | `Orbit`, `OrbitEval` | positions on a lasso and Boolean evaluation of formulas there |
 | `LTL/5-States/` | `Valuation`, `Common`, `State`, `Step`, `StateGraph`, `Eventuality`, `Taut`, `CompletePC`, `StepLemma`, `RowFinite`, `Closure` | states, the transition relation and its graph, eventualities, the (PC) nodes about beta and the step lemma, and the explored state space, m4 §2 and §4 |
 | `LTL/6-Countermodel/` | `Lasso`, `Hintikka` | finite lasso countermodels and their correctness, m4 §5 |
-| `LTL/7-SCC/` | `SccExtract`, `SccSeed` | graph certificates applied to temporal logic, m5 |
+| `LTL/7-SCC/` | `SccExtract` | graph certificates applied to temporal logic, m5 |
 | `LTL/8-Procedures/` | `Answer`, `Inspect`, `Decide`, `Everything`, `Correct` | the decision procedure and its answer type, m4 Thm 6.1; functions that look inside an answer; the proof that the Boolean evaluation is the specification's semantics, so the procedure is a `DecisionProcedure` and derivability and countermodels match validity |
-| `LTL/9-Tests/` | `Checks`, `GraphExamples`, `CertShape`, `Figure11` | computational checks of the core modules; the shape of a certificate, for the checks |
+| `LTL/9-Tests/` | `Checks`, `GraphExamples`, `CertShape`, `Figure11` | computational checks of the core modules; the shape of a certificate, for the checks; the formulas of the benchmark, without running it |
 | `LTL/9-Benchmarks/` | `Examples`, `Lecture` | slow benchmarks |
 
 The modules that work over one fixed formula P (most of `5-States/`,

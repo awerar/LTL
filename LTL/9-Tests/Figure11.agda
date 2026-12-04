@@ -5,8 +5,11 @@
 --
 -- Only the definitions: LTL.9-Benchmarks.Examples runs decide on them, which
 -- is slow.  Kept apart so that tools/show-proof can offer these names without
--- checking the benchmarks.  Names are the figure's, prefixed with ax- where
--- the figure's name is not an Agda identifier (4, 5, 4M, 5M, +, ++).
+-- checking the benchmarks.  Names are the figure's with the prefix ax
+-- (ax4, axHplus for H+, axLplusplus for L++), which makes every name an
+-- Agda identifier and keeps the one-letter ones clear of other definitions;
+-- pb2, pb5 and lin1 keep the figure's names, and dumL, dumLb and dumR are
+-- the parts the Dum statements share.
 
 module LTL.9-Tests.Figure11 where
 

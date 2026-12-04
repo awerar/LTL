@@ -47,15 +47,16 @@ private variable
   v0 : Val
 
 ------------------------------------------------------------------------
--- Reading the state condition off a state of Ust
+-- Reading the state condition off a state of Ust: the instance of □ B, and
+-- the two of A U B.
 
-ustStateAt : (s : Val) -> s ∈ Ust -> (B : Formula)
-          -> B ∈ boxes -> holdsIn s (□ B) ≡ true -> holdsIn s B ≡ true
-ustStateAt s m B mb e =
+ustBox : (s : Val) -> s ∈ Ust -> (B : Formula)
+      -> B ∈ boxes -> holdsIn s (□ B) ≡ true -> holdsIn s B ≡ true
+ustBox s m B mb e =
   ⇒ᵇ-mp (holdsIn s (□ B)) (holdsIn s B)
         (inStates-at (ustInStates s m) (□ B ⇒ B) (boxInstanceIn mb)) e
 
--- The two instances of A U B: B gives A U B, and A U B without B gives A.
+-- B gives A U B, and A U B without B gives A.
 
 ustUntilNow : (s : Val) -> s ∈ Ust -> (A B : Formula) -> (A , B) ∈ untils
            -> holdsIn s B ≡ true -> holdsIn s (A U B) ≡ true
@@ -130,7 +131,7 @@ module _ {r : Val} (c : Circuit evPreds Ust r) where
        -> holdsIn (posState q) B ≡ true
   □True B mb pos q vp m e =
     orbit-all loop (λ p -> holdsIn (posState p) B ≡ true) pos
-      (λ t -> ustStateAt (posState (posIter loop pos t))
+      (λ t -> ustBox (posState (posIter loop pos t))
                          (posIn (posIterValid pos t vp))
                          B mb (□Along B mb pos t vp e))
       q m
@@ -152,16 +153,16 @@ module _ {r : Val} (c : Circuit evPreds Ust r) where
     cong ¬ᵇ_ (hintikka B (sub-¬ P mA) pos vp)
 
   hintikka (B ⇒ C) mA pos vp =
-    cong₂ _⇒ᵇ_ (hintikka B (sub-⇒L P mA) pos vp)
-               (hintikka C (sub-⇒R P mA) pos vp)
+    cong₂ _⇒ᵇ_ (hintikka B (sub-⇒ˡ P mA) pos vp)
+               (hintikka C (sub-⇒ʳ P mA) pos vp)
 
   hintikka (B ∧ C) mA pos vp =
-    cong₂ _∧ᵇ_ (hintikka B (sub-∧L P mA) pos vp)
-               (hintikka C (sub-∧R P mA) pos vp)
+    cong₂ _∧ᵇ_ (hintikka B (sub-∧ˡ P mA) pos vp)
+               (hintikka C (sub-∧ʳ P mA) pos vp)
 
   hintikka (B ∨ C) mA pos vp =
-    cong₂ _∨ᵇ_ (hintikka B (sub-∨L P mA) pos vp)
-               (hintikka C (sub-∨R P mA) pos vp)
+    cong₂ _∨ᵇ_ (hintikka B (sub-∨ˡ P mA) pos vp)
+               (hintikka C (sub-∨ʳ P mA) pos vp)
 
   hintikka (○ B) mA pos vp =
     trans (⇔ᵇ-sound (holdsIn (posState pos) (○ B))
@@ -182,7 +183,7 @@ module _ {r : Val} (c : Circuit evPreds Ust r) where
       □Holds : holdsIn (posState pos) (□ B) ≡ true
             -> evalAt loop (□ B) pos ≡ true
       □Holds e =
-        all-intro (evalAt loop B) (orbit loop pos) atQ
+        eval□-intro loop B pos atQ
         where
           atQ : ∀[ q ∈ orbit loop pos ] evalAt loop B q ≡ true
           atQ q m =
@@ -212,11 +213,14 @@ module _ {r : Val} (c : Circuit evPreds Ust r) where
       mBC : (B , C) ∈ untils
       mBC = untilIn mU
 
+      mEv : evU B C ∈ eventualities
+      mEv = ∈-eventualities⁺ (evU B C) mBC
+
       ihB : (q : Pos) -> ValidPos r q -> holdsIn (posState q) B ≡ evalAt loop B q
-      ihB q vq = hintikka B (sub-UL P mU) q vq
+      ihB q vq = hintikka B (sub-Uˡ P mU) q vq
 
       ihC : (q : Pos) -> ValidPos r q -> holdsIn (posState q) C ≡ evalAt loop C q
-      ihC q vq = hintikka C (sub-UR P mU) q vq
+      ihC q vq = hintikka C (sub-Uʳ P mU) q vq
 
       -- C now: unfolding makes B U C true
       byC : (q : Pos) -> ValidPos r q -> holdsIn (posState q) C ≡ true
@@ -226,7 +230,8 @@ module _ {r : Val} (c : Circuit evPreds Ust r) where
               (∨ᵇ-introˡ (evalAt loop C q) _ (trans (sym (ihC q vq)) ec))
 
       -- B U C holds, and C holds t steps on: induction on t.  Before C,
-      -- the instance B U C ⇒ B ∨ C gives B and (T4) passes B U C on.
+      -- the instance B U C ⇒ B ∨ C gives B and (T4) passes B U C on
+      -- (persist).
       uTrue : (t : Nat) (q : Pos) -> ValidPos r q
            -> holdsIn (posState q) (B U C) ≡ true
            -> holdsIn (posState (posIter loop q t)) C ≡ true
@@ -240,18 +245,11 @@ module _ {r : Val} (c : Circuit evPreds Ust r) where
                  (∧ᵇ-intro (evalAt loop B q) _
                     (trans (sym (ihB q vq))
                            (ustUntilLocal (posState q) (posIn vq) B C mBC e eC))
-                    (uTrue t (nextPos loop q) (fst (posStep vq)) eNext
+                    (uTrue t (nextPos loop q) (fst (posStep vq))
+                           (persist (posState q) (posState (nextPos loop q)) (evU B C)
+                                    mEv (snd (posStep vq)) e eC)
                            (subst (λ p -> holdsIn (posState p) C ≡ true)
                                   (sym (posIter-next loop q t)) ec))))
-        where
-          eNext : holdsIn (posState (nextPos loop q)) (B U C) ≡ true
-          eNext =
-            ⇒ᵇ-mp (holdsIn (posState q) (B U C) ∧ᵇ ¬ᵇ holdsIn (posState q) C)
-                  (holdsIn (posState (nextPos loop q)) (B U C))
-                  (stepT4 (posState q) (posState (nextPos loop q)) B C mBC
-                          (snd (posStep vq)))
-                  (∧ᵇ-intro (holdsIn (posState q) (B U C)) (¬ᵇ holdsIn (posState q) C)
-                            e (cong ¬ᵇ_ eC))
 
       -- B U C fails: the scan of n positions is false, by induction on n.
       -- C fails (by the instance C ⇒ B U C), and where B holds (T5) passes
@@ -290,7 +288,7 @@ module _ {r : Val} (c : Circuit evPreds Ust r) where
       -- holds, an iterate of pos.
       uHolds : holdsIn (posState pos) (B U C) ≡ true
             -> evalAt loop (B U C) pos ≡ true
-      uHolds e with globalFulfil vp (evU B C) (∈-eventualities⁺ (evU B C) mBC) e
+      uHolds e with globalFulfil vp (evU B C) mEv e
       ... | q , mq , eq with ∈orbit-iter loop pos q mq
       ...   | t , et =
         uTrue t pos vp e (subst (λ p -> holdsIn (posState p) C ≡ true) (sym et) eq)
@@ -299,7 +297,7 @@ module _ {r : Val} (c : Circuit evPreds Ust r) where
       byU with holdsIn (posState pos) (B U C) in e
       ... | true  = sym (uHolds e)
       ... | false =
-        sym (uFalse (length (stretch pos) + length (stretch loop)) pos vp e)
+        sym (uFalse (orbitLength loop pos) pos vp e)
 
 ------------------------------------------------------------------------
 -- Hintikka's lemma on a lasso, at its start

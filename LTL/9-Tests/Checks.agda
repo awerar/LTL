@@ -3,8 +3,8 @@
 -- LTL.9-Tests.Checks -- the computational checks of the core modules, by refl.
 --
 -- One section per module, in dependency order, with small example formulas
--- (benAri, ◇P, bnb, c5, the Until targets uEv, uMono, uUnfold, uConv, ...), the states and lassos computed for them, and the
--- answers of decide.  LTL.9-Tests.GraphExamples holds the checks of
+-- (benAri, ◇P, bnb, c5, the Until targets uEv, uMono, uUnfold, uConv, ...),
+-- the states and lassos computed for them, and the answers of decide.  LTL.9-Tests.GraphExamples holds the checks of
 -- LTL.1-Lib.Graph and LTL.1-Lib.FairGraph.
 
 module LTL.9-Tests.Checks where
@@ -175,13 +175,13 @@ bnbProof : ⊢ bnb
 bnbProof = proofFrom (decide bnb) refl
 
 -- The certificates are short.  For (S),  □ p ⇒ p , Ust (¬ (□ p ⇒ p)) is
--- empty, so the derivation is the closing pc node (closePC) with its one
--- state instance discharged by □Elim, then double negation: 9
--- constructors, 4 of them pc nodes.
+-- empty, so the derivation is the closing pc node (closePC) with the state
+-- condition discharged (its own pc node, with its one instance by □Elim),
+-- then double negation: 11 constructors, 5 of them pc nodes.
 
 axT-size : derivSize (proofFrom (decide (□ var zero ⇒ var zero)) refl)
            ∷ derivPC (proofFrom (decide (□ var zero ⇒ var zero)) refl)
-           ∷ [] ≡ 9 ∷ 4 ∷ []
+           ∷ [] ≡ 11 ∷ 5 ∷ []
 axT-size = refl
 
 -- ◇ p is not valid, and the answer is a lasso.  The procedure runs on
@@ -198,13 +198,13 @@ decide-◇P = refl
 
 -- The countermodel itself; refl says the procedure answered with one.
 
-◇P-cm : LassoCountermodel ◇P
+◇P-cm : Countermodel ◇P
 ◇P-cm = countermodelFrom (decide ◇P) refl
 
 -- (start , rest , cycle) of a countermodel, so one refl checks the whole lasso.
-cmLasso : (Q : Formula) -> LassoCountermodel Q
+cmLasso : (Q : Formula) -> Countermodel Q
        -> Val (¬ Q) × List (Val (¬ Q)) × List (Val (¬ Q))
-cmLasso Q c = LassoCountermodel.start c , cmRest Q c , cmCycle Q c
+cmLasso Q c = Countermodel.start c , cmRest Q c , cmCycle Q c
 
 decide-◇P-lasso : cmLasso ◇P ◇P-cm ≡
                   (◇P-cmState , ◇P-cmState ∷ [] , ◇P-cmState ∷ [])
@@ -267,7 +267,7 @@ c5pq = true ▸ true ▸ true ▸ true ▸ true ▸ ∅
 decide-c5 : isProof (decide c5) ≡ false
 decide-c5 = refl
 
-c5-cm : LassoCountermodel c5
+c5-cm : Countermodel c5
 c5-cm = countermodelFrom (decide c5) refl
 
 decide-c5-lasso : cmLasso c5 c5-cm ≡
@@ -335,7 +335,7 @@ decide-uUnfold = refl
 decide-uConv : isProof (decide uConv) ≡ false
 decide-uConv = refl
 
-uConv-cm : LassoCountermodel uConv
+uConv-cm : Countermodel uConv
 uConv-cm = countermodelFrom (decide uConv) refl
 
 -- On the countermodel neither p nor q holds at time 0 and both at time 1,
@@ -385,7 +385,7 @@ pretty-sugar :
 pretty-sugar = refl
 
 pretty-countermodel : prove (var 0 ⇒ □ var 0) ≡
-  "⊬ p ⇒ □ p\n\nCountermodel: the formula is false at time 0.  Variables true at each time:\n    0  {p}\n    1  {}\n    2  {p}\n    3  {p}\nthen repeating forever:\n    4  {p}\n  (back to time 4)\n"
+  "⊬ p ⇒ □ p\n\nCountermodel: the formula is false at time 0.  Variables true at each time:\n    0  {p}\n    1  {}\n    2  {p}\nthen repeating forever:\n    3  {p}\n  (back to time 3)\n"
 pretty-countermodel = refl
 
 ------------------------------------------------------------------------

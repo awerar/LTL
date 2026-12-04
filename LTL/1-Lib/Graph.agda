@@ -75,8 +75,8 @@ Sink ws x = null (outs ws x) ≡ true
 -- Trails: finite G-paths, carrying the vertices visited and indexed by the
 -- endpoint.  A trail knows nothing of a vertex list: that it stays inside ws
 -- is the separate fact  zs ⊆ ws , kept beside it (Reaches below, Loop in
--- LTL.1-Lib.FairGraph).  At G = step P trails are the walks of
--- LTL.6-Countermodel.Walk.
+-- LTL.1-Lib.FairGraph).  At G = step P trails are the walks of the state
+-- graph.
 
 data Trail : Node -> List Node -> Node -> Set where
   tNil  : {v : Node} -> Trail v [] v
@@ -101,11 +101,13 @@ record Reaches (ws : Subgraph) (v w : Node) : Set where
     trail   : Trail v via w
     staysIn : via ⊆ ws
 
--- The prefix of a trail to any vertex it visits: LTL.6-Countermodel.Lasso follows a
--- cycle's prefix to a fairness witness.
+-- One more step in front of a path.
 
 reachesCons : x ∈ ws -> G v x ≡ true -> Reaches ws x s -> Reaches ws v s
 reachesCons m e (reachesBy zs t subset) = reachesBy (_ ∷ zs) (tCons e t) (∷-⊆ m subset)
+
+-- The prefix of a trail to any vertex it visits: LTL.6-Countermodel.Lasso
+-- follows a cycle's prefix to a fairness witness.
 
 trailTo : Trail v zs w -> zs ⊆ ws -> ∀ⁱ[ s ∈ zs ] Reaches ws v s
 trailTo tNil        subset ()
@@ -196,84 +198,82 @@ module _ (Seeds : Subset Node) (ws : Subgraph) where
     [ ∈-filter⁻ (missing acc) ws , subset z ]
       (∈-++⁻ (filter (missing acc) ws) acc mz)
 
--- z is reached inside ws from a seed: a member of ws in Seeds.
+  -- z is reached inside ws from a seed: a member of ws in Seeds.
 
-record Seeded (Seeds : Subset Node) (ws : Subgraph) (z : Node) : Set where
-  constructor seededBy
-  field
-    seed        : Node
-    seedIn      : seed ∈ ws
-    seedInSeeds : seed ∈ˢ Seeds
-    reaches     : Reaches ws seed z
+  record Seeded (z : Node) : Set where
+    constructor seededBy
+    field
+      seed        : Node
+      seedIn      : seed ∈ ws
+      seedInSeeds : seed ∈ˢ Seeds
+      reaches     : Reaches ws seed z
 
--- Every vertex a round adds is seeded: it is a seed itself, or a successor of
--- a member of acc, whose trail grows by one step.
+  -- Every vertex a round adds is seeded: it is a seed itself, or a successor
+  -- of a member of acc, whose trail grows by one step.
 
-roundSeeded : (Seeds : Subset Node) (ws : Subgraph) (acc : List Node)
-           -> (∀[ z ∈ acc ] Seeded Seeds ws z)
-           -> ∀[ z ∈ addRound Seeds ws acc ] Seeded Seeds ws z
-roundSeeded Seeds ws acc sd z m =
-  [ fromNew , sd z ] (∈-++⁻ (filter (missing Seeds ws acc) ws) acc m)
-  where
-    fromNew : z ∈ filter (missing Seeds ws acc) ws -> Seeded Seeds ws z
-    fromNew z∈new =
-      [ isSeed , viaY ] (∨ᵇ-true (test Seeds z) (any (λ y -> G y z) acc) want)
-      where
-        z∈ws : z ∈ ws
-        z∈ws = ∈-filter⁻ (missing Seeds ws acc) ws z∈new
+  roundSeeded : (acc : List Node) -> (∀[ z ∈ acc ] Seeded z)
+             -> ∀[ z ∈ addRound acc ] Seeded z
+  roundSeeded acc sd z m =
+    [ fromNew , sd z ] (∈-++⁻ (filter (missing acc) ws) acc m)
+    where
+      fromNew : z ∈ filter (missing acc) ws -> Seeded z
+      fromNew z∈new =
+        [ isSeed , viaY ] (∨ᵇ-true (test Seeds z) (any (λ y -> G y z) acc) want)
+        where
+          z∈ws : z ∈ ws
+          z∈ws = ∈-filter⁻ (missing acc) ws z∈new
 
-        want : wanted Seeds ws acc z ≡ true
-        want = ∧ᵇ-trueˡ (wanted Seeds ws acc z) (¬ᵇ (z ∈ᵛ acc))
-                        (filter-prop (missing Seeds ws acc) ws z z∈new)
+          want : wanted acc z ≡ true
+          want = ∧ᵇ-trueˡ (wanted acc z) (¬ᵇ (z ∈ᵛ acc))
+                          (filter-prop (missing acc) ws z z∈new)
 
-        isSeed : z ∈ˢ Seeds -> Seeded Seeds ws z
-        isSeed e = seededBy z z∈ws e (reachesBy [] tNil (λ _ ()))
+          isSeed : z ∈ˢ Seeds -> Seeded z
+          isSeed e = seededBy z z∈ws e (reachesBy [] tNil (λ _ ()))
 
-        viaY : any (λ y -> G y z) acc ≡ true -> Seeded Seeds ws z
-        viaY ea = pick (any-true (λ y -> G y z) acc ea)
-          where
-            pick : (∃[ y ∈ acc ] G y z ≡ true) -> Seeded Seeds ws z
-            pick (y , my , gy) =
-              seededBy seed seedIn seedInSeeds
-                       (reachesBy (via ++ z ∷ [])
-                                  (trail++ trail (tCons gy tNil))
-                                  (++-⊆ via staysIn (∷-⊆ z∈ws (λ _ ()))))
-              where
-                open Seeded (sd y my)
-                open Reaches reaches
+          viaY : any (λ y -> G y z) acc ≡ true -> Seeded z
+          viaY ea = pick (any-true (λ y -> G y z) acc ea)
+            where
+              pick : (∃[ y ∈ acc ] G y z ≡ true) -> Seeded z
+              pick (y , my , gy) =
+                seededBy seed seedIn seedInSeeds
+                         (reachesBy (via ++ z ∷ [])
+                                    (trail++ trail (tCons gy tNil))
+                                    (++-⊆ via staysIn (∷-⊆ z∈ws (λ _ ()))))
+                where
+                  open Seeded (sd y my)
+                  open Reaches reaches
 
-------------------------------------------------------------------------
--- The search itself, as a loop with an invariant.  GrowInv is what every
--- accumulator satisfies: it lies in ws, and each member is seeded.  The search
--- returns an accumulator that satisfies it and the stopping condition,
--- nothing missing, and the closure's properties are read off the two.  The
--- search also keeps Inside (ws ∖ acc) Pool, which only makes it stop.
-
-module _ (Seeds : Subset Node) (ws : Subgraph) where
+  ------------------------------------------------------------------------
+  -- The search itself, as a loop with an invariant.  GrowInv is what every
+  -- accumulator satisfies: it lies in ws, and each member is seeded.  The
+  -- search returns an accumulator that satisfies it and the stopping
+  -- condition, nothing missing, and the closure's properties are read off the
+  -- two.  The search also keeps Inside (ws ∖ acc) Pool, which only makes it
+  -- stop.
 
   record GrowInv (acc : List Node) : Set where
     constructor growInv
     field
       accIn     : acc ⊆ ws
-      accSeeded : ∀[ z ∈ acc ] Seeded Seeds ws z
+      accSeeded : ∀[ z ∈ acc ] Seeded z
 
   record Grown : Set where
     constructor grown
     field
       result   : List Node
       inv      : GrowInv result
-      complete : ∀ⁱ[ x ∈ ws ] missing Seeds ws result x ≡ false
+      complete : ∀ⁱ[ x ∈ ws ] missing result x ≡ false
 
   -- Stop when nothing is missing, else add the missing vertices and recurse.
 
   grow : (acc : List Node) -> Inside (ws ∖ acc) Pool -> GrowInv acc
       -> Finiteᵛ Pool -> Grown
-  grow acc avail inv (everyPick next) with decideAny (missing Seeds ws acc) ws
+  grow acc avail inv (everyPick next) with decideAny (missing acc) ws
   ... | noneTrue f           = grown acc inv f
   ... | witness x m xMissing =
-    grow (addRound Seeds ws acc) (availRound Seeds ws acc x m xMissing avail)
-         (growInv (roundIn Seeds ws acc accIn) (roundSeeded Seeds ws acc accSeeded))
-         (next x (avail x (∈-∖⁺ acc m (notInAcc Seeds ws acc x xMissing))))
+    grow (addRound acc) (availRound acc x m xMissing avail)
+         (growInv (roundIn acc accIn) (roundSeeded acc accSeeded))
+         (next x (avail x (∈-∖⁺ acc m (notInAcc acc x xMissing))))
     where open GrowInv inv
 
 -- The closure: the search from the empty accumulator, and its properties.
@@ -286,29 +286,31 @@ module ClosureOf (Seeds : Subset Node) (ws : Subgraph) {Pool : Subset Node}
          (subset : Inside ws Pool)
          (fin : Finiteᵛ Pool) where
 
-  open Grown (grow Seeds ws [] (λ z mz -> subset z (∖-⊆ ws [] z mz))
-                   (growInv (λ _ ()) (λ _ ())) fin)
-  open GrowInv inv
+  -- The run itself, from the empty accumulator.  The facts below project
+  -- it by name, so each of them visibly rests on the run.
+  run : Grown Seeds ws
+  run = grow Seeds ws [] (λ z mz -> subset z (∖-⊆ ws [] z mz))
+             (growInv (λ _ ()) (λ _ ())) fin
 
   closure : List Node
-  closure = result
+  closure = Grown.result run
 
   closureIn : closure ⊆ ws
-  closureIn = accIn
+  closureIn = GrowInv.accIn (Grown.inv run)
 
   closureSeeded : ∀[ z ∈ closure ] Seeded Seeds ws z
-  closureSeeded = accSeeded
+  closureSeeded = GrowInv.accSeeded (Grown.inv run)
 
   closureSeed : {z : Node} -> z ∈ ws -> z ∈ˢ Seeds -> z ∈ closure
   closureSeed {z} mz e =
-    wantedIn Seeds ws result z (complete mz)
-      (∨ᵇ-introˡ (test Seeds z) (any (λ y -> G y z) result) e)
+    wantedIn Seeds ws closure z (Grown.complete run mz)
+      (∨ᵇ-introˡ (test Seeds z) (any (λ y -> G y z) closure) e)
 
   closureClosed : Closed[ G ▷ ws ] closure
   closureClosed mu {w} mw e =
-    wantedIn Seeds ws result w (complete mw)
-      (∨ᵇ-introʳ (test Seeds w) (any (λ y -> G y w) result)
-                 (any-intro (λ y -> G y w) result mu e))
+    wantedIn Seeds ws closure w (Grown.complete run mw)
+      (∨ᵇ-introʳ (test Seeds w) (any (λ y -> G y w) closure)
+                 (any-intro (λ y -> G y w) closure mu e))
 
 ------------------------------------------------------------------------
 -- The vertices reachable from v: the closure of the single seed v, on
@@ -328,7 +330,7 @@ reachIn ws v {z} = FromSeed.closureIn ws v z
 reachTrail : (ws : Subgraph) (v : Node)
           -> ∀ⁱ[ z ∈ reachable ws v ] Reaches ws v z
 reachTrail ws v {z} m =
-  subst (λ y -> Reaches ws y z) (sym (≡ᵛ-sound v seed seedInSeeds)) reaches
+  subst (λ y -> Reaches ws y z) (≡ᵛ-sound seed v seedInSeeds) reaches
   where open Seeded (FromSeed.closureSeeded ws v z m)
 
 reachSeed : ∀[ v ∈ ws ] v ∈ reachable ws v

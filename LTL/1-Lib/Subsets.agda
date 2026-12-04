@@ -98,20 +98,8 @@ E ×ˢ F = ⟦ (λ p -> test E (fst p) ∧ᵇ test F (snd p)) ⟧
 ------------------------------------------------------------------------
 -- Inclusions
 
-⊆ˢ-refl : E ⊆ˢ E
-⊆ˢ-refl x e = e
-
-⊆ˢ-trans : E ⊆ˢ F -> F ⊆ˢ G -> E ⊆ˢ G
-⊆ˢ-trans s t x e = t x (s x e)
-
-∩-intro : E ⊆ˢ F -> E ⊆ˢ G -> E ⊆ˢ F ∩ G
-∩-intro {F = F} {G = G} s t x e = ∈-∩⁺ F G (s x e) (t x e)
-
 ∩-fst : E ∩ F ⊆ˢ E
 ∩-fst {E = E} {F = F} x e = fst (∈-∩⁻ E F e)
-
-∩-snd : E ∩ F ⊆ˢ F
-∩-snd {E = E} {F = F} x e = snd (∈-∩⁻ E F e)
 
 ∩-monoˡ : E ⊆ˢ F -> E ∩ G ⊆ˢ F ∩ G
 ∩-monoˡ {E = E} {F = F} {G = G} subset x e with ∈-∩⁻ E G e

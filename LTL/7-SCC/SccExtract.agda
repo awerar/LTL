@@ -25,7 +25,7 @@
 -- Ust, not allStates: the step lemma offers ALL state-successors, and
 -- ustClosed puts those of a member of Ust back in Ust, where the hypothesis
 -- applies.  certBlocks knows nothing of Ust, so a block is intersected with
--- Ust on the spot (D below).
+-- Ust on the spot (D in extractBlock).
 
 open import LTL.2-Syntax.Formula using (Formula)
 
@@ -96,22 +96,26 @@ sinkBlock ws x isSink ih = ¬Beta ((x ∷ []) ∩ˡ Ust) each
     ... | there ()
 
 ------------------------------------------------------------------------
--- The block case: a list D, closed inside ws, where every state implies a
--- formula X and also ¬ □ X, is refuted by (Ind) with the invariant
--- B = beta D:
+-- The block case: a list C, closed inside ws, whose states in Ust all imply
+-- a formula X and also ¬ □ X, is refuted on its part D in Ust by (Ind) with
+-- the invariant B = beta D:
 -- (i) B ⇒ X by (L5); (ii) B ⇒ ○ B by the step lemma, dropping the
 -- successors outside ws by the induction hypothesis and keeping the rest by
--- closure; (iii) B ⇒ □ X by (Ind), while B ⇒ ¬ □ X by (L5).
+-- the closure of C and of Ust; (iii) B ⇒ □ X by (Ind), while B ⇒ ¬ □ X by
+-- (L5).
 
-extractBlock : (ws : Subgraph) (D : List Val) -> Refuted ws
+extractBlock : (ws : Subgraph) (C : List Val) -> Refuted ws
             -> (X : Formula)
-            -> D ⊆ Ust
-            -> Closed[ step ▷ allStates ∩ˡ ws ] D
-            -> (∀[ z ∈ D ] ⊢ (chi z) ⇒ X)
-            -> (∀[ z ∈ D ] ⊢ (chi z) ⇒ ¬ □ X)
-            -> ⊢ ¬ (beta D)
-extractBlock ws D ih X dUst dCl eachX each¬□ = refute beta□ beta¬□
+            -> Closed[ step ▷ ws ] C
+            -> (∀[ z ∈ C ∩ˡ Ust ] ⊢ (chi z) ⇒ X)
+            -> (∀[ z ∈ C ∩ˡ Ust ] ⊢ (chi z) ⇒ ¬ □ X)
+            -> BlockRef C
+extractBlock ws C ih X cl eachX each¬□ = refute beta□ beta¬□
   where
+    -- the block, cut down to the states chi is stated for
+    D : List Val
+    D = C ∩ˡ Ust
+
     -- (i)
     betaX : ⊢ (beta D) ⇒ X
     betaX = betaElimPC D eachX
@@ -126,12 +130,15 @@ extractBlock ws D ih X dUst dCl eachX each¬□ = refute beta□ beta¬□
             pr : w' ∈ allStates × step w w' ≡ true
             pr = ∈-outs⁻ allStates w m'
 
+            inUst : w' ∈ Ust
+            inUst = ustClosed (∩ˡ-snd C Ust w m) (fst pr) (snd pr)
+
             by∈ᵛ : ⊢ (chi w') ⇒ (beta D)
             by∈ᵛ with w' ∈ᵛ ws in eb
-            ... | false =
-              mp ¬Elim (ih w' eb (ustClosed (dUst w m) (fst pr) (snd pr)))
+            ... | false = mp ¬Elim (ih w' eb inUst)
             ... | true  =
-              betaIntro D (dCl m (∈-∩ˡ⁺ ws (fst pr) (∈ᵛ-sound ws w' eb)) (snd pr))
+              betaIntro D (∈-∩ˡ⁺ Ust (cl (∩ˡ-fst C Ust w m) (∈ᵛ-sound ws w' eb) (snd pr))
+                                     inUst)
 
     betaNext : ⊢ (beta D) ⇒ ○ (beta D)
     betaNext = betaElimPC D eachN
@@ -149,9 +156,9 @@ extractBlock ws D ih X dUst dCl eachX each¬□ = refute beta□ beta¬□
 ------------------------------------------------------------------------
 -- certBlocks's block hypothesis, at R = UstRef, so that its hypothesis
 -- HoldsOutside UstRef ws is Refuted ws.  The fairness set is read back as
--- an eventuality (∈-evPreds⁻), missing it on C gives the two hypotheses
--- (evMiss), and the component is intersected with Ust.  Each hypothesis is
--- a bit of the state, so chiProj turns it into an implication from chi:
+-- an eventuality (∈-evPreds⁻), and missing it on C gives the two hypotheses
+-- (evMiss).  Each hypothesis is a bit of the state, so chiLit turns it into
+-- an implication from chi:
 --
 --   ¬ □ A   pending:  chi ⇒ ¬ □ A;   A holding:  chi ⇒ A          (X = A)
 --   A U B   pending:  chi ⇒ A U B, so chi ⇒ ¬ □ ¬ B by (UEv);
@@ -162,35 +169,18 @@ blockStep : (ws : Subgraph) (C : List Val) (f : Subset Val) -> f ∈ evPreds
          -> Refuted ws -> BlockRef C
 blockStep ws C f mf cl mis ih = isEvPred (∈-evPreds⁻ mf)
   where
-    -- the component, cut down to the states chi is stated for
-    D : List Val
-    D = C ∩ˡ Ust
-
-    -- still closed: C's closure puts the successor in C, ustClosed puts
-    -- it in Ust P, and D is the intersection
-    dCl : Closed[ step ▷ allStates ∩ˡ ws ] D
-    dCl my my' st =
-      ∈-∩ˡ⁺ Ust (cl (∩ˡ-fst C Ust _ my) (∩ˡ-snd allStates ws _ my') st)
-                (ustClosed (∩ˡ-snd C Ust _ my) (∩ˡ-fst allStates ws _ my') st)
-
-    -- the literal of a subformula whose bit is known throughout D
-    litAt : (A : Formula) -> A ∈ sub P -> (b : Bool)
-         -> (∀[ y ∈ D ] holdsIn y A ≡ b) -> ∀[ y ∈ D ] ⊢ (chi y) ⇒ lit A b
-    litAt A mA b h y my = subst (λ c -> ⊢ (chi y) ⇒ lit A c) (h y my) (chiProj y mA)
-
     byKind : (e : Eventuality) -> Indexed e
-          -> (∀[ y ∈ D ] pending e y ≡ true) -> (∀[ y ∈ D ] fulfilled e y ≡ false)
+          -> (∀[ y ∈ C ∩ˡ Ust ] pending e y ≡ true)
+          -> (∀[ y ∈ C ∩ˡ Ust ] fulfilled e y ≡ false)
           -> BlockRef C
     byKind (ev□ A) mA dPend dHold =
-      extractBlock ws D ih A (∩ˡ-snd C Ust) dCl
-        (litAt A (sub-□ P (boxSub mA)) true
-               (λ y my -> ¬ᵇ-false (holdsIn y A) (dHold y my)))
-        (litAt (□ A) (boxSub mA) false
-               (λ y my -> ¬ᵇ-true (holdsIn y (□ A)) (dPend y my)))
+      extractBlock ws C ih A cl
+        (λ y my -> chiLit y (sub-□ P (boxSub mA)) (¬ᵇ-false (holdsIn y A) (dHold y my)))
+        (λ y my -> chiLit y (boxSub mA) (¬ᵇ-true (holdsIn y (□ A)) (dPend y my)))
     byKind (evU A B) mU dPend dFail =
-      extractBlock ws D ih (¬ B) (∩ˡ-snd C Ust) dCl
-        (litAt B (sub-UR P (untilSub mU)) false dFail)
-        (λ y my -> ⇒Trans (litAt (A U B) (untilSub mU) true dPend y my) uev)
+      extractBlock ws C ih (¬ B) cl
+        (λ y my -> chiLit y (sub-Uʳ P (untilSub mU)) (dFail y my))
+        (λ y my -> ⇒Trans (chiLit y (untilSub mU) (dPend y my)) uev)
 
     isEvPred : (∃[ e ∈ eventualities ] f ≡ evPred e) -> BlockRef C
     isEvPred (e , me , ef) =
@@ -213,11 +203,9 @@ certRefutesP c = closePC (fst blocks) (snd blocks)
                         c ustRefuted
 
 ------------------------------------------------------------------------
--- The search, run on the whole state set.  fairOrCert rather than fairGraph:
--- fairGraph certifies only the states reachable from one vertex, while the
--- refutation has to cover every state of Ust P.
+-- The search, run on the whole state set rather than on what one vertex
+-- reaches, because the refutation has to cover every state of Ust.
 
-sccGraph : FairIn evPreds Ust ⊎
-           Cert evPreds Ust
+sccGraph : FairIn evPreds Ust ⊎ Cert evPreds Ust
 sccGraph =
   fairOrCert evPreds Ust (∈ᵛ-complete Ust) (listFinite Ust)

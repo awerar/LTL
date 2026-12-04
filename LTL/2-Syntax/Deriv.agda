@@ -6,10 +6,12 @@
 -- for all of propositional logic.  The datatype is LTL.Statement's, so the
 -- derivations decide builds are the ones the trusted statement talks about.
 --
--- (PC)'s side condition there is Tautology A: A is true under every Boolean
--- reading that is compositional on the connectives.  The procedures establish it with
--- the decidable test isTaut (isTaut-sound, through pcTaut), and soundness reads
--- it back at one compositional reading (tautologyHolds).
+-- (PC)'s side condition there is Tautology A: A is true under every reading
+-- of its atoms, extended to the connectives by evalSkel.  The procedure
+-- proves it directly for its facts about chi and beta (LTL.5-States.Taut),
+-- and by the decidable test isTaut for the small schemes of
+-- LTL.3-Rules.Prop (pcScheme); soundness reads it back at one compositional
+-- reading (tautologyHolds).
 --
 -- (PC) is what keeps the generated derivations short: every propositional
 -- step is one pc node, at an instance of a scheme (pcScheme) or at a
@@ -28,11 +30,6 @@ open S public
   using (⊢_; k□; k○; exp; ind; lin; uexp; uev; mp; gen; pc)
 
 ------------------------------------------------------------------------
--- (PC) from the decidable test.
-
-pcTaut : {A : Formula} -> isTaut A ≡ true -> ⊢ A
-pcTaut {A} e = pc (isTaut-sound A e)
-
 -- (PC) at an instance of a scheme S (LTL.2-Syntax.Skel): S is checked once,
 -- and the instance is one pc node.  Every propositional rule of
 -- LTL.3-Rules.Prop is one, with S checked by refl.

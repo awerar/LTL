@@ -279,12 +279,21 @@ class Graph:
 
     def _application(self, module, words, lineno):
         """`open M args` or `module X = M args` with arguments that are
-        definitions: a node of its own, depending on the arguments."""
+        definitions: a node of its own, depending on the arguments.  M may
+        be a file's module or a named module inside another file
+        (`module UstSearch = ClosureOf …`), whose link has an anchor; its
+        target is that file's module."""
+        start = 1
+        if words[0].text == "module":
+            eqs = [i for i, t in enumerate(words) if t.text == "="]
+            if not eqs:                       # `module X … where`: a block
+                return None
+            start = eqs[0] + 1
         mods = [i for i, t in enumerate(words)
-                if "Module" in t.cls and t.href and "#" not in t.href]
+                if i >= start and "Module" in t.cls and t.href]
         if not mods:
             return None
-        target = words[mods[0]].href.removesuffix(".html")
+        target = words[mods[0]].href.split("#", 1)[0].removesuffix(".html")
         given, args = False, []
         for t in words[mods[0] + 1:]:
             if "Keyword" in t.cls:

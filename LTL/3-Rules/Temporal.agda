@@ -85,7 +85,7 @@ expConv {A} = ⇒Trans (indRule cTo○C) (□Mono ∧Fst)
 
 -- (D6) contraposed: where □ A fails and A holds, □ A fails at the next
 -- instant.  It is the derivation of (T3).
-¬□Persist : {A : Formula} -> ⊢ ¬ □ A ⇒ A ⇒ ○ ¬ □ A
+¬□Persist : ⊢ ¬ □ A ⇒ A ⇒ ○ ¬ □ A
 ¬□Persist =
   mp (mp (pcScheme (_ ∷ _ ∷ _ ∷ _ ∷ [])
                    ((a ∧ b ⇒ c) ⇒ (¬ b ⇒ d) ⇒ ¬ c ⇒ a ⇒ d) refl)
@@ -96,7 +96,8 @@ expConv {A} = ⇒Trans (indRule cTo○C) (□Mono ∧Fst)
 -- Until.  (UExp) unfolds A U B one step: B now, or A now and A U B next.
 -- Its two halves give the facts about one instant and one step that the
 -- state condition and the transitions (T4), (T5) are built on; each is one
--- pc node at a scheme over a = A, b = B, c = ○ (A U B), d = A U B.
+-- pc node at a scheme over a = A, b = B, c = ○ (A U B), d = A U B (and, for
+-- (T5), e = ○ ¬ (A U B)).
 
 uexpFwd : ⊢ A U B ⇒ B ∨ (A ∧ ○ (A U B))
 uexpFwd = mp ∧Fst uexp

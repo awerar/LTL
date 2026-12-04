@@ -72,9 +72,6 @@ suc n ≡ⁿ suc m = n ≡ⁿ m
 ≡ⁿ-sound (suc n) zero    ()
 ≡ⁿ-sound (suc n) (suc m) p = cong suc (≡ⁿ-sound n m p)
 
-suc-injective : suc n ≡ suc m -> n ≡ m
-suc-injective refl = refl
-
 +-identityʳ : (m : Nat) -> m + zero ≡ m
 +-identityʳ zero    = refl
 +-identityʳ (suc m) = cong suc (+-identityʳ m)
@@ -108,15 +105,6 @@ open import LTL.Statement public using (_⊎_; inl; inr)
 isInl : A ⊎ B -> Bool
 isInl (inl _) = true
 isInl (inr _) = false
-
-------------------------------------------------------------------------
--- Strict order on Nat, needed to index into sub P
-
-infix 4 _<_
-
-data _<_ : Nat -> Nat -> Set where
-  z<s : {n : Nat}            -> zero < suc n
-  s<s : {n m : Nat} -> n < m -> suc n < suc m
 
 ------------------------------------------------------------------------
 -- Σ-types and products
@@ -176,10 +164,6 @@ refuteTrue false no = refl
 ∧ᵇ-intro : (a b : Bool) -> a ≡ true -> b ≡ true -> a ∧ᵇ b ≡ true
 ∧ᵇ-intro true  b p q = q
 ∧ᵇ-intro false b () q
-
-∧ᵇ-false : (a b : Bool) -> a ∧ᵇ b ≡ false -> a ≡ false ⊎ b ≡ false
-∧ᵇ-false true  b e = inr e
-∧ᵇ-false false b e = inl refl
 
 -- a ∧ᵇ b is false when b is
 ∧ᵇ-false-introʳ : (a b : Bool) -> b ≡ false -> a ∧ᵇ b ≡ false
@@ -263,11 +247,6 @@ refuteTrue false no = refl
 ⇒ᵇ-intro true  b f = f refl
 ⇒ᵇ-intro false b f = refl
 
-⇒ᵇ-false : (a b : Bool) -> a ⇒ᵇ b ≡ false -> a ≡ true × b ≡ false
-⇒ᵇ-false true  true  ()
-⇒ᵇ-false true  false e = refl , refl
-⇒ᵇ-false false b     ()
-
 -- Equivalence
 
 ⇔ᵇ-refl : (a : Bool) -> a ⇔ᵇ a ≡ true
@@ -279,12 +258,6 @@ refuteTrue false no = refl
 ⇔ᵇ-sound true  false ()
 ⇔ᵇ-sound false true  ()
 ⇔ᵇ-sound false false e = refl
-
-⇔ᵇ-false : (a b : Bool) -> a ⇔ᵇ b ≡ false -> a ≡ ¬ᵇ b
-⇔ᵇ-false true  true  ()
-⇔ᵇ-false true  false e = refl
-⇔ᵇ-false false true  e = refl
-⇔ᵇ-false false false ()
 
 ------------------------------------------------------------------------
 -- Lists
@@ -415,16 +388,13 @@ xs ⊆ ys = ∀[ x ∈ xs ] x ∈ ys
 ∈-filter⁻ : (p : A -> Bool) (xs : List A)
          -> ∀ⁱ[ x ∈ filter p xs ] x ∈ xs
 ∈-filter⁻ p []       ()
-∈-filter⁻ p (y ∷ ys) m =
-  [ (λ e  -> subst (λ z -> z ∈ y ∷ ys) (sym e) here)
-  , (λ m' -> there (∈-filter⁻ p ys m'))
-  ] (aux (p y) m)
+∈-filter⁻ p (y ∷ ys) m = aux (p y) m
   where
     aux : (b : Bool) -> ∀ {x} -> x ∈ (if b then (y ∷ filter p ys) else filter p ys)
-       -> x ≡ y ⊎ x ∈ filter p ys
-    aux true  here      = inl refl
-    aux true  (there m) = inr m
-    aux false m         = inr m
+       -> x ∈ y ∷ ys
+    aux true  here      = here
+    aux true  (there m) = there (∈-filter⁻ p ys m)
+    aux false m         = there (∈-filter⁻ p ys m)
 
 filter-prop : (p : A -> Bool) (xs : List A)
            -> ∀[ x ∈ filter p xs ] p x ≡ true
@@ -502,11 +472,6 @@ nth []       n       d = d
 nth (x ∷ xs) zero    d = x
 nth (x ∷ xs) (suc n) d = nth xs n d
 
-map-length : (f : A -> B) (xs : List A)
-          -> length (map f xs) ≡ length xs
-map-length f []       = refl
-map-length f (x ∷ xs) = cong suc (map-length f xs)
-
 ------------------------------------------------------------------------
 -- any and all against membership
 
@@ -543,13 +508,6 @@ all-false-intro p []       (x , ()      , e)
 all-false-intro p (y ∷ ys) (x , here    , e) = cong (λ c -> c ∧ᵇ all p ys) e
 all-false-intro p (y ∷ ys) (x , there m , e) =
   ∧ᵇ-false-introʳ (p y) (all p ys) (all-false-intro p ys (x , m , e))
-
-all-false : (p : A -> Bool) (xs : List A) -> all p xs ≡ false
-         -> ∃[ x ∈ xs ] p x ≡ false
-all-false p []       ()
-all-false p (y ∷ ys) e =
-  [ (λ e1 -> y , here , e1) , (λ e2 -> there-∃ (all-false p ys e2)) ]
-    (∧ᵇ-false (p y) (all p ys) e)
 
 all-intro : (p : A -> Bool) (xs : List A)
          -> (∀[ x ∈ xs ] p x ≡ true) -> all p xs ≡ true

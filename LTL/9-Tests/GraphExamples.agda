@@ -5,7 +5,7 @@
 --
 -- Both are parameterised by their node type, so their checks live here.
 -- Nothing in the graph layer reads a node except through the equality test,
--- so the same fairGraph that runs on valuations runs here on numbers.  The
+-- so the same search that runs on valuations runs here on numbers.  The
 -- edge test is left as a parameter, so every name takes the graph first.
 
 module LTL.9-Tests.GraphExamples where
@@ -19,8 +19,28 @@ natEq = record { _≡ᵛ_ = _≡ⁿ_ ; ≡ᵛ-sound = ≡ⁿ-sound ; ≡ᵛ-refl
 open import LTL.1-Lib.Graph natEq
 open import LTL.1-Lib.FairGraph natEq
 open import LTL.1-Lib.Subsets using (Subset)
-open import LTL.1-Lib.Nodes natEq using (_∈ᵛ_; Edges; singleton)
+open import LTL.1-Lib.Nodes natEq
+  using (_∈ᵛ_; Edges; singleton; ∈ᵛ-complete; listFinite)
 open import LTL.9-Tests.CertShape using (CertStep; removedSink; removedUnfair; emptied; certShape)
+
+-- The search from one vertex v: fairOrCert on what v reaches, with a fair
+-- circuit turned into a lasso from v.  (The procedure runs fairOrCert on all
+-- of Ust instead, since its certificate has to cover every state.)
+
+fairGraph : (G : Edges) (fs : List (Subset Nat)) (vs : List Nat)
+         -> ∀[ v ∈ vs ] (FairLoop G fs vs v ⊎ Cert G fs (reachable G vs v))
+fairGraph G fs vs v mv =
+  [ (λ fi -> inl (toLoop fi)) , inr ]
+    (fairOrCert G fs (reachable G vs v) (∈ᵛ-complete (reachable G vs v))
+                (listFinite (reachable G vs v)))
+  where
+    into : reachable G vs v ⊆ vs
+    into z m = reachIn G vs v m
+
+    toLoop : FairIn G fs (reachable G vs v) -> FairLoop G fs vs v
+    toLoop (fairIn r c) =
+      fairLoop r (reachTrail G vs v (loopBase G (Circuit.loop c)))
+                 (circuitMono G into c)
 
 ------------------------------------------------------------------------
 -- The first graph: a = 0 and b = 1, with a -> b and b -> b.  b's component

@@ -6,10 +6,10 @@
 -- ⇔ and ◇ are abbreviations, and ⋀ and ⋁ are ∧ and ∨ over a list.
 -- Implication is ⇒ because Agda reserves →.
 --
--- Also decidable equality ≡ᶠ, proved sound and complete once here; nub and
+-- Also decidable equality ≡ᶠ, proved sound and reflexive once here; nub and
 -- readingOf (LTL.2-Syntax.Skel), which looks an atom's bit up by formula,
 -- rely on it.  And the subformula list sub P, with its
--- membership lemmas (sub-self, sub-¬, sub-⇒L, ...).
+-- membership lemmas (sub-self, sub-¬, sub-⇒ˡ, ...).
 
 module LTL.2-Syntax.Formula where
 
@@ -140,15 +140,6 @@ private
   ... | el , er =
     node-≡ (≡ⁿ-sound k k' ek) (≡ⁿ-sound n n' en) (≡ᵗ-sound l l' el) (≡ᵗ-sound r r' er)
 
--- the tag of A's constructor (encode never gives a leaf)
-
-tag : Formula -> Nat
-tag A = root (encode A)
-  where
-    root : Tree -> Nat
-    root leaf           = zero
-    root (node k n l r) = k
-
 infix 4.5 _≡ᶠ_
 
 _≡ᶠ_ : Formula -> Formula -> Bool
@@ -156,9 +147,6 @@ A ≡ᶠ B = encode A ≡ᵗ encode B
 
 ≡ᶠ-refl : (A : Formula) -> A ≡ᶠ A ≡ true
 ≡ᶠ-refl A = ≡ᵗ-refl (encode A)
-
-≡ᶠ-complete : (A B : Formula) -> A ≡ B -> A ≡ᶠ B ≡ true
-≡ᶠ-complete A B refl = ≡ᶠ-refl A
 
 ≡ᶠ-sound : (A B : Formula) -> A ≡ᶠ B ≡ true -> A ≡ B
 ≡ᶠ-sound A B p =
@@ -170,7 +158,7 @@ A ≡ᶠ B = encode A ≡ᵗ encode B
 --
 -- sub P by plain structural recursion (no closure operation; it may contain
 -- duplicates).  The membership lemmas all follow from sub-self and the
--- transitivity lemma sub-mono.
+-- transitivity lemma sub-trans.  ˡ and ʳ name the left and right argument.
 
 sub : Formula -> List Formula
 sub (var n) = var n ∷ []
@@ -203,38 +191,38 @@ sub-self (A U B) = here
 -- Transitivity: sub is closed under passing to subformulas of its members.
 -- The here cases are all  k  itself, since there Q is P.
 
-sub-mono : (P : Formula) -> ∀ⁱ[ Q ∈ sub P ] ∀ⁱ[ X ∈ sub Q ] X ∈ sub P
+sub-trans : (P : Formula) -> ∀ⁱ[ Q ∈ sub P ] ∀ⁱ[ X ∈ sub Q ] X ∈ sub P
 
 -- a binary connective: sub of each argument sits inside the tail
 
 private
-  sub-mono₂ : (A B : Formula) {X Q : Formula} -> Q ∈ sub A ++ sub B -> X ∈ sub Q
+  sub-trans₂ : (A B : Formula) {X Q : Formula} -> Q ∈ sub A ++ sub B -> X ∈ sub Q
             -> X ∈ sub A ++ sub B
-  sub-mono₂ A B h k =
-    [ (λ h1 -> ∈-++⁺ˡ (sub A) (sub B) (sub-mono A h1 k))
-    , (λ h2 -> ∈-++⁺ʳ (sub A) (sub B) (sub-mono B h2 k))
+  sub-trans₂ A B h k =
+    [ (λ h1 -> ∈-++⁺ˡ (sub A) (sub B) (sub-trans A h1 k))
+    , (λ h2 -> ∈-++⁺ʳ (sub A) (sub B) (sub-trans B h2 k))
     ] (∈-++⁻ (sub A) (sub B) h)
 
-sub-mono (var n) here       k = k
-sub-mono (var n) (there ()) k
-sub-mono ⊤       here       k = k
-sub-mono ⊤       (there ()) k
-sub-mono ⊥       here       k = k
-sub-mono ⊥       (there ()) k
-sub-mono (¬ A)   here       k = k
-sub-mono (¬ A)   (there h)  k = there (sub-mono A h k)
-sub-mono (A ⇒ B) here       k = k
-sub-mono (A ⇒ B) (there h)  k = there (sub-mono₂ A B h k)
-sub-mono (A ∧ B) here       k = k
-sub-mono (A ∧ B) (there h)  k = there (sub-mono₂ A B h k)
-sub-mono (A ∨ B) here       k = k
-sub-mono (A ∨ B) (there h)  k = there (sub-mono₂ A B h k)
-sub-mono (○ A)   here       k = k
-sub-mono (○ A)   (there h)  k = there (sub-mono A h k)
-sub-mono (□ A)   here       k = k
-sub-mono (□ A)   (there h)  k = there (sub-mono A h k)
-sub-mono (A U B) here       k = k
-sub-mono (A U B) (there h)  k = there (sub-mono₂ A B h k)
+sub-trans (var n) here       k = k
+sub-trans (var n) (there ()) k
+sub-trans ⊤       here       k = k
+sub-trans ⊤       (there ()) k
+sub-trans ⊥       here       k = k
+sub-trans ⊥       (there ()) k
+sub-trans (¬ A)   here       k = k
+sub-trans (¬ A)   (there h)  k = there (sub-trans A h k)
+sub-trans (A ⇒ B) here       k = k
+sub-trans (A ⇒ B) (there h)  k = there (sub-trans₂ A B h k)
+sub-trans (A ∧ B) here       k = k
+sub-trans (A ∧ B) (there h)  k = there (sub-trans₂ A B h k)
+sub-trans (A ∨ B) here       k = k
+sub-trans (A ∨ B) (there h)  k = there (sub-trans₂ A B h k)
+sub-trans (○ A)   here       k = k
+sub-trans (○ A)   (there h)  k = there (sub-trans A h k)
+sub-trans (□ A)   here       k = k
+sub-trans (□ A)   (there h)  k = there (sub-trans A h k)
+sub-trans (A U B) here       k = k
+sub-trans (A U B) (there h)  k = there (sub-trans₂ A B h k)
 
 ------------------------------------------------------------------------
 -- The membership lemmas
@@ -242,34 +230,34 @@ sub-mono (A U B) (there h)  k = there (sub-mono₂ A B h k)
 module _ (P : Formula) where
 
   sub-¬ : {A : Formula} -> ¬ A ∈ sub P -> A ∈ sub P
-  sub-¬ {A} h = sub-mono P h (there (sub-self A))
+  sub-¬ {A} h = sub-trans P h (there (sub-self A))
 
-  sub-⇒L : {A B : Formula} -> A ⇒ B ∈ sub P -> A ∈ sub P
-  sub-⇒L {A} {B} h = sub-mono P h (there (∈-++⁺ˡ (sub A) (sub B) (sub-self A)))
+  sub-⇒ˡ : {A B : Formula} -> A ⇒ B ∈ sub P -> A ∈ sub P
+  sub-⇒ˡ {A} {B} h = sub-trans P h (there (∈-++⁺ˡ (sub A) (sub B) (sub-self A)))
 
-  sub-⇒R : {A B : Formula} -> A ⇒ B ∈ sub P -> B ∈ sub P
-  sub-⇒R {A} {B} h = sub-mono P h (there (∈-++⁺ʳ (sub A) (sub B) (sub-self B)))
+  sub-⇒ʳ : {A B : Formula} -> A ⇒ B ∈ sub P -> B ∈ sub P
+  sub-⇒ʳ {A} {B} h = sub-trans P h (there (∈-++⁺ʳ (sub A) (sub B) (sub-self B)))
 
-  sub-∧L : {A B : Formula} -> A ∧ B ∈ sub P -> A ∈ sub P
-  sub-∧L {A} {B} h = sub-mono P h (there (∈-++⁺ˡ (sub A) (sub B) (sub-self A)))
+  sub-∧ˡ : {A B : Formula} -> A ∧ B ∈ sub P -> A ∈ sub P
+  sub-∧ˡ {A} {B} h = sub-trans P h (there (∈-++⁺ˡ (sub A) (sub B) (sub-self A)))
 
-  sub-∧R : {A B : Formula} -> A ∧ B ∈ sub P -> B ∈ sub P
-  sub-∧R {A} {B} h = sub-mono P h (there (∈-++⁺ʳ (sub A) (sub B) (sub-self B)))
+  sub-∧ʳ : {A B : Formula} -> A ∧ B ∈ sub P -> B ∈ sub P
+  sub-∧ʳ {A} {B} h = sub-trans P h (there (∈-++⁺ʳ (sub A) (sub B) (sub-self B)))
 
-  sub-∨L : {A B : Formula} -> A ∨ B ∈ sub P -> A ∈ sub P
-  sub-∨L {A} {B} h = sub-mono P h (there (∈-++⁺ˡ (sub A) (sub B) (sub-self A)))
+  sub-∨ˡ : {A B : Formula} -> A ∨ B ∈ sub P -> A ∈ sub P
+  sub-∨ˡ {A} {B} h = sub-trans P h (there (∈-++⁺ˡ (sub A) (sub B) (sub-self A)))
 
-  sub-∨R : {A B : Formula} -> A ∨ B ∈ sub P -> B ∈ sub P
-  sub-∨R {A} {B} h = sub-mono P h (there (∈-++⁺ʳ (sub A) (sub B) (sub-self B)))
+  sub-∨ʳ : {A B : Formula} -> A ∨ B ∈ sub P -> B ∈ sub P
+  sub-∨ʳ {A} {B} h = sub-trans P h (there (∈-++⁺ʳ (sub A) (sub B) (sub-self B)))
 
   sub-○ : {A : Formula} -> ○ A ∈ sub P -> A ∈ sub P
-  sub-○ {A} h = sub-mono P h (there (sub-self A))
+  sub-○ {A} h = sub-trans P h (there (sub-self A))
 
   sub-□ : {A : Formula} -> □ A ∈ sub P -> A ∈ sub P
-  sub-□ {A} h = sub-mono P h (there (sub-self A))
+  sub-□ {A} h = sub-trans P h (there (sub-self A))
 
-  sub-UL : {A B : Formula} -> A U B ∈ sub P -> A ∈ sub P
-  sub-UL {A} {B} h = sub-mono P h (there (∈-++⁺ˡ (sub A) (sub B) (sub-self A)))
+  sub-Uˡ : {A B : Formula} -> A U B ∈ sub P -> A ∈ sub P
+  sub-Uˡ {A} {B} h = sub-trans P h (there (∈-++⁺ˡ (sub A) (sub B) (sub-self A)))
 
-  sub-UR : {A B : Formula} -> A U B ∈ sub P -> B ∈ sub P
-  sub-UR {A} {B} h = sub-mono P h (there (∈-++⁺ʳ (sub A) (sub B) (sub-self B)))
+  sub-Uʳ : {A B : Formula} -> A U B ∈ sub P -> B ∈ sub P
+  sub-Uʳ {A} {B} h = sub-trans P h (there (∈-++⁺ʳ (sub A) (sub B) (sub-self B)))

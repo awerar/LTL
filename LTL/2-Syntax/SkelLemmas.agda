@@ -5,11 +5,12 @@
 --
 -- These are the Boolean facts behind the pc nodes of the procedure: the
 -- side condition of (PC) is a skeleton tautology, and each one is proved by
--- fixing ρ (the module block below) and reasoning with these lemmas, then
--- turned into isTaut by isTaut-complete.  Nothing here mentions states; the
--- facts about chi and beta built on them are LTL.5-States.Taut.
--- taut⋁Intro and taut⋁Elim, the tautologies behind ⋁ introduction and (L5),
--- are the complete pc side conditions here.
+-- fixing ρ (the module block below) and reasoning with these lemmas.
+-- Nothing here mentions states; the facts about chi and beta built on them
+-- are LTL.5-States.Taut.
+-- taut⋁Intro, taut⋁Elim and taut⋀Intro, the tautologies behind ⋁
+-- introduction, (L5) and ⋀ introduction, are the complete pc side
+-- conditions here.
 
 module LTL.2-Syntax.SkelLemmas where
 
@@ -23,16 +24,11 @@ open import LTL.2-Syntax.Skel
 ⇒List []       C = C
 ⇒List (A ∷ As) C = A ⇒ (⇒List As C)
 
-infixl 20 _⇐_
-
-_⇐_ : Formula -> Formula -> Formula
-C ⇐ D = D ⇒ C
-
 -- The implication behind (L5),
 --
 --     (C1 ⇒ C) ⇒ ... ⇒ (Cn ⇒ C) ⇒ ((C1 ∨ ... ∨ Cn) ⇒ C).
 ⋁⇒Formula : List Formula -> Formula -> Formula
-⋁⇒Formula Cs C = ⇒List (map (C ⇐_) Cs) (⋁ Cs ⇒ C)
+⋁⇒Formula Cs C = ⇒List (map (λ D -> D ⇒ C) Cs) (⋁ Cs ⇒ C)
 
 ------------------------------------------------------------------------
 -- Readings under one reading ρ of the atoms.
@@ -150,16 +146,20 @@ module _ (ρ : Formula -> Bool) where
 -- betaElimPC (LTL.5-States.CompletePC) is one pc node with the n branches
 -- discharged by modus ponens.
 
-taut⋁Elim : (Cs : List Formula) (C : Formula) -> isTaut (⋁⇒Formula Cs C) ≡ true
-taut⋁Elim Cs C =
-  isTaut-complete (⋁⇒Formula Cs C) λ ρ ->
-    ⇒Chain ρ (map (C ⇐_) Cs) (⋁ Cs ⇒ C) λ g ->
-      ⇒ᵇ-intro (evalSkel ρ (⋁ Cs)) (evalSkel ρ C)
-               (⋁ElimTrue ρ Cs C (λ mD -> g (∈-map⁺ (C ⇐_) mD)))
+taut⋁Elim : (Cs : List Formula) (C : Formula) -> Tautology (⋁⇒Formula Cs C)
+taut⋁Elim Cs C ρ =
+  ⇒Chain ρ (map (λ D -> D ⇒ C) Cs) (⋁ Cs ⇒ C) λ g ->
+    ⇒ᵇ-intro (evalSkel ρ (⋁ Cs)) (evalSkel ρ C)
+             (⋁ElimTrue ρ Cs C (λ mD -> g (∈-map⁺ (λ D -> D ⇒ C) mD)))
 
 -- ⋁ introduction as one pc node: a disjunct implies the disjunction.
 
-taut⋁Intro : (Cs : List Formula) {C : Formula} -> C ∈ Cs -> isTaut (C ⇒ ⋁ Cs) ≡ true
-taut⋁Intro Cs {C} m =
-  isTaut-complete (C ⇒ ⋁ Cs) λ ρ ->
-    ⇒ᵇ-intro (evalSkel ρ C) (evalSkel ρ (⋁ Cs)) (⋁True ρ Cs m)
+taut⋁Intro : (Cs : List Formula) {C : Formula} -> C ∈ Cs -> Tautology (C ⇒ ⋁ Cs)
+taut⋁Intro Cs {C} m ρ =
+  ⇒ᵇ-intro (evalSkel ρ C) (evalSkel ρ (⋁ Cs)) (⋁True ρ Cs m)
+
+-- ⋀ introduction as one pc node: the conjuncts, as a chain, imply the
+-- conjunction.
+
+taut⋀Intro : (Cs : List Formula) -> Tautology (⇒List Cs (⋀ Cs))
+taut⋀Intro Cs ρ = ⇒Chain ρ Cs (⋀ Cs) (⋀True ρ Cs)

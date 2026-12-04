@@ -13,6 +13,7 @@
 module LTL.3-Rules.Prop where
 
 open import LTL.2-Syntax.Deriv public
+open import LTL.2-Syntax.SkelLemmas using (⇒List)
 
 -- The formulas the signatures below leave implicit.
 
@@ -82,3 +83,12 @@ modusTollens f g =
 
 ∧Intro : ⊢ A ⇒ B ⇒ A ∧ B
 ∧Intro = pcScheme (_ ∷ _ ∷ []) (a ⇒ b ⇒ a ∧ b) refl
+
+------------------------------------------------------------------------
+-- A chain  A1 ⇒ ... ⇒ An ⇒ C  with every Ai derived gives C, one modus
+-- ponens per premise.  The pc nodes about lists (LTL.5-States.State,
+-- LTL.5-States.CompletePC) are such chains.
+
+mpChain : (As : List Formula) -> (∀[ X ∈ As ] ⊢ X) -> ⊢ ⇒List As C -> ⊢ C
+mpChain []       h d = d
+mpChain (X ∷ Xs) h d = mpChain Xs (λ Y m -> h Y (there m)) (mp d (h X here))

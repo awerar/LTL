@@ -131,6 +131,18 @@ instanceDerivable X m with instanceKind m
 ... | ofUntilNow A B mu   = uNow
 ... | ofUntilLocal A B mu = uLocal
 
+-- The state instances as one formula, derived once: one pc node
+-- (taut⋀Intro) and a modus ponens per instance.  The tautologies of
+-- LTL.5-States.Taut take it as their one premise, so each use of them
+-- discharges the instances with a single modus ponens.
+
+stateCondition : Formula
+stateCondition = ⋀ stateInstances
+
+stateConditionDerivable : ⊢ stateCondition
+stateConditionDerivable =
+  mpChain stateInstances instanceDerivable (pc (taut⋀Intro stateInstances))
+
 ------------------------------------------------------------------------
 -- The state condition: v makes every state instance true.
 

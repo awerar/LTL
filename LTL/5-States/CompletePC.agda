@@ -8,12 +8,12 @@
 --   ¬Beta       from ¬ chi w for each w in ws, ¬ beta ws;
 --   closePC     from refutations of blocks covering Ust, ¬ P.
 --
--- Each is one pc node, with its premises discharged by modus ponens.
+-- Each is one pc node (¬Beta two), with its premises discharged by modus
+-- ponens.
 -- closePC is state completeness relativised to Ust: a state containing P
 -- lies in Ust (LTL.5-States.Taut's tautClose), so refuting Ust block by
--- block refutes P.  Its premises are the state instances, each discharged
--- by its derivation (instanceDerivable, through mpChain), and the block
--- refutations.
+-- block refutes P.  Its premises are the state condition, discharged by
+-- its derivation (stateConditionDerivable), and the block refutations.
 
 open import LTL.2-Syntax.Formula using (Formula)
 
@@ -31,26 +31,24 @@ open import LTL.5-States.Taut P
 --     (C1 ⇒ C) ⇒ ... ⇒ (Cn ⇒ C) ⇒ ((C1 ∨ ... ∨ Cn) ⇒ C)
 --
 -- is a tautology of its skeleton (taut⋁Elim, LTL.2-Syntax.SkelLemmas), so
--- betaElimPC is one pc node and n modus ponens.  mpVals walks the
--- valuations rather than the disjuncts, so no inversion of  map chi  is
--- needed.
-
-mpVals : {C : Formula} (ws : List Val) {Z : Formula}
-      -> (∀[ w ∈ ws ] ⊢ (chi w) ⇒ C)
-      -> ⊢ ⇒List (map (C ⇐_) (map chi ws)) Z -> ⊢ Z
-mpVals []       h d = d
-mpVals (w ∷ ws) h d =
-  mpVals ws (λ z m -> h z (there m)) (mp d (h w here))
+-- betaElimPC is one pc node and n modus ponens (mpChain), each premise
+-- chi w ⇒ C read back to its w.
 
 betaElimPC : {C : Formula} (ws : List Val)
           -> (∀[ w ∈ ws ] ⊢ (chi w) ⇒ C)
           -> ⊢ (beta ws) ⇒ C
-betaElimPC {C} ws h = mpVals ws h (pcTaut (taut⋁Elim (map chi ws) C))
+betaElimPC {C} ws h =
+  mpChain (map (λ D -> D ⇒ C) (map chi ws)) each (pc (taut⋁Elim (map chi ws) C))
+  where
+    each : ∀[ X ∈ map (λ D -> D ⇒ C) (map chi ws) ] ⊢ X
+    each X m with ∈-map⁻ (λ D -> D ⇒ C) (map chi ws) m
+    ... | D , mD , refl with ∈-map⁻ chi ws mD
+    ...   | w , mw , refl = h w mw
 
 -- The other direction: chi w is a disjunct of beta ws.
 
 betaIntro : (ws : List Val) -> ∀ⁱ[ w ∈ ws ] ⊢ (chi w) ⇒ (beta ws)
-betaIntro ws m = pcTaut (taut⋁Intro (map chi ws) (∈-map⁺ chi m))
+betaIntro ws m = pc (taut⋁Intro (map chi ws) (∈-map⁺ chi m))
 
 -- Refuting every disjunct refutes beta: beta ws implies its own negation.
 
@@ -64,29 +62,21 @@ betaIntro ws m = pcTaut (taut⋁Intro (map chi ws) (∈-map⁺ chi m))
 RefutedBlock : Set
 RefutedBlock = Σ[ C ∈ List Val ] ⊢ ¬ (beta (C ∩ˡ Ust))
 
--- One modus ponens per premise of a chain, left to right, each against its
--- derivation: a chain rather than a conjunction, so each premise costs one
--- node.
-
-mpChain : (Xs : List Formula) {C : Formula}
-       -> (∀[ X ∈ Xs ] ⊢ X) -> ⊢ ⇒List Xs C -> ⊢ C
-mpChain []       h d = d
-mpChain (X ∷ Xs) h d = mpChain Xs (λ Y m -> h Y (there m)) (mp d (h X here))
-
--- One modus ponens per block, against its refutation.
-
-mpBlocks : (bs : List RefutedBlock) {C : Formula}
-        -> ⊢ ⇒List (map (λ C -> ¬ beta (C ∩ˡ Ust)) (map fst bs)) C -> ⊢ C
-mpBlocks []             d = d
-mpBlocks ((C , r) ∷ bs) d = mpBlocks bs (mp d r)
+-- One pc node, then one modus ponens against the state condition and one per
+-- block, against its refutation.
 
 closePC : (bs : List RefutedBlock)
        -> (∀[ z ∈ Ust ] ∃[ b ∈ bs ] z ∈ fst b)
        -> ⊢ ¬ P
 closePC bs cover =
-  mpBlocks bs (mpChain stateInstances instanceDerivable
-                       (pcTaut (tautClose (map fst bs) cover')))
+  mpChain (map (λ C -> ¬ beta (C ∩ˡ Ust)) (map fst bs)) each
+          (mp (pc (tautClose (map fst bs) cover')) stateConditionDerivable)
   where
+    each : ∀[ X ∈ map (λ C -> ¬ beta (C ∩ˡ Ust)) (map fst bs) ] ⊢ X
+    each X m with ∈-map⁻ (λ C -> ¬ beta (C ∩ˡ Ust)) (map fst bs) m
+    ... | C , mC , refl with ∈-map⁻ fst bs mC
+    ...   | (C' , r) , mb , refl = r
+
     cover' : ∀[ z ∈ Ust ] ∃[ C ∈ map fst bs ] z ∈ C
     cover' z m with cover z m
     ... | b , mb , zb = fst b , ∈-map⁺ fst mb , zb

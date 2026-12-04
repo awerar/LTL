@@ -248,11 +248,11 @@ module _ (ρ ρ' : Formula -> Bool) (P : Formula)
   evalSkel-cong ⊥       m = refl
   evalSkel-cong (¬ A)   m = cong ¬ᵇ_ (evalSkel-cong A (sub-¬ P m))
   evalSkel-cong (A ⇒ B) m =
-    cong₂ _⇒ᵇ_ (evalSkel-cong A (sub-⇒L P m)) (evalSkel-cong B (sub-⇒R P m))
+    cong₂ _⇒ᵇ_ (evalSkel-cong A (sub-⇒ˡ P m)) (evalSkel-cong B (sub-⇒ʳ P m))
   evalSkel-cong (A ∧ B) m =
-    cong₂ _∧ᵇ_ (evalSkel-cong A (sub-∧L P m)) (evalSkel-cong B (sub-∧R P m))
+    cong₂ _∧ᵇ_ (evalSkel-cong A (sub-∧ˡ P m)) (evalSkel-cong B (sub-∧ʳ P m))
   evalSkel-cong (A ∨ B) m =
-    cong₂ _∨ᵇ_ (evalSkel-cong A (sub-∨L P m)) (evalSkel-cong B (sub-∨R P m))
+    cong₂ _∨ᵇ_ (evalSkel-cong A (sub-∨ˡ P m)) (evalSkel-cong B (sub-∨ʳ P m))
 
 -- So the row of ρ over P's atoms reads sub P as ρ does.
 
@@ -288,8 +288,9 @@ module _ (f : Formula -> Bool)
 
 ------------------------------------------------------------------------
 -- (PC), as a decidable condition on A alone: A is true in every row of the
--- truth table over its atoms.  It is equivalent to Statement's Tautology:
--- every reading ρ is, on sub A, the row of ρ (rowOf-reads).
+-- truth table over its atoms.  It implies Statement's Tautology: every
+-- reading ρ is, on sub A, the row of ρ (rowOf-reads).  The schemes of
+-- LTL.3-Rules.Prop are checked by it, with refl.
 
 isTaut : Formula -> Bool
 isTaut A = all (λ r -> evalSkel (readingOf r) A) (rows (atoms A))
@@ -299,10 +300,6 @@ isTaut-sound A e ρ =
   trans (sym (rowOf-reads ρ A A (sub-self A)))
         (all-true (λ r -> evalSkel (readingOf r) A) (rows (atoms A)) e
                   (rowOf ρ (atoms A)) (rows-complete (atoms A) (rowOf ρ (atoms A))))
-
-isTaut-complete : (A : Formula) -> Tautology A -> isTaut A ≡ true
-isTaut-complete A t =
-  all-intro (λ r -> evalSkel (readingOf r) A) (rows (atoms A)) (λ r m -> t (readingOf r))
 
 ------------------------------------------------------------------------
 -- Schemes.  A scheme is a formula over the variables var 0, var 1, ...,
