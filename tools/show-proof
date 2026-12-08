@@ -3,6 +3,7 @@ r"""Print a derivation or countermodel for an LTL formula, readably.
 
     tools/show-proof 'G p -> p'               numbered proof from decide, in parts
     tools/show-proof --flat 'G p -> p'        the same proof as one flat list
+    tools/show-proof --html p.html 'G p -> p' the proof as a page with foldable parts
     tools/show-proof '□ pv ⇒ pv'              the same, in Agda syntax
     tools/show-proof --tree 6 'G p -> p'      the proof tree, to depth 6
     tools/show-proof --expr 'renderDeriv (dne {pv})'   any String expression
@@ -143,6 +144,115 @@ def run(expr):
     return ("no answer from Agda\n" + proc.stderr + proc.stdout[-2000:]), 1
 
 
+_SECTION = re.compile(r"^(The state condition|Transition facts|Step lemmas|Removal \d+|Conclusion)")
+_LINE = re.compile(r"^(\s*)(\d+)(  )(\S.*?)(  +)(.*)$")
+_CITE = re.compile(r"(\d+)(?:–(\d+))?")
+
+
+def _esc(t):
+    return (t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+
+
+def _proof_line(line, scope, rules=()):
+    """A numbered line with an anchor, its cited numbers and its rule as links."""
+    m = _LINE.match(line)
+    if not m:
+        return _esc(line)
+    ind, num, sp, just, sp2, rest = m.groups()
+
+    def link(c):
+        a, b = c.group(1), c.group(2)
+        out = '<a href="#{s}-{n}">{n}</a>'.format(s=scope, n=a)
+        if b:
+            out += '–<a href="#{s}-{n}">{n}</a>'.format(s=scope, n=b)
+        return out
+    head, _, tail = just.partition(" ")
+    for r in sorted(rules, key=len, reverse=True):
+        if just == r or just.startswith(r + " "):
+            head, tail = r, just[len(r):].lstrip(" ")
+            break
+    if head in rules:
+        head_html = '<a href="#rule-{0}">{1}</a>'.format(rules.index(head), _esc(head))
+    else:
+        head_html = _esc(head)
+    just_html = head_html + (" " + _CITE.sub(link, _esc(tail)) if tail else "")
+    formula, sep, note = rest.partition("    -- ")
+    note_html = '<span class="note">    -- {}</span>'.format(_esc(note)) if sep else ""
+    return ('<span id="{s}-{n}" class="ln">{i}{n}</span>{sp}<span class="just">{j}</span>{sp2}'
+            '<span class="f">{f}</span>{nt}').format(
+        s=scope, n=num, i=ind, sp=sp, j=just_html, sp2=sp2, f=_esc(formula), nt=note_html)
+
+
+def to_html(text):
+    """The printed proof as a page: the sketch open, every part folded."""
+    lines = text.rstrip("\n").split("\n")
+    out = []
+    i = 0
+    title = lines[0] if lines else ""
+    top = []
+    i = 1
+    while i < len(lines) and not _SECTION.match(lines[i]) and lines[i] != "Appendix: derived rules":
+        top.append(lines[i])
+        i += 1
+    out.append("<h1>{}</h1>".format(_esc(title)))
+    out.append("<pre class=\"sketch\">{}</pre>".format(_esc("\n".join(top).strip("\n"))))
+    rules = [l[len("Rule "):].split(":", 1)[0] for l in lines if l.startswith("Rule ")]
+    rule = 0
+    while i < len(lines):
+        line = lines[i]
+        if _SECTION.match(line) or line == "Appendix: derived rules" or line.startswith("Rule "):
+            block = []
+            i += 1
+            while (i < len(lines) and not _SECTION.match(lines[i])
+                   and lines[i] != "Appendix: derived rules" and not lines[i].startswith("Rule ")):
+                block.append(lines[i])
+                i += 1
+            if line.startswith("Rule "):
+                rule += 1
+                scope = "r{}".format(rule)
+            else:
+                scope = "b"
+            body = "\n".join(_proof_line(l, scope, rules) for l in block).strip("\n")
+            cls = "rule" if line.startswith("Rule ") else "part"
+            ident = (' id="rule-{}"'.format(rule - 1)) if line.startswith("Rule ") else ""
+            out.append('<details class="{c}"{i}><summary>{h}</summary><pre>{b}</pre></details>'
+                       .format(c=cls, i=ident, h=_esc(line), b=body))
+        else:
+            out.append("<pre>{}</pre>".format(_esc(line)))
+            i += 1
+    page = """<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>{t}</title>
+<style>
+body {{ font-family: system-ui, sans-serif; max-width: 70rem; margin: 2rem auto; padding: 0 1rem; }}
+pre.sketch {{ white-space: pre-wrap; }}
+pre {{ font-family: "DejaVu Sans Mono", monospace; font-size: 0.9rem; line-height: 1.35; margin: 0.4rem 0 0.8rem 1rem; }}
+h1 {{ font-family: "DejaVu Sans Mono", monospace; font-size: 1.2rem; }}
+summary {{ cursor: pointer; font-weight: 600; margin-top: 0.4rem; }}
+details.rule {{ margin-left: 1.5rem; }}
+.just {{ color: #555; }}
+.note {{ color: #2a6f2a; }}
+.ln:target {{ background: #ffe9a8; }}
+a {{ color: #1a55a6; text-decoration: none; }}
+</style></head><body>
+{b}
+<script>
+function openTo(id) {{
+  const el = document.getElementById(id);
+  if (!el) return;
+  for (let d = el.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
+  el.scrollIntoView({{block: 'center'}});
+}}
+document.addEventListener('click', e => {{
+  const a = e.target.closest('a[href^="#"]');
+  if (a) {{ e.preventDefault(); history.replaceState(null, '', a.getAttribute('href')); openTo(a.getAttribute('href').slice(1)); }}
+}});
+if (location.hash) openTo(location.hash.slice(1));
+</script>
+</body></html>
+""".format(t=_esc(title), b="\n".join(out))
+    return page
+
+
 def main():
     ap = argparse.ArgumentParser(
         description="Readable LTL proofs and countermodels (via LTL.Pretty).",
@@ -158,6 +268,8 @@ def main():
     mode.add_argument("--raw", action="store_true",
                       help="print the formula itself without abbreviations")
     ap.add_argument("--expr", help="evaluate this String expression instead")
+    ap.add_argument("--html", metavar="FILE",
+                    help="also write the proof as a page with foldable parts to FILE")
     args = ap.parse_args()
 
     if args.expr is not None:
@@ -187,7 +299,12 @@ def main():
         if "Not in scope" in out:
             out += ("\n(variables are p q r s t or x0, x1, ...; "
                     "operators: see tools/show-proof --help)")
-    sys.stdout.write(out if out.endswith("\n") else out + "\n")
+    if args.html and code == 0:
+        with open(args.html, "w", encoding="utf-8") as f:
+            f.write(to_html(out))
+        sys.stderr.write("wrote " + args.html + "\n")
+    else:
+        sys.stdout.write(out if out.endswith("\n") else out + "\n")
     sys.exit(code)
 
 

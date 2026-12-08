@@ -79,15 +79,21 @@ printed. An axiom instance that only one line uses is named in that line
 (`PC 4, K○, Exp`) rather than given its own. Only the lines the conclusion
 rests on are shown, and the characteristic formula of each state is named
 once, as χ₁, χ₂, …, at the top, with the sets of states the proof uses as
-β₁, β₂, …. The proof comes in parts: a plan listing the states the
-certificate removes and why, then the state condition, the transition facts,
-the step lemmas, one part per removal, and the conclusion. Each transition
-fact is noted in words, as "¬ □ p carries over while p holds". Some of them
-take a dozen lines to derive although they say something simple, and their
-derivations have nothing to do with the states or the certificate; so that
-they do not interrupt the argument, they are stated on one line and cited
-as "see A1", and derived in full in an appendix. `--flat` prints the same
-derivation as one list in the order it was built. For an invalid formula you get the lasso
+β₁, β₂, …, each with what it is ("the states removed by removals 1–2").
+
+The proof opens with a sketch in words: the states as a table of the atoms
+that tell them apart, where each state can step, and why each removal goes
+("χ₁ steps only to itself, and ◇ p holds in it; yet it promises ◇ □ ¬ p").
+Then come its parts: the state condition, the transition facts, one part per
+removal (its step lemmas, its refutation, and the join to the states removed
+before), and the conclusion. Each transition fact is noted in words, as
+"¬ □ p carries over while p holds". The proof applies a few derived rules
+over and over (a longer transition fact, the step from a state's facts to
+where it can go, the refutation of a sink or a block, the join); each use is
+one line citing its premises, as `block 14–16`, and each rule is derived
+once, in an appendix, at one of its uses, with letters for the formulas that
+change from use to use. `--flat` prints the same derivation as one list in
+the order it was built, with no sketch, parts or appendix. For an invalid formula you get the lasso
 countermodel: the variables true at each time point, and where the loop
 starts. The abbreviations `⇔` and `◇` are printed as such.
 
@@ -97,6 +103,7 @@ From a terminal (needs Python 3):
 tools/show-proof 'G p -> p'                 # numbered proof
 tools/show-proof '□ pv ⇒ pv'                # the same, in Agda syntax
 tools/show-proof --flat 'G p -> p'          # the proof as one flat list
+tools/show-proof --html proof.html 'F G p -> G F p'   # also a page with foldable parts
 tools/show-proof --tree 6 'G p -> p'        # proof tree, to depth 6
 tools/show-proof 'F p & F q -> F (p & q)'   # countermodel
 tools/show-proof --raw 'F p'                # formula without abbreviations

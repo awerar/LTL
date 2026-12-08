@@ -1,71 +1,214 @@
 {-# OPTIONS --safe --without-K --exact-split #-}
 
 -- LTL.8-Procedures.Outline -- a derivation of Q, cut into the parts a
--- reader follows: the state condition, the transition facts, a step lemma
--- per state (where its removal needs it to step), one refutation per
--- removal of the certificate, and the conclusion.  Each part lists the derivations it proves, with what they
--- are; LTL.Pretty lays them out in that order, citing what an earlier part
--- proved.
+-- reader follows: the state condition, the transition facts, one part per
+-- removal of the certificate (its step lemmas, aimed where the removal needs
+-- them, and its refutation), and the conclusion.  Each part lists the
+-- derivations it proves, with a note in words on what each is.  A
+-- derivation that applies one of the proof's recurring derived rules (Rule)
+-- is listed with that rule and its premises, so LTL.Pretty can print it as
+-- one line and derive the rule once, in an appendix.
 --
 -- Off the proof path: nothing here is used by decideCorrect.  The pieces
 -- are the very derivations decide Q is built from (the same certificate,
 -- step lemmas and facts), merged as decide Q is (mergePC), so the
--- conclusion's lines cite them.
+-- conclusion's lines cite them.  A refutation, which the print derives
+-- only in the appendix, is left unmerged there, so it cites the premises
+-- its rule names.
 
 module LTL.8-Procedures.Outline where
 
 open import LTL.8-Procedures.Everything
 open import Agda.Builtin.String using (String)
 
--- What a derivation in an outline is.
-data Role (P : Formula) : Set where
-  plain  : Role P
-  fact   : FactKind -> Role P             -- a transition fact, and what about
-  stepOf : Val P -> Role P                -- the step lemma of a state
+------------------------------------------------------------------------
+-- Notes: words and formulas in turn, as "¬ □ p carries over while p holds".
 
-record Item (P : Formula) : Set where
+data Piece : Set where
+  txt : String -> Piece
+  fml : Formula -> Piece
+
+Note : Set
+Note = List Piece
+
+-- A formula a rule's appendix entry writes as a letter, as C for a block.
+Letters : Set
+Letters = List (Formula × String)
+
+-- The derived rules the proof applies over and over.  A removal refuted
+-- with no hypothesis uses the plain rule; one refuted under the hypothesis
+-- □ ¬ D, D the states removed before it, the rule "under D".
+data Rule : Set where
+  stepRule                 : Rule   -- χ ⇒ ○ T from χ's facts
+  sinkRule sinkUnderRule   : Rule   -- ¬ χ, □ ¬ D ⇒ ¬ χ
+  blockRule blockUnderRule : Rule   -- ¬ C, □ ¬ D ⇒ ¬ C
+  joinRule joinUnderRule   : Rule   -- □ ¬ E, from ¬ C, resp. □ ¬ D ⇒ ¬ C, and □ ¬ D
+
+-- What a derivation in an outline is.
+data Role : Set where
+  plain : Role
+  fact  : FactKind -> Role                          -- a transition fact
+  rule  : Rule -> List Formula -> Letters -> Role   -- with its premises
+
+record Item : Set where
   constructor item
   field
-    role    : Role P
+    role    : Role
+    note    : Note
     formula : Formula
     proof   : ⊢ formula
 
 data Heading (P : Formula) : Set where
-  stateConditionH factsH stepsH conclusionH : Heading P
-  removalH : Nat -> List (Val P) -> Why P -> Heading P
+  stateConditionH factsH conclusionH : Heading P
+  removalH : Nat -> RemovalNote P -> Heading P
 
 record Section (P : Formula) : Set where
   constructor section
   field
     heading : Heading P
-    items   : List (Item P)
+    items   : List Item
 
-private
-  removals : (P : Formula) -> Nat -> List (RemovalNote P) -> List (Section P)
-  removals P k []       = []
-  removals P k (n ∷ ns) =
-    section (removalH k (RemovalNote.states n) (RemovalNote.why n))
-            (item plain _ (mergePC (RemovalNote.refutes n)) ∷ [])
-    ∷ removals P (suc k) ns
+------------------------------------------------------------------------
+-- Transition facts.
 
-  asItem : (P : Formula) -> FactNote P -> Item P
-  asItem P (factNote k F d) = item (fact k) F (mergePC d)
+-- What a transition fact says, in words.
+factWords : FactKind -> Note
+factWords (aboutNext B)     = txt "what " ∷ fml (○ B) ∷ txt " says of the next state" ∷ []
+factWords (boxHeld A)       = fml (□ A) ∷ txt " carries over to the next state" ∷ []
+factWords (boxFailed A)     =
+  fml (¬ □ A) ∷ txt " carries over while " ∷ fml A ∷ txt " holds" ∷ []
+factWords (untilHeld A B)   =
+  fml (A U B) ∷ txt " carries over while " ∷ fml B ∷ txt " fails" ∷ []
+factWords (untilFailed A B) =
+  fml (¬ (A U B)) ∷ txt " carries over while " ∷ fml A ∷ txt " holds" ∷ []
 
-  asStep : (P : Formula) -> StepNote P -> Item P
-  asStep P (stepNote v T d) = item (stepOf v) _ (mergePC d)
+-- The letters of a fact's appendix entry.
+factLetters : FactKind -> Letters
+factLetters (aboutNext B)     = (B , "A") ∷ []
+factLetters (boxHeld A)       = (A , "A") ∷ []
+factLetters (boxFailed A)     = (A , "A") ∷ []
+factLetters (untilHeld A B)   = (A , "A") ∷ (B , "B") ∷ []
+factLetters (untilFailed A B) = (A , "A") ∷ (B , "B") ∷ []
+
+------------------------------------------------------------------------
+-- The items of one removal.
+
+module _ (P : Formula) where
+
+  -- χ₁, χ₂, ... as one note
+  statesNote : List (Val P) -> Note
+  statesNote []           = []
+  statesNote (v ∷ [])     = fml (chi P v) ∷ []
+  statesNote (v ∷ w ∷ vs) = fml (chi P v) ∷ txt ", " ∷ statesNote (w ∷ vs)
+
+  private
+    -- the first item of a list gets the note, the others none
+    noteFirst : Note -> List Item -> List Item
+    noteFirst t []                    = []
+    noteFirst t (item r _ F d ∷ is) = item r t F d ∷ is
+
+    claims : List (Val P × Σ[ F ∈ Formula ] ⊢ F) -> List Formula
+    claims = map (λ q -> fst (snd q))
+
+    -- the premises of a state's step lemma: its facts and the state condition
+    factClaims : Val P -> List Formula
+    factClaims v = map FactNote.fact (factNotes P v) ++ stateCondition P ∷ []
+
+    stepItem : StepNote P -> Item
+    stepItem (stepNote w T d) =
+      item (rule stepRule (factClaims w) ((chi P w , "χ") ∷ (T , "T") ∷ []))
+           [] _ (mergePC d)
+
+    plainItem : Val P × Σ[ F ∈ Formula ] ⊢ F -> Item
+    plainItem (w , F , d) = item plain [] F (mergePC d)
+
+  module _ (n : RemovalNote P) where
+    open RemovalNote n
+
+    private
+      D C E : Formula
+      D = beta P before
+      C = beta P states
+      E = beta P (states ++ before)
+
+      first : Bool
+      first = null before
+
+      -- the letter D, where there is a hypothesis
+      dLetter : Letters
+      dLetter = if outright then [] else ((D , "D") ∷ [])
+
+      afterItem : Item
+      afterItem =
+        if first
+          then item plain (txt "removed so far: " ∷ statesNote states) after (mergePC refutes)
+          else item (rule (if outright then joinRule else joinUnderRule)
+                          (fst refutation ∷ □ ¬ D ∷ [])
+                          ((D , "D") ∷ (C , "C") ∷ (E , "E") ∷ []))
+                    (txt "removed so far: " ∷ statesNote (states ++ before)) after
+                    (mergePC refutes)
+
+      steps' : List Item
+      steps' = map stepItem steps
+
+      stepClaims : List Formula
+      stepClaims = map (λ s -> chi P (StepNote.state s) ⇒ ○ StepNote.target s) steps
+
+      sinkItems : List Item
+      sinkItems =
+        noteFirst (if outright then (txt "it has no successor at all" ∷ [])
+                               else (txt "each of its successors was removed" ∷ []))
+          steps'
+        ++ item (rule (if outright then sinkRule else sinkUnderRule)
+                      stepClaims
+                      (dLetter ++ map (λ s -> chi P (StepNote.state s) , "χ") steps))
+                (txt "a state with no successor cannot start a model" ∷ [])
+                (fst refutation) (snd refutation)
+        ∷ afterItem ∷ []
+
+      blockItems : List Item
+      blockItems =
+        noteFirst (if outright then (txt "each state of the block steps only into the block" ∷ [])
+                               else (txt "each state of the block steps only into it, or into removed states" ∷ []))
+          steps'
+        ++ noteFirst (fml holds ∷ txt " holds throughout the block" ∷ []) (map plainItem keeps)
+        ++ noteFirst (txt "yet each of its states promises " ∷ fml (¬ □ holds) ∷ [])
+                     (map plainItem promised)
+        ++ item (rule (if outright then blockRule else blockUnderRule)
+                      (stepClaims ++ claims keeps ++ claims promised)
+                      (dLetter ++ (C , "C") ∷ (holds , "X") ∷ []))
+                (txt "so the block cannot start a model" ∷ [])
+                (fst refutation) (snd refutation)
+        ∷ afterItem ∷ []
+
+      itemsBy : Why P -> List Item
+      itemsBy isSink       = sinkItems
+      itemsBy (promises e) = blockItems
+
+    removalItems : List Item
+    removalItems = itemsBy why
+
+  private
+    removals : Nat -> List (RemovalNote P) -> List (Section P)
+    removals k []       = []
+    removals k (n ∷ ns) = section (removalH k n) (removalItems n) ∷ removals (suc k) ns
+
+    factItem : FactNote P -> Item
+    factItem (factNote k F d) = item (fact k) (factWords k) F (mergePC d)
+
+  -- The parts, for the states us of Ust and the certificate's removals,
+  -- concluding Q by d.
+  parts : List (Val P) -> List (RemovalNote P) -> (Q : Formula) -> ⊢ Q -> List (Section P)
+  parts us rs Q d =
+    section stateConditionH
+      (item plain (txt "what every state satisfies" ∷ []) _
+            (mergePC (stateConditionDerivable P)) ∷ [])
+    ∷ section factsH (concatMap (λ v -> map factItem (factNotes P v)) us)
+    ∷ removals 1 rs
+    ++ section conclusionH
+         (item plain (txt "no state contains " ∷ fml P ∷ txt ": each was removed" ∷ []) _ d ∷ [])
+    ∷ []
 
 -- The outline of the derivation of Q from a certificate for Ust (¬ Q).
-
 outline : (Q : Formula) -> Cert (¬ Q) (evPreds (¬ Q)) (Ust (¬ Q)) -> List (Section (¬ Q))
-outline Q c = over (certTrace (¬ Q) c)
-  where
-    -- the removals, computed once
-    over : List (RemovalNote (¬ Q)) -> List (Section (¬ Q))
-    over ns =
-      section stateConditionH (item plain _ (mergePC (stateConditionDerivable (¬ Q))) ∷ [])
-      ∷ section factsH
-          (concatMap (λ v -> map (asItem (¬ Q)) (factNotes (¬ Q) v)) (Ust (¬ Q)))
-      ∷ section stepsH
-          (concatMap (λ n -> map (asStep (¬ Q)) (RemovalNote.steps n)) ns)
-      ∷ removals (¬ Q) 1 ns
-      ++ section conclusionH (item plain Q (provableSCC Q c) ∷ []) ∷ []
+outline Q c = parts (¬ Q) (Ust (¬ Q)) (certTrace (¬ Q) c) Q (provableSCC Q c)

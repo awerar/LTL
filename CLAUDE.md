@@ -386,8 +386,10 @@ module name). Folder names never equal a module name.
    The fold starts from `Fresh Ust` (nothing removed, `Known ws = Removed ws
    ⊎ Fresh ws`), and the first removal is always refuted outright
    (`firstSink`, `firstBlock`); `certTrace`, off the proof path,
-   lists each removal's states, reason, step lemmas and refutation for
-   `Outline`).
+   lists each removal's states, reason, the states removed before it, its
+   step lemmas, whether it was refuted outright, the pieces of a block's
+   refutation (X, and each state's X and ¬ □ X) and the refutation itself,
+   as `RemovalNote`s, for `Outline`).
 8. **Decision procedure** (`8-Procedures/`) — `Answer`
    (`Countermodel`, the procedure's own countermodel, kept apart from
    `Statement`'s `LassoCountermodel`; `isProof` with `proofFrom` and `countermodelFrom`:
@@ -395,10 +397,14 @@ module name). Folder names never equal a module name.
    `Pretty`, tests and benchmarks: `cmStem`, `cmCycle`, `cmTrace`, `cmShape`,
    `derivCounts`); `Outline` (off the proof path, for `Pretty`: a
    certificate's derivation cut into sections, the state condition, the
-   transition facts (`factNotes`, `StepLemma`'s facts with their `FactKind`), the step
-   lemmas as the removals use them, one refutation per removal
-   (`certTrace`), and the conclusion, each merged by `mergePC` as `decide`'s
-   derivation is; it imports
+   transition facts (`factNotes`, `StepLemma`'s facts with their `FactKind`,
+   noted in words by `factWords`), one section per removal
+   (`certTrace`: its step lemmas, the block's pieces, its refutation and the
+   join to the states removed before), and the conclusion, each merged by
+   `mergePC` as `decide`'s derivation is; an item that applies one of the
+   recurring derived rules (`Rule`: step, sink, block and join, each plain
+   or under the hypothesis □ ¬ D) carries the rule, its premises and the
+   letters its appendix entry uses; it imports
    `Everything`, so `Everything` does not re-export it);
    `Decide` (parameterised by the input Q: `provableSCC`, `certRefutesP` at
    Q by `dneTaut`, merged by `mergePC`, and `decide`, Thm 6.1); `Everything` (re-exports
@@ -426,14 +432,19 @@ module name). Folder names never equal a module name.
    only the lines the conclusion rests on (`keptLines`), renumbered; folds an
    axiom instance cited once into the citing line (`PC 4, K○, Exp`); and
    names the characteristic formula of each state χᵢ and each disjunction
-   of them, a set of states, βⱼ (`Named`). `prove` lays out `Outline`'s
-   sections under headings, after a plan of the removals, notes each
-   transition fact in words (`factWords`: "¬ □ p carries over while p
-   holds", not its rule's label), and derives the larger ones in an
-   appendix, cited "see A1", which keeps the argument uninterrupted; `proveFlat` prints the same
-   derivation as one list. Values used twice are passed as arguments, not
-   bound in a `where` block, which Agda's evaluator recomputes at each use.
-   `tools/show-proof` runs it from the terminal via `agda --interaction-json`.
+   of them, a set of states, βⱼ (`Named`), with what each set is. `prove`
+   opens with a sketch (the states as a table of the atoms that tell them
+   apart, where each steps, why each removal goes), then lays out
+   `Outline`'s sections under headings; a use of a derived rule, or of a
+   transition fact with a longer derivation, is one line citing its
+   premises (`step 8, 9, 7`), and each rule is derived once, in an
+   appendix, at one of its uses, with letters (χ, C, D, X) for what changes
+   from use to use; `proveFlat` prints the same derivation as one list.
+   Values used twice are passed as arguments, not bound in a `where`
+   block, which Agda's evaluator recomputes at each use.
+   `tools/show-proof` runs it from the terminal via `agda --interaction-json`;
+   `--html FILE` also writes a page whose parts and rule derivations fold,
+   with each citation a link.
 
 ## Reviewing
 

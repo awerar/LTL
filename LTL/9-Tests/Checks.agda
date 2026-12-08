@@ -10,6 +10,7 @@
 module LTL.9-Tests.Checks where
 
 open import LTL.Pretty    public
+open import LTL.8-Procedures.Outline using (factWords)
 open import LTL.8-Procedures.Everything public
 open import LTL.8-Procedures.Correct public
 open import LTL.9-Tests.CertShape
@@ -369,23 +370,23 @@ pretty-linFwd = refl
 -- the state and gives the plan; the flat one is the bare derivation.
 
 pretty-benAri : prove benAri ≡
-  "⊢ □ p ⇒ ○ □ p\n\nwhere each χᵢ is the characteristic formula of a state:\n  χ₁ := □ p ∧ p ∧ ¬ ○ □ p\n\nThe certificate removes the states of Ust, in this order:\n  1. χ₁, a sink: no successor is left\n\nTransition facts: what each state demands of the next\n1  PC Exp  □ p ⇒ ○ □ p    -- □ p carries over to the next state\n"
+  "⊢ □ p ⇒ ○ □ p\n\nSuppose some model satisfies ¬ (□ p ⇒ ○ □ p).  Each of its instants\nsatisfies this state, the one reachable from a state containing it:\n\n  χ₁, which contains □ p, p, ¬ ○ □ p\n\nEach state steps only to its successors:\n  χ₁   →  nothing\n\nNone of them can start a model.  In the order the proof removes them:\n  1. χ₁ has no successor, so it cannot start a model\n\nSo no model satisfies ¬ (□ p ⇒ ○ □ p), and □ p ⇒ ○ □ p is valid.\nThe derivation below proves each step; χᵢ names the state of row i.\n\nTransition facts: what each state demands of the next\n1  PC Exp  □ p ⇒ ○ □ p    -- □ p carries over to the next state\n"
 pretty-benAri = refl
 
 pretty-benAri-flat : proveFlat benAri ≡
   "⊢ □ p ⇒ ○ □ p\n\n1  PC Exp  □ p ⇒ ○ □ p\n"
 pretty-benAri-flat = refl
 
--- A block refuted by (UEv) alone: the removal's heading names the promise.
+-- A block refuted by (UEv) alone: the sketch names the promise.
 
 pretty-until : prove (var 0 U var 1 ⇒ ◇ var 1) ≡
-  "⊢ p U q ⇒ ◇ q\n\nwhere each χᵢ is the characteristic formula of a state:\n  χ₁ := p U q ∧ p ∧ ¬ q ∧ □ ¬ q\n\nThe certificate removes the states of Ust, in this order:\n  1. χ₁, p U q is promised, but q never holds\n\nRemoval 1: χ₁, p U q is promised, but q never holds\n1  UEv  p U q ⇒ ◇ q\n"
+  "⊢ p U q ⇒ ◇ q\n\nSuppose some model satisfies ¬ (p U q ⇒ ◇ q).  Each of its instants\nsatisfies this state, the one reachable from a state containing it:\n\n  χ₁, which contains p U q, p, ¬ q, □ ¬ q\n\nEach state steps only to its successors:\n  χ₁   →  χ₁\n\nNone of them can start a model.  In the order the proof removes them:\n  1. χ₁ steps only to itself, and ¬ q holds in it; yet it promises p U q, which needs q at some point\n\nSo no model satisfies ¬ (p U q ⇒ ◇ q), and p U q ⇒ ◇ q is valid.\nThe derivation below proves each step; χᵢ names the state of row i.\n\nRemoval 1: χ₁, a block where ¬ q always holds\n1  UEv  p U q ⇒ ◇ q    -- no state contains ¬ (p U q ⇒ ◇ q): each was removed\n"
 pretty-until = refl
 
 -- A transition fact is noted by what it says, not by its rule.
 
 pretty-facts :
-  map (λ k -> noteText [] [] (factWords k))
+  map (λ k -> noteText [] [] [] (factWords k))
     (aboutNext (var 0) ∷ boxHeld (var 0) ∷ boxFailed (var 0)
      ∷ untilHeld (var 0) (var 1) ∷ untilFailed (var 0) (var 1) ∷ []) ≡
   "what ○ p says of the next state"

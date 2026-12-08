@@ -119,11 +119,17 @@ stepNotes : (C : List Val) (T : Formula) -> (∀[ w ∈ C ] ⊢ (chi w) ⇒ ○ 
          -> List StepNote
 stepNotes C T next = mapIn C (λ w m -> stepNote w T (next w m))
 
+-- A derivation with its conclusion.
+Proved : Set
+Proved = Σ[ F ∈ Formula ] ⊢ F
+
 record Removal (ws : Subgraph) : Set where
   constructor removedWith
   field
-    after : Removed ws
-    steps : List StepNote
+    after      : Removed ws
+    steps      : List StepNote
+    outright   : Bool     -- refuted with no hypothesis
+    refutation : Proved   -- ¬ beta Zs, or  □ ¬ beta done ⇒ ¬ beta Zs
 
 ------------------------------------------------------------------------
 -- Refuted outright: states whose successors, in the whole state graph, all
@@ -192,7 +198,7 @@ module _ (ws : Subgraph) (s : Fresh ws) where
   firstSink C x mx isSink same =
     removedWith (firstRemoved C (x ∷ []) (λ z mz _ -> subst (λ y -> y ∈ x ∷ []) (sym (same z mz)) here)
                           (sinkOutright x xSteps))
-            (stepNote x (beta []) xSteps ∷ [])
+            (stepNote x (beta []) xSteps ∷ []) true (_ , sinkOutright x xSteps)
     where
       none : outs allStates x ⊆ []
       none w' m =
@@ -206,7 +212,7 @@ module _ (ws : Subgraph) (s : Fresh ws) where
             -> Closed[ step ▷ ws ] C -> None f C -> Removal (ws ∖ C)
   firstBlock C f mf cIn cl mis =
     removedWith (firstRemoved C C (λ z mz _ -> mz) (blockOutright C next (missed C f mf mis)))
-            (stepNotes C (beta C) next)
+            (stepNotes C (beta C) next) true (_ , blockOutright C next (missed C f mf mis))
     where
       next : ∀[ w ∈ C ] ⊢ chi w ⇒ ○ beta C
       next w m = stepWithin w C λ w' m' ->
@@ -288,13 +294,14 @@ module _ (ws : Subgraph) (s : Removed ws) where
       bySuccessors : (b : Bool) -> null (outs allStates x) ≡ b -> Removal (ws ∖ C)
       bySuccessors true  e =
         removedWith (removeOutright C (x ∷ []) inX (sinkOutright x xSteps))
-                (stepNote x (beta []) xSteps ∷ [])
+                (stepNote x (beta []) xSteps ∷ []) true (_ , sinkOutright x xSteps)
         where
           xSteps : ⊢ chi x ⇒ ○ beta []
           xSteps = stepWithin x [] λ w' m -> emptyElim (null-∈ (outs allStates x) e m)
       bySuccessors false _ =
         removedWith (removeBy C (x ∷ []) inX (refuteUnder (stepUnder xSteps) ¬○⊥))
-                (stepNote x (¬ beta done ⇒ beta []) xSteps ∷ [])
+                (stepNote x (¬ beta done ⇒ beta []) xSteps ∷ []) false
+                (_ , refuteUnder (stepUnder xSteps) ¬○⊥)
         where
           xSteps : ⊢ chi x ⇒ ○ (¬ beta done ⇒ beta [])
           xSteps = stepInto x [] gone
@@ -335,13 +342,13 @@ module _ (ws : Subgraph) (s : Removed ws) where
       bySuccessors : (b : Bool) -> selfContained C ≡ b -> Removal (ws ∖ C)
       bySuccessors true  e =
         removedWith (removeOutright C C (λ z mz _ -> mz) (blockOutright C next ms))
-                (stepNotes C (beta C) next)
+                (stepNotes C (beta C) next) true (_ , blockOutright C next ms)
         where
           next : ∀[ w ∈ C ] ⊢ chi w ⇒ ○ beta C
           next w m = stepWithin w C (selfContained-sound C e w m)
       bySuccessors false _ =
         removedWith (removeBy C C (λ z mz _ -> mz) (blockRef C next ms))
-                (stepNotes C (¬ beta done ⇒ beta C) next)
+                (stepNotes C (¬ beta done ⇒ beta C) next) false (_ , blockRef C next ms)
         where
           next : ∀[ w ∈ C ] ⊢ chi w ⇒ ○ (¬ beta done ⇒ beta C)
           next = blockNext C cIn cl
@@ -378,8 +385,10 @@ certRefutesP C into c = close (certFoldKnown Ust c (inr nothingRemoved))
 
 ------------------------------------------------------------------------
 -- The removals one by one, for printing (off the proof path): the states
--- of each, why it goes, its step lemmas, and the derivation of
--- □ ¬ beta done  after it.
+-- of each, why it goes, the states removed before it, and the pieces of its
+-- refutation, each the derivation the proof uses: its step lemmas, for a
+-- block what holds throughout it and what it promises, the refutation, and
+-- the derivation of  □ ¬ beta done  after it.
 
 data Why : Set where
   isSink   : Why
@@ -388,20 +397,36 @@ data Why : Set where
 record RemovalNote : Set where
   constructor removalNote
   field
-    states  : List Val
-    why     : Why
-    steps   : List StepNote
-    after   : Formula
-    refutes : ⊢ after
+    states     : List Val
+    why        : Why
+    before     : List Val                -- the states removed before it
+    steps      : List StepNote
+    outright   : Bool                    -- refuted with no hypothesis
+    holds      : Formula                 -- X, for a block (⊥ for a sink)
+    keeps      : List (Val × Proved)     -- chi z ⇒ X
+    promised   : List (Val × Proved)     -- chi z ⇒ ¬ □ X
+    refutation : Proved
+    after      : Formula                 -- □ ¬ beta (the states removed so far)
+    refutes    : ⊢ after
 
 private
   Traced : Subgraph -> Set
   Traced ws = Known ws × List RemovalNote
 
-  noted : List Val -> Why -> {ws : Subgraph} -> Removal ws -> List RemovalNote
-       -> Traced ws
-  noted Zs w (removedWith s sts) ns =
-    inl s , ns ++ removalNote Zs w sts _ (Removed.refuted s) ∷ []
+  -- what a block keeps and promises, per state
+  pieces : (C : List Val) -> Missed C -> List (Val × Proved) × List (Val × Proved)
+  pieces C (missedAs e X eachX each¬□) =
+    mapIn C (λ z m -> z , _ , eachX z m) , mapIn C (λ z m -> z , _ , each¬□ z m)
+
+  noted : (Zs : List Val) -> Why -> List Val -> Formula
+       -> List (Val × Proved) × List (Val × Proved) -> {ws : Subgraph} -> Removal ws
+       -> List RemovalNote -> Traced ws
+  noted Zs w bef X (ks , ps) (removedWith s sts o r) ns =
+    inl s , ns ++ removalNote Zs w bef sts o X ks ps r _ (Removed.refuted s) ∷ []
+
+  doneOf : {ws : Subgraph} -> Known ws -> List Val
+  doneOf (inl s) = Removed.done s
+  doneOf (inr s) = []
 
 certTrace : Cert evPreds Ust -> List RemovalNote
 certTrace c = snd (certFold evPreds Traced sinkT blockT c (inr nothingRemoved , []))
@@ -409,14 +434,15 @@ certTrace c = snd (certFold evPreds Traced sinkT blockT c (inr nothingRemoved , 
     sinkT : (ws : Subgraph) (C : List Val) (x : Val) -> x ∈ ws -> Sink ws x
          -> (∀[ y ∈ C ] y ≡ x) -> Traced ws -> Traced (ws ∖ C)
     sinkT ws C x mx e same (k , ns) =
-      noted (x ∷ []) isSink
+      noted (x ∷ []) isSink (doneOf k) ⊥ ([] , [])
         ([ (λ s -> sinkStep ws s C x mx e same) , (λ s -> firstSink ws s C x mx e same) ] k)
         ns
 
     blockT : (ws : Subgraph) (C : List Val) (f : Subset Val) -> f ∈ evPreds -> C ⊆ ws
           -> Closed[ step ▷ ws ] C -> None f C -> Traced ws -> Traced (ws ∖ C)
     blockT ws C f mf cIn cl mis (k , ns) =
-      noted C (promises (Missed.promise (missed C f mf mis)))
+      noted C (promises (Missed.promise (missed C f mf mis))) (doneOf k)
+        (Missed.X (missed C f mf mis)) (pieces C (missed C f mf mis))
         ([ (λ s -> blockStep ws s C f mf cIn cl mis)
          , (λ s -> firstBlock ws s C f mf cIn cl mis) ] k)
         ns
