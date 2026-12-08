@@ -38,10 +38,11 @@ open import LTL.8-Procedures.Answer using (Countermodel; countermodel)
 
 ------------------------------------------------------------------------
 -- The derivation of Q: the certificate refutes ¬ Q (certRefutesP), and
--- double negation gives Q.
+-- double negation gives Q, in the closing pc node itself.  mergePC folds
+-- the pc nodes with no premises into the ones using them.
 
 provableSCC : Cert evPreds Ust -> ⊢ Q
-provableSCC c = mp dne (certRefutesP c)
+provableSCC c = mergePC (certRefutesP Q (dneTaut {Q}) c)
 
 ------------------------------------------------------------------------
 -- A countermodel from a lasso.

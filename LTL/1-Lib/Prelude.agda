@@ -333,6 +333,12 @@ syntax ∃∈-syntax xs (λ x -> B) = ∃[ x ∈ xs ] B
 there-∃ : ∃[ x ∈ ys ] P x -> ∃[ x ∈ y ∷ ys ] P x
 there-∃ (x , m , p) = x , there m , p
 
+-- map over a list, with each member's membership at hand.
+
+mapIn : (xs : List A) -> (∀[ x ∈ xs ] B) -> List B
+mapIn []       f = []
+mapIn (x ∷ xs) f = f x here ∷ mapIn xs (λ y m -> f y (there m))
+
 -- Inclusion of lists as sets, with the element explicit.
 
 infix 4 _⊆_

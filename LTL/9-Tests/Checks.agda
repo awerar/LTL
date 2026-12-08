@@ -175,14 +175,15 @@ bnbProof : ⊢ bnb
 bnbProof = proofFrom (decide bnb) refl
 
 -- The certificates are short.  For (S),  □ p ⇒ p , Ust (¬ (□ p ⇒ p)) is
--- empty, so the derivation is the closing pc node (closePC) with the state
--- condition discharged (its own pc node, with its one instance by □Elim)
--- and the refutation of beta [], that is ¬ ⊥, then double negation:
--- 11 constructors, 5 of them pc nodes.
+-- empty, so the derivation is the closing pc node (closePC), which ends in
+-- Q itself, with the state condition discharged (its own pc node, with its
+-- one instance by □Elim); the refutation of beta [], that is ¬ ⊥, has no
+-- premises and is merged into it (mergePC): 7 constructors, 3 of them pc
+-- nodes.
 
 axT-size : derivSize (proofFrom (decide (□ var zero ⇒ var zero)) refl)
            ∷ derivPC (proofFrom (decide (□ var zero ⇒ var zero)) refl)
-           ∷ [] ≡ 11 ∷ 5 ∷ []
+           ∷ [] ≡ 7 ∷ 3 ∷ []
 axT-size = refl
 
 -- ◇ p is not valid, and the answer is a lasso.  The procedure runs on
@@ -363,12 +364,12 @@ pretty-linFwd : renderDeriv (linFwd {var zero}) ≡
 pretty-linFwd = refl
 
 -- Ben-Ari's formula is the (T2) fact the step lemma derives for its one
--- state, so the printed proof stops there: only the lines the conclusion
--- rests on are printed.  The organised print names the state and gives the
--- plan; the flat one is the bare derivation.
+-- state, so the printed proof stops there, at that fact with its note: only
+-- the lines the conclusion rests on are printed.  The organised print names
+-- the state and gives the plan; the flat one is the bare derivation.
 
 pretty-benAri : prove benAri ≡
-  "⊢ □ p ⇒ ○ □ p\n\nwhere each χᵢ is the characteristic formula of a state:\n  χ₁ := □ p ∧ p ∧ ¬ ○ □ p\n\nThe certificate removes the states of Ust, in this order:\n  1. χ₁, a sink: no successor is left\n\nTransition facts: what each state demands of the next\n1  PC Exp  □ p ⇒ ○ □ p\n"
+  "⊢ □ p ⇒ ○ □ p\n\nwhere each χᵢ is the characteristic formula of a state:\n  χ₁ := □ p ∧ p ∧ ¬ ○ □ p\n\nThe certificate removes the states of Ust, in this order:\n  1. χ₁, a sink: no successor is left\n\nTransition facts: what each state demands of the next\n1  PC Exp  □ p ⇒ ○ □ p    -- □ p carries over to the next state\n"
 pretty-benAri = refl
 
 pretty-benAri-flat : proveFlat benAri ≡

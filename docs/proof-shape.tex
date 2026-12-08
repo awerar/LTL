@@ -598,16 +598,17 @@ $\neg\beta_X\to\neg\beta_Z\to\neg\beta_Y$ are tautologies.
 \subsection*{The step lemma}
 
 \begin{lemma}[\at{stepLemma}{5-States/StepLemma}]
-For every valuation $v$,
-$\ \proves\chi_v\to\Next\beta_{\outs_{\agda{allStates}}(v)}$.
+For every valuation $v$ and every formula $T$ such that
+$\beta_{\outs_{\agda{allStates}}(v)}\to T$ is a tautology,
+$\ \proves\chi_v\to\Next T$.
 \end{lemma}
 \begin{proof}
 The successors are not enumerated.  Let $X_1,\dots,X_n$ be the literals a
 step from $v$ demands.  Then
-$\Sigma\to X_1\to\cdots\to X_n\to\beta_{\outs(v)}$ is a tautology
+$\Sigma\to X_1\to\cdots\to X_n\to T$ is a tautology
 (\agda{tautStep}): a reading satisfying the premises is a state
 (\agda{skelRow}) and a successor of $v$ (\agda{stepSkel}), and its $\chi$ is a
-true disjunct.  Modus ponens with \agda{stateConditionDerivable} discharges
+true disjunct of $\beta_{\outs(v)}$, which implies $T$.  Modus ponens with \agda{stateConditionDerivable} discharges
 $\Sigma$, and (D1) puts the rest under $\Next$.  Each $X_i$ holds next by a
 \emph{fact}, a theorem whose premises are literals that $\chi_v$ makes true
 (\agda{nextFact}, \agda{boxFact}, \agda{untilFact}):
@@ -622,12 +623,16 @@ $\Sigma$, and (D1) puts the rest under $\Next$.  Each $X_i$ holds next by a
 \item (T5) at $(A,B)$: $\neg(A\Until B)\to A\to\Next\neg(A\Until B)$, from
   (UExp) with (Lin) (\agda{¬uPersist}).
 \end{itemize}
-The facts, one (K$\Next$) instance per demand (\agda{kSteps}) and the chain
-under $\Next$ then give $\chi_v\to\Next\beta_{\outs(v)}$ as one more pc
+A fact's premises are only those its rule needs: $\Always A$ carries over
+alone.  The facts, one (K$\Next$) instance per demand (\agda{kSteps}) and the chain
+under $\Next$ then give $\chi_v\to\Next T$ as one more pc
 node (\agda{tautFacts}): under $\chi_v$ the facts give each $\Next X_i$, and
 the (K$\Next$) instances peel them off the chain.  A fact is the same theorem
 for every state with the same bits, so a printed proof states it once; each
-state then costs one pc node and three lines per demand.
+state then costs one pc node and three lines per demand.  $T$ is where the
+removal of $v$ needs it to step ($\beta_C$ for its block $C$, or
+$\neg\beta_{\mathit{done}}\to\beta_C$ under the hypothesis below), so no
+second node weakens the lemma.
 \end{proof}
 
 The step lemma is the only place where the transition relation meets the
@@ -646,12 +651,17 @@ The property carried along the certificate by \agda{certFold} is the record
 \]
 Before anything is removed there is no such hypothesis to carry: the fold
 starts from \agda{Fresh}\,$\Ust$ (nothing removed), and carries
-$\agda{Known}\,W=\agda{Removed}\,W\uplus\agda{Fresh}\,W$.  The first removal
-is refuted outright (\agda{firstSink}, \agda{firstBlock}): a sink's
-successors all lie in $W=\Ust$ and none is left, so $\chi_x\to\Next\bot$,
-refuted by $\neg\Next\bot$; a block's invariant needs no hypothesis.  Its
-refutation, generalised, is the first $\proves\Always\neg\beta_{\mathit{done}}$.
-Each later removal of $C$ refutes $C$
+$\agda{Known}\,W=\agda{Removed}\,W\uplus\agda{Fresh}\,W$.  A removal whose
+states step only among themselves in the whole state graph
+(\agda{selfContained}) is refuted outright, with no hypothesis: a sink with
+no successor at all has $\chi_x\to\Next\bot$, refuted by $\neg\Next\bot$
+(\agda{sinkOutright}), and a block steps into $\beta_C$ by the step lemma
+alone (\agda{blockOutright}).  The first removal is always of this kind
+(\agda{firstSink}, \agda{firstBlock}), since its successors all lie in
+$W=\Ust$; its refutation, generalised, is the first
+$\proves\Always\neg\beta_{\mathit{done}}$, and a later outright refutation
+$\proves\neg\beta_C$ is joined to it by \agda{tautJoin}
+(\agda{removeOutright}).  Any other removal of $C$ refutes $C$
 \emph{under the hypothesis} $H:=\Always\neg\beta_{\mathit{done}}$, without
 using its derivation, and then joins $C$ to $\mathit{done}$:
 
@@ -671,8 +681,9 @@ with the certificate: each removal adds one refutation of its component, and
 no refutation is copied into a later one.  The hypothesis is boxed so that it
 holds at the next instant, $H\to\Next\neg\beta_{\mathit{done}}$, and also
 under (Ind), since $H\to\Always H$ (\agda{□Twice}).  A state whose successors
-lie in $\mathit{done}$ or in $Z$ steps into $Z$: the step lemma and
-\agda{tautSucc} give
+lie in $\mathit{done}$ or in $Z$ steps into $Z$: the step lemma at the
+target $\neg\beta_{\mathit{done}}\to\beta_Z$, which \agda{tautSucc} shows
+$\beta_{\outs(w)}$ implies, gives
 $\proves\chi_w\to\Next(\neg\beta_{\mathit{done}}\to\beta_Z)$
 (\agda{stepInto}), and (K$\Next$) with $H$ gives
 $\proves H\to\chi_w\to\Next\beta_Z$ (\agda{stepUnder}).  Every successor of a
@@ -723,14 +734,16 @@ promise is cashed in, as $\neg\Always A$ is for $\Always$.
 
 \begin{lemma}[\at{closePC}{5-States/CompletePC}]
 If a list $U$ holds every state of $\Ust$ and $\proves\neg\beta_U$, then
-$\proves\neg P$.
+$\proves C$ for every $C$ such that $\neg P\to C$ is a tautology; in
+particular $\proves\neg P$.
 \end{lemma}
 \begin{proof}
-The formula $\Sigma\to\neg\beta_U\to\neg P$ is a tautology (\agda{tautClose}):
+The formula $\Sigma\to\neg\beta_U\to C$ is a tautology (\agda{tautClose}):
 a reading $\rho$ satisfying $\Sigma$ is a state (\agda{skelRow}); if it made $P$
 true, that state would contain $P$, so lie in $\Ust$ (\agda{ustSeed}), so in
-$U$, whose $\beta$ it makes true.  $\Sigma$ is discharged by
-\agda{stateConditionDerivable}, and $\neg\beta_U$ by its refutation.
+$U$, whose $\beta$ it makes true; so it makes $\neg P$ true, hence $C$.
+$\Sigma$ is discharged by \agda{stateConditionDerivable}, and $\neg\beta_U$ by
+its refutation.
 \end{proof}
 
 This is state completeness relativised to $\Ust$: no state outside $\Ust$
@@ -738,8 +751,11 @@ appears in the derivation.  \agda{certRefutesP} folds the certificate from
 $W=\Ust$ to $W=[\,]$, where $\mathit{done}$ holds all of $\Ust$, reads
 $\neg\beta_{\mathit{done}}$ off its box (Exp) and applies \agda{closePC}
 (an empty $\Ust$, never \agda{Removed}, closes with $\neg\bot$); at
-$P=\neg Q$, \agda{provableSCC} concludes $\proves Q$ by double negation.  This
-branch never mentions a lasso.
+$P=\neg Q$, \agda{provableSCC} takes $C:=Q$, since $\neg\neg Q\to Q$ is a
+tautology (\agda{dneTaut}), so double negation costs no line.  It then merges
+every pc node with no premises into the pc node that uses it
+(\agda{mergePC}, \texttt{3-Rules/Prop}): if $A$ and $A\to B$ are
+tautologies, so is $B$.  This branch never mentions a lasso.
 
 \section{The countermodel branch: a fair circuit gives a lasso}\label{sec:lasso}
 
@@ -863,8 +879,10 @@ checked.
   states removed before it.  A Hilbert derivation is a tree, so each such use
   would copy an earlier refutation, and the copies multiply along the removal
   order.  Here one derivation of $\Always\neg\beta_{\mathit{done}}$ is carried
-  instead, each component is refuted under it, and each derivation is used
-  once (\agda{removeBy}).
+  instead, each component that steps into an earlier one is refuted under it,
+  and each derivation is used once (\agda{removeBy}); a component that steps
+  only among its own states is still refuted outright
+  (\agda{removeOutright}).
 \item \emph{$\Ust$ instead of $\St$.}  The search runs on the states reachable
   from a state containing $\neg Q$, and so do the derivations: the states
   outside are handled inside one tautology, by \agda{ustSeed}.
@@ -907,7 +925,7 @@ Fair circuit / certificate & \agda{Circuit}, \agda{FairIn}, \agda{Cert} & \textt
 The graph theorem & \agda{fairOrCert} & \texttt{1-Lib/FairGraph}\\
 Certificate induction & \agda{certFold} & \texttt{1-Lib/FairGraph}\\
 Tautology test for (PC), schemes & \agda{isTaut}, \agda{instantiate} & \texttt{2-Syntax/Skel}\\
-Propositional rules & \agda{⇒Trans}, \agda{refuteUnder}, \dots & \texttt{3-Rules/Prop}\\
+Propositional rules, merging & \agda{⇒Trans}, \agda{refuteUnder}, \agda{mergePC}, \dots & \texttt{3-Rules/Prop}\\
 Derived rules (D1)--(D6), Until's & \agda{○Gen}, \agda{indRule}, \agda{expConv}, \agda{¬□Persist}, \agda{uPersist}, \dots & \texttt{3-Rules/Temporal}\\
 Orbits & \agda{orbit}, \agda{orbit-split}, \agda{orbit-all} & \texttt{4-Semantics/Orbit}\\
 Soundness on lassos & \agda{sound}, \agda{evalU-unfold} & \texttt{4-Semantics/OrbitEval}\\
@@ -921,7 +939,7 @@ Tautologies about $\chi$, $\beta$ & \agda{tautStep}, \agda{tautClose} & \texttt{
 Step lemma & \agda{stepLemma}, \agda{chiProj} & \texttt{5-States/StepLemma}\\
 Lassos & \agda{Lasso}, \agda{circuitFair} & \texttt{6-Countermodel/Lasso}\\
 Hintikka's lemma & \agda{globalFulfil}, \agda{hintikka} & \texttt{6-Countermodel/Hintikka}\\
-Refutation by certificate & \agda{sinkStep}, \agda{blockRef}, \agda{certRefutesP} & \texttt{7-SCC/SccExtract}\\
+Refutation by certificate & \agda{sinkStep}, \agda{blockRef}, \agda{blockOutright}, \agda{certRefutesP} & \texttt{7-SCC/SccExtract}\\
 
 The procedure & \agda{provableSCC}, \agda{decide} & \texttt{8-Procedures/Decide}\\
 Bridge to \agda{Statement} & \agda{⊢-valid}, \agda{toCountermodel} & \texttt{8-Procedures/Correct}\\

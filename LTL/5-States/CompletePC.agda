@@ -4,7 +4,8 @@
 -- derivation:
 --
 --   betaElimPC  (L5): from chi w ⇒ C for each w in ws, beta ws ⇒ C;
---   closePC     from a refutation of beta of a list holding Ust, ¬ P.
+--   closePC     from a refutation of beta of a list holding Ust, ¬ P, or
+--               any C that ¬ P implies.
 --
 -- Each is one pc node, with its premises discharged by modus ponens.
 -- closePC is state completeness relativised to Ust: a state containing P
@@ -44,8 +45,11 @@ betaElimPC {C} ws h =
 
 ------------------------------------------------------------------------
 -- The end of the derivation: a refutation of beta of a list holding Ust
--- refutes P.  One pc node, then one modus ponens against the state
+-- refutes P, and so proves any C that ¬ P implies (Q from ¬ ¬ Q, with no
+-- line for ¬ ¬ Q).  One pc node, then one modus ponens against the state
 -- condition and one against the refutation.
 
-closePC : (Xs : List Val) -> (∀[ z ∈ Ust ] z ∈ Xs) -> ⊢ ¬ (beta Xs) -> ⊢ ¬ P
-closePC Xs cover r = mp (mp (pc (tautClose Xs cover)) stateConditionDerivable) r
+closePC : (Xs : List Val) -> (∀[ z ∈ Ust ] z ∈ Xs) -> (C : Formula)
+       -> Tautology (¬ P ⇒ C) -> ⊢ ¬ (beta Xs) -> ⊢ C
+closePC Xs cover C into r =
+  mp (mp (pc (tautClose Xs cover C into)) stateConditionDerivable) r

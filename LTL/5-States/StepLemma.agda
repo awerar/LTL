@@ -1,13 +1,16 @@
 {-# OPTIONS --safe --without-K --exact-split #-}
 
--- LTL.5-States.StepLemma -- the step lemma:
+-- LTL.5-States.StepLemma -- the step lemma, for any T that beta of the
+-- successors of v implies:
 --
---   stepLemma : ⊢ (chi v) ⇒ ○ (beta (outs allStates v))
+--   stepLemma v T : Tautology (beta (outs allStates v) ⇒ T) -> ⊢ (chi v) ⇒ ○ T
 --
 -- The successors of v are not enumerated.  The state condition and the
 -- literals a step from v demands of its successor (demands,
--- LTL.5-States.Step) imply beta of the successors, a tautology (tautStep,
--- LTL.5-States.Taut) put under ○.  Each demand is met next by a fact, (T1)
+-- LTL.5-States.Step) imply beta of the successors, hence T, a tautology
+-- (tautStep, LTL.5-States.Taut) put under ○.  T is where the caller needs
+-- the state to step (beta of a block, or that block outside a refuted list),
+-- so no second node weakens the lemma.  Each demand is met next by a fact, (T1)
 -- to (T5) at one atom, whose premises chi v makes true.  So the facts, one
 -- (K○) instance per demand and the chain under ○ give the lemma as one more
 -- pc node (tautFacts).  A fact is the same theorem for every state with the
@@ -49,12 +52,6 @@ record FactNote : Set where
     fact  : Formula
     proof : ⊢ fact
 
-private
-  -- map over a list, with each member's membership at hand
-  mapIn : {X Y : Set} (xs : List X) -> (∀[ x ∈ xs ] Y) -> List Y
-  mapIn []       f = []
-  mapIn (x ∷ xs) f = f x here ∷ mapIn xs (λ y m -> f y (there m))
-
 ------------------------------------------------------------------------
 -- The facts, and the step lemma.
 
@@ -77,71 +74,67 @@ module _ (v : Val) where
     -- (T2): □ A gives ○ □ A; (T3): ¬ □ A with A gives ○ ¬ □ A.  The bit of
     -- □ A says which, and A holds in the second case, where □ A is demanded.
     boxFactDerivable : ∀[ A ∈ demandedBoxes v ] ⊢ boxFact v A
-    boxFactDerivable A m with holdsIn v (□ A) | filter-prop (boxDemanded v) boxes A m
-    ... | true  | dem = mp (pcScheme (_ ∷ _ ∷ _ ∷ []) ((a ⇒ c) ⇒ a ⇒ b ⇒ c) refl) □○□
-    ... | false | dem = subst (λ x -> ⊢ ¬ □ A ⇒ lit A x ⇒ ○ ¬ □ A) (sym dem) ¬□Persist
+    boxFactDerivable A m with holdsIn v (□ A) in e | filter-prop (boxDemanded v) boxes A m
+    ... | true  | dem = subst (λ x -> ⊢ lit (□ A) x ⇒ ○ □ A) (sym e) □○□
+    ... | false | dem =
+      subst (λ x -> ⊢ lit (□ A) x ⇒ lit A (holdsIn v A) ⇒ ○ ¬ □ A) (sym e)
+            (subst (λ x -> ⊢ ¬ □ A ⇒ lit A x ⇒ ○ ¬ □ A) (sym dem) ¬□Persist)
 
     -- (T4): A U B with ¬ B gives ○ (A U B); (T5): ¬ (A U B) with A gives
     -- ○ ¬ (A U B).  The bit of A U B says which, and where A U B is demanded
     -- B fails in the first case and A holds in the second.
     untilFactDerivable : ∀[ AB ∈ demandedUntils v ] ⊢ untilFact v AB
     untilFactDerivable (A , B) m
-      with holdsIn v (A U B) | filter-prop (untilDemanded v) untils (A , B) m
+      with holdsIn v (A U B) in e | filter-prop (untilDemanded v) untils (A , B) m
     ... | true  | dem =
-      subst (λ x -> ⊢ A U B ⇒ lit A (holdsIn v A) ⇒ lit B x ⇒ ○ (A U B))
-            (sym ([ ¬ᵇ-true (holdsIn v B) , (λ ()) ] (∨ᵇ-true _ _ dem)))
-            (mp (pcScheme (_ ∷ _ ∷ _ ∷ _ ∷ []) ((a ⇒ c ⇒ d) ⇒ a ⇒ b ⇒ c ⇒ d) refl)
-                uPersist)
+      subst (λ x -> ⊢ lit (A U B) x ⇒ lit B (holdsIn v B) ⇒ ○ (A U B)) (sym e)
+            (subst (λ x -> ⊢ A U B ⇒ lit B x ⇒ ○ (A U B))
+                   (sym ([ ¬ᵇ-true (holdsIn v B) , (λ ()) ] (∨ᵇ-true _ _ dem)))
+                   uPersist)
     ... | false | dem =
-      subst (λ x -> ⊢ ¬ (A U B) ⇒ lit A x ⇒ lit B (holdsIn v B) ⇒ ○ ¬ (A U B))
-            (sym dem)
-            (mp (pcScheme (_ ∷ _ ∷ _ ∷ _ ∷ []) ((a ⇒ b ⇒ d) ⇒ a ⇒ b ⇒ c ⇒ d) refl)
-                ¬uPersist)
+      subst (λ x -> ⊢ lit (A U B) x ⇒ lit A (holdsIn v A) ⇒ ○ ¬ (A U B)) (sym e)
+            (subst (λ x -> ⊢ ¬ (A U B) ⇒ lit A x ⇒ ○ ¬ (A U B)) (sym dem) ¬uPersist)
 
   ----------------------------------------------------------------------
   -- The step lemma: the facts, the (K○) instances and the state-condition
   -- tautology under ○ discharge the premises of tautFacts.
 
-  stepLemma : ⊢ (chi v) ⇒ ○ (beta (outs allStates v))
-  stepLemma =
-    shareEq (λ os -> ⊢ (chi v) ⇒ ○ (beta os)) (outs allStates v) λ os eos ->
-    shareEq (λ _ -> ⊢ (chi v) ⇒ ○ (beta os)) (demands v) λ ds eds ->
-    shareEq (λ _ -> ⊢ (chi v) ⇒ ○ (beta os)) (facts v) λ fs efs ->
-    stepVia os ds fs eos eds efs
+  stepLemma : (T : Formula) -> Tautology (beta (outs allStates v) ⇒ T)
+           -> ⊢ (chi v) ⇒ ○ T
+  stepLemma T into =
+    shareEq (λ _ -> ⊢ (chi v) ⇒ ○ T) (demands v) λ ds eds ->
+    shareEq (λ _ -> ⊢ (chi v) ⇒ ○ T) (facts v) λ fs efs ->
+    stepVia ds fs eds efs
     where
-      -- The derivation with the successors, demands and facts of v bound
-      -- once (shareEq): the formulas of its nodes mention them by name.
-      premisesVia : List Val -> List Formula -> List Formula -> List Formula
-      premisesVia os ds fs = fs ++ kSteps ds (beta os) ++ (○ (⇒List ds (beta os)) ∷ [])
+      -- The derivation with the demands and facts of v bound once
+      -- (shareEq): the formulas of its nodes mention them by name.
+      premisesVia : List Formula -> List Formula -> List Formula
+      premisesVia ds fs = fs ++ kSteps ds T ++ (○ (⇒List ds T) ∷ [])
 
       -- The equations are not matched on (refl would put the terms back
       -- for the variables); only the pc side conditions are transported.
-      stepVia : (os : List Val) (ds fs : List Formula)
-             -> outs allStates v ≡ os -> demands v ≡ ds -> facts v ≡ fs
-             -> ⊢ (chi v) ⇒ ○ (beta os)
-      stepVia os ds fs eos eds efs = mpChain (premisesVia os ds fs) each (pc tautV)
+      stepVia : (ds fs : List Formula) -> demands v ≡ ds -> facts v ≡ fs
+             -> ⊢ (chi v) ⇒ ○ T
+      stepVia ds fs eds efs = mpChain (premisesVia ds fs) each (pc tautV)
         where
-          tautV : Tautology (⇒List (premisesVia os ds fs) ((chi v) ⇒ ○ (beta os)))
+          tautV : Tautology (⇒List (premisesVia ds fs) ((chi v) ⇒ ○ T))
           tautV =
-            subst (λ f -> Tautology (⇒List (premisesVia os ds f) ((chi v) ⇒ ○ (beta os)))) efs
-              (subst (λ d -> Tautology (⇒List (premisesVia os d (facts v)) ((chi v) ⇒ ○ (beta os)))) eds
-                (subst (λ o -> Tautology (⇒List (premisesVia o (demands v) (facts v)) ((chi v) ⇒ ○ (beta o)))) eos
-                  (tautFacts v)))
+            subst (λ f -> Tautology (⇒List (premisesVia ds f) ((chi v) ⇒ ○ T))) efs
+              (subst (λ d -> Tautology (⇒List (premisesVia d (facts v)) ((chi v) ⇒ ○ T))) eds
+                (tautFacts v T))
 
-          stepV : Tautology (stateCondition ⇒ ⇒List ds (beta os))
+          stepV : Tautology (stateCondition ⇒ ⇒List ds T)
           stepV =
-            subst (λ d -> Tautology (stateCondition ⇒ ⇒List d (beta os))) eds
-              (subst (λ o -> Tautology (stateCondition ⇒ ⇒List (demands v) (beta o))) eos
-                (tautStep v))
+            subst (λ d -> Tautology (stateCondition ⇒ ⇒List d T)) eds (tautStep v T into)
 
-          each : ∀[ X ∈ premisesVia os ds fs ] ⊢ X
+          each : ∀[ X ∈ premisesVia ds fs ] ⊢ X
           each X m with ∈-++⁻ fs _ m
           ... | inl mf =
             forKinds v (nextFact v) (boxFact v) (untilFact v) (λ Y -> ⊢ Y)
                      nextFactDerivable boxFactDerivable untilFactDerivable X
                      (subst (λ f -> X ∈ f) (sym efs) mf)
-          ... | inr mr with ∈-++⁻ (kSteps ds (beta os)) _ mr
-          ...   | inl mk         = kStepsDerivable ds (beta os) X mk
+          ... | inr mr with ∈-++⁻ (kSteps ds T) _ mr
+          ...   | inl mk         = kStepsDerivable ds T X mk
           ...   | inr here       = ○Gen (mp (pc stepV) stateConditionDerivable)
           ...   | inr (there ())
 

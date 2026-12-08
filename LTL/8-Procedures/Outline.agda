@@ -2,14 +2,15 @@
 
 -- LTL.8-Procedures.Outline -- a derivation of Q, cut into the parts a
 -- reader follows: the state condition, the transition facts, a step lemma
--- per state, one refutation per removal of the certificate, and the
--- conclusion.  Each part lists the derivations it proves, with what they
+-- per state (where its removal needs it to step), one refutation per
+-- removal of the certificate, and the conclusion.  Each part lists the derivations it proves, with what they
 -- are; LTL.Pretty lays them out in that order, citing what an earlier part
 -- proved.
 --
 -- Off the proof path: nothing here is used by decideCorrect.  The pieces
 -- are the very derivations decide Q is built from (the same certificate,
--- step lemmas and facts), so the conclusion's lines cite them.
+-- step lemmas and facts), merged as decide Q is (mergePC), so the
+-- conclusion's lines cite them.
 
 module LTL.8-Procedures.Outline where
 
@@ -44,22 +45,27 @@ private
   removals P k []       = []
   removals P k (n ∷ ns) =
     section (removalH k (RemovalNote.states n) (RemovalNote.why n))
-            (item plain _ (RemovalNote.refutes n) ∷ [])
+            (item plain _ (mergePC (RemovalNote.refutes n)) ∷ [])
     ∷ removals P (suc k) ns
 
   asItem : (P : Formula) -> FactNote P -> Item P
-  asItem P (factNote k F d) = item (fact k) F d
+  asItem P (factNote k F d) = item (fact k) F (mergePC d)
+
+  asStep : (P : Formula) -> StepNote P -> Item P
+  asStep P (stepNote v T d) = item (stepOf v) _ (mergePC d)
 
 -- The outline of the derivation of Q from a certificate for Ust (¬ Q).
 
 outline : (Q : Formula) -> Cert (¬ Q) (evPreds (¬ Q)) (Ust (¬ Q)) -> List (Section (¬ Q))
-outline Q c = over (Ust (¬ Q))
+outline Q c = over (certTrace (¬ Q) c)
   where
-    -- the states of Ust, computed once
-    over : List (Val (¬ Q)) -> List (Section (¬ Q))
-    over us =
-      section stateConditionH (item plain _ (stateConditionDerivable (¬ Q)) ∷ [])
-      ∷ section factsH (concatMap (λ v -> map (asItem (¬ Q)) (factNotes (¬ Q) v)) us)
-      ∷ section stepsH (map (λ v -> item (stepOf v) _ (stepLemma (¬ Q) v)) us)
-      ∷ removals (¬ Q) 1 (certTrace (¬ Q) c)
+    -- the removals, computed once
+    over : List (RemovalNote (¬ Q)) -> List (Section (¬ Q))
+    over ns =
+      section stateConditionH (item plain _ (mergePC (stateConditionDerivable (¬ Q))) ∷ [])
+      ∷ section factsH
+          (concatMap (λ v -> map (asItem (¬ Q)) (factNotes (¬ Q) v)) (Ust (¬ Q)))
+      ∷ section stepsH
+          (concatMap (λ n -> map (asStep (¬ Q)) (RemovalNote.steps n)) ns)
+      ∷ removals (¬ Q) 1 ns
       ++ section conclusionH (item plain Q (provableSCC Q c) ∷ []) ∷ []

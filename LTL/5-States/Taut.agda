@@ -85,7 +85,13 @@ module _ (ρ : Formula -> Bool) where
 
   ----------------------------------------------------------------------
   -- A fact read true, under chi v, gives its demand next; so the facts of v
-  -- give every demand of v next.
+  -- give every demand of v next.  A fact's premises are one of two lists,
+  -- by a bit of v, both inside sub P (eitherSub).
+
+  eitherSub : (b : Bool) {xs ys : List Formula} -> xs ⊆ sub P -> ys ⊆ sub P
+           -> (if b then xs else ys) ⊆ sub P
+  eitherSub true  h k = h
+  eitherSub false h k = k
 
   factRead : (v : Val) (pre : List Formula) (X : Formula) -> pre ⊆ sub P
           -> evalSkel ρ (chi v) ≡ true -> evalSkel ρ (factOf v pre X) ≡ true
@@ -104,14 +110,16 @@ module _ (ρ : Formula -> Bool) where
            (hf (∈-++⁺ˡ (map (nextFact v) nexts) _ (∈-map⁺ (nextFact v) m))))
       (λ A m ->
          let mA = boxSub (∈-filter⁻ (boxDemanded v) boxes m) in
-         factRead v (□ A ∷ A ∷ []) (boxDemand v A)
-           (∷-⊆ mA (∷-⊆ (sub-□ P mA) (λ _ ()))) e
+         factRead v (boxPremises v A) (boxDemand v A)
+           (eitherSub (holdsIn v (□ A)) (∷-⊆ mA (λ _ ()))
+                      (∷-⊆ mA (∷-⊆ (sub-□ P mA) (λ _ ())))) e
            (hf (∈-++⁺ʳ (map (nextFact v) nexts) _
                   (∈-++⁺ˡ (map (boxFact v) (demandedBoxes v)) _ (∈-map⁺ (boxFact v) m)))))
       (λ { (A , B) m ->
          let mU = untilSub (∈-filter⁻ (untilDemanded v) untils m) in
-         factRead v (A U B ∷ A ∷ B ∷ []) (untilDemand v (A , B))
-           (∷-⊆ mU (∷-⊆ (sub-Uˡ P mU) (∷-⊆ (sub-Uʳ P mU) (λ _ ())))) e
+         factRead v (untilPremises v (A , B)) (untilDemand v (A , B))
+           (eitherSub (holdsIn v (A U B)) (∷-⊆ mU (∷-⊆ (sub-Uʳ P mU) (λ _ ())))
+                      (∷-⊆ mU (∷-⊆ (sub-Uˡ P mU) (λ _ ())))) e
            (hf (∈-++⁺ʳ (map (nextFact v) nexts) _
                   (∈-++⁺ʳ (map (boxFact v) (demandedBoxes v)) _
                      (∈-map⁺ (untilFact v) m)))) })
@@ -166,23 +174,28 @@ module _ (ρ : Formula -> Bool) where
                  litReads (holdsIn v (A U B))
                           (untilSub (∈-filter⁻ (untilDemanded v) untils m)) })
 
+  -- So a reading meeting the state condition and the demands of v makes
+  -- beta of the successors of v true: skelRow is one of them.
+
+  succTrue : (v : Val) -> ReadsAsState -> (∀ⁱ[ X ∈ demands v ] evalSkel ρ X ≡ true)
+          -> evalSkel ρ (beta (outs allStates v)) ≡ true
+  succTrue v rs h =
+    ⋁True ρ (map chi (outs allStates v))
+          (∈-map⁺ chi (∈-outs⁺ allStates v (skelRow∈allStates rs) (stepSkel v h)))
+          chiTrue
+
 ------------------------------------------------------------------------
 -- The step tautology: the state condition and the demands of a step from v
--- imply beta of the successors of v.  It is the side condition of the one
--- pc node of the step lemma.
+-- imply T, for any T that beta of the successors of v implies.  It is the
+-- side condition of the step lemma's pc node under ○, so the lemma reaches
+-- the formula its user needs without a second node.
 
-stepFormula : Val -> Formula
-stepFormula v =
-  stateCondition ⇒ ⇒List (demands v) (beta (outs allStates v))
-
-tautStep : (v : Val) -> Tautology (stepFormula v)
-tautStep v ρ =
-  assumingState ρ (⇒List (demands v) (beta (outs allStates v))) λ rs ->
-  ⇒Chain ρ (demands v) _ λ h ->
-  ⋁True ρ (map chi (outs allStates v))
-        (∈-map⁺ chi (∈-outs⁺ allStates v (skelRow∈allStates ρ rs)
-                                         (stepSkel ρ v h)))
-        (chiTrue ρ)
+tautStep : (v : Val) (T : Formula) -> Tautology (beta (outs allStates v) ⇒ T)
+        -> Tautology (stateCondition ⇒ ⇒List (demands v) T)
+tautStep v T into ρ =
+  assumingState ρ (⇒List (demands v) T) λ rs ->
+  ⇒Chain ρ (demands v) T λ h ->
+  ⇒ᵇ-mp _ _ (into ρ) (succTrue ρ v rs h)
 
 ------------------------------------------------------------------------
 -- Covering: every member of Ys is in Xs or in Zs.  A reading that makes
@@ -232,26 +245,27 @@ tautJoin Ys Xs Zs cov ρ =
 
 ------------------------------------------------------------------------
 -- The closing tautology: given a list Xs holding Ust, the state condition
--- and the refutation of beta Xs imply ¬ P.  A reading making P true gives
--- a state containing P, which lies in Ust (ustSeed), so in Xs, whose beta
--- it makes true.
+-- and the refutation of beta Xs imply ¬ P, hence any C that ¬ P implies.
+-- A reading making P true gives a state containing P, which lies in Ust
+-- (ustSeed), so in Xs, whose beta it makes true.
 
-closeFormula : List Val -> Formula
-closeFormula Xs = stateCondition ⇒ ¬ beta Xs ⇒ ¬ P
+closeFormula : List Val -> Formula -> Formula
+closeFormula Xs C = stateCondition ⇒ ¬ beta Xs ⇒ C
 
-tautClose : (Xs : List Val) -> (∀[ z ∈ Ust ] z ∈ Xs)
-         -> Tautology (closeFormula Xs)
-tautClose Xs cover ρ =
-  assumingState ρ (¬ beta Xs ⇒ ¬ P) λ rs ->
+tautClose : (Xs : List Val) -> (∀[ z ∈ Ust ] z ∈ Xs) -> (C : Formula)
+         -> Tautology (¬ P ⇒ C) -> Tautology (closeFormula Xs C)
+tautClose Xs cover C into ρ =
+  assumingState ρ (¬ beta Xs ⇒ C) λ rs ->
   ⇒ᵇ-intro _ _ λ eX ->
-  cong ¬ᵇ_ (refuteTrue (evalSkel ρ P) λ eP ->
-    true≢false
-      (trans (sym (⋁True ρ (map chi Xs)
-                     (∈-map⁺ chi (cover (skelRow ρ)
-                                        (ustSeed (skelRow∈allStates ρ rs)
-                                                 (trans (reads ρ P (sub-self P)) eP))))
-                     (chiTrue ρ)))
-             (¬ᵇ-true _ eX)))
+  ⇒ᵇ-mp _ _ (into ρ)
+    (cong ¬ᵇ_ (refuteTrue (evalSkel ρ P) λ eP ->
+       true≢false
+         (trans (sym (⋁True ρ (map chi Xs)
+                        (∈-map⁺ chi (cover (skelRow ρ)
+                                           (ustSeed (skelRow∈allStates ρ rs)
+                                                    (trans (reads ρ P (sub-self P)) eP))))
+                        (chiTrue ρ)))
+                (¬ᵇ-true _ eX))))
 
 ------------------------------------------------------------------------
 -- Projecting chi, as one node.  chi v has a literal per atom only, but
@@ -264,24 +278,20 @@ tautProj v {A} m ρ =
 
 ------------------------------------------------------------------------
 -- The step lemma as one pc node.  Its premises are the facts of v, the
--- (K○) instances that carry the successor chain under ○ (kSteps), and that
--- chain under ○; with chi v they give beta of the successors next.  Read
--- true, chi v and the facts give every demand next (demandsNext), and the
--- (K○) instances peel the demands off the chain (kStepsRead).
+-- (K○) instances that carry the chain of the demands to T under ○ (kSteps),
+-- and that chain under ○; with chi v they give T next.  Read true, chi v
+-- and the facts give every demand next (demandsNext), and the (K○)
+-- instances peel the demands off the chain (kStepsRead).
 
-stepPremises : Val -> List Formula
-stepPremises v = facts v ++ kSteps (demands v) (beta (outs allStates v))
-              ++ (○ (⇒List (demands v) (beta (outs allStates v))) ∷ [])
+stepPremises : Val -> Formula -> List Formula
+stepPremises v T = facts v ++ kSteps (demands v) T ++ (○ (⇒List (demands v) T) ∷ [])
 
-tautFacts : (v : Val)
-         -> Tautology (⇒List (stepPremises v) (chi v ⇒ ○ beta (outs allStates v)))
-tautFacts v ρ =
-  ⇒Chain ρ (stepPremises v) _ λ h ->
+tautFacts : (v : Val) (T : Formula)
+         -> Tautology (⇒List (stepPremises v T) (chi v ⇒ ○ T))
+tautFacts v T ρ =
+  ⇒Chain ρ (stepPremises v T) _ λ h ->
   ⇒ᵇ-intro _ _ λ e ->
-    kStepsRead ρ (demands v) β
-      (λ m -> h (∈-++⁺ʳ (facts v) _ (∈-++⁺ˡ (kSteps (demands v) β) _ m)))
-      (h (∈-++⁺ʳ (facts v) _ (∈-++⁺ʳ (kSteps (demands v) β) _ here)))
+    kStepsRead ρ (demands v) T
+      (λ m -> h (∈-++⁺ʳ (facts v) _ (∈-++⁺ˡ (kSteps (demands v) T) _ m)))
+      (h (∈-++⁺ʳ (facts v) _ (∈-++⁺ʳ (kSteps (demands v) T) _ here)))
       (demandsNext ρ v e (λ m -> h (∈-++⁺ˡ (facts v) _ m)))
-  where
-    β : Formula
-    β = beta (outs allStates v)

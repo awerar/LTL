@@ -1,15 +1,17 @@
 {-# OPTIONS --safe --without-K --exact-split #-}
 
--- LTL.7-SCC.SccExtract -- a certificate refutes P.
+-- LTL.7-SCC.SccExtract -- a certificate refutes P, and so proves any C
+-- that ¬ P implies:
 --
---     certRefutesP : Cert evPreds Ust -> ⊢ ¬ P
+--     certRefutesP : (C : Formula) -> Tautology (¬ P ⇒ C) -> Cert evPreds Ust -> ⊢ C
 --
 -- The graph search's NEGATIVE answer is a Cert: the order in which it removed
 -- the vertices, each a sink or a block (a closed component missing some
 -- fairness set).  certFold walks it carrying Removed ws: the states of Ust
--- outside ws, listed as done, with ONE derivation of  □ ¬ beta done.  The
--- first removal, with nothing done yet (Fresh), is refuted outright; each
--- later one refutes the component under that hypothesis and adds it to done:
+-- outside ws, listed as done, with ONE derivation of  □ ¬ beta done.  A
+-- removal whose states step only among themselves, in the whole state
+-- graph, is refuted outright, as the first one (Fresh) always is; any other
+-- is refuted under that hypothesis.  Either way it joins done:
 --
 --   sink   (R1): every successor of x lies in done, so chi x implies
 --          ○ beta [], that is ○ ⊥, where ¬ beta done holds next.
@@ -103,9 +105,63 @@ missed C f mf mis = isEvPred (∈-evPreds⁻ mf)
         missE y my = subst (λ h -> y ∉ˢ h) ef (mis y my)
 
 ------------------------------------------------------------------------
+-- What one removal gives: what is known after it, and its step lemmas,
+-- each the derivation its refutation uses, kept for printing.
+
+record StepNote : Set where
+  constructor stepNote
+  field
+    state  : Val
+    target : Formula
+    proof  : ⊢ (chi state) ⇒ ○ target
+
+stepNotes : (C : List Val) (T : Formula) -> (∀[ w ∈ C ] ⊢ (chi w) ⇒ ○ T)
+         -> List StepNote
+stepNotes C T next = mapIn C (λ w m -> stepNote w T (next w m))
+
+record Removal (ws : Subgraph) : Set where
+  constructor removedWith
+  field
+    after : Removed ws
+    steps : List StepNote
+
+------------------------------------------------------------------------
+-- Refuted outright: states whose successors, in the whole state graph, all
+-- lie among them.  The step lemma aims at beta of that list directly.
+
+stepWithin : (w : Val) (Zs : List Val) -> outs allStates w ⊆ Zs
+          -> ⊢ chi w ⇒ ○ beta Zs
+stepWithin w Zs sub = stepLemma w (beta Zs) (tautInto (outs allStates w) Zs sub)
+
+-- The states of C step only into C: a test, and what it says.
+
+selfContained : List Val -> Bool
+selfContained C = all (λ w -> all (λ w' -> w' ∈ᵛ C) (outs allStates w)) C
+
+selfContained-sound : (C : List Val) -> selfContained C ≡ true
+                   -> ∀[ w ∈ C ] outs allStates w ⊆ C
+selfContained-sound C e w m w' m' =
+  ∈ᵛ-sound C w'
+    (all-true (λ y -> y ∈ᵛ C) (outs allStates w)
+      (all-true (λ x -> all (λ y -> y ∈ᵛ C) (outs allStates x)) C e w m) w' m')
+
+-- A sink with no successor at all: chi x implies ○ beta [], that is ○ ⊥.
+sinkOutright : (x : Val) -> ⊢ chi x ⇒ ○ beta [] -> ⊢ ¬ beta (x ∷ [])
+sinkOutright x toNone = modusTollens toNone ¬○⊥
+
+-- A block that steps into itself: (Ind) gives beta C ⇒ □ beta C, hence
+-- □ X by (L5), against ¬ □ X by (L5).
+blockOutright : (C : List Val) -> (∀[ w ∈ C ] ⊢ chi w ⇒ ○ beta C) -> Missed C
+             -> ⊢ ¬ beta C
+blockOutright C next ms =
+  refute (⇒Trans (indRule (betaElimPC C next)) (□Mono (betaElimPC C eachX)))
+         (betaElimPC C each¬□)
+  where open Missed ms
+
+------------------------------------------------------------------------
 -- The first removal, with nothing done: no hypothesis to carry.  Every
--- successor of a state of ws lies in Ust (ustClosed), hence in ws.  The
--- component is refuted outright, and done starts as its states.
+-- successor of a state of ws lies in Ust (ustClosed), hence in ws, so the
+-- component steps only into itself.  done starts as its states.
 
 module _ (ws : Subgraph) (s : Fresh ws) where
 
@@ -119,11 +175,6 @@ module _ (ws : Subgraph) (s : Fresh ws) where
       emptyElim (full w' eb (ustClosed (inUst w mw) (fst (∈-outs⁻ allStates w m))
                                        (snd (∈-outs⁻ allStates w m))))
 
-    stepWithin : (w : Val) (Zs : List Val) -> outs allStates w ⊆ Zs
-              -> ⊢ chi w ⇒ ○ beta Zs
-    stepWithin w Zs sub =
-      ⇒Trans (stepLemma w) (○Mono (pc (tautInto (outs allStates w) Zs sub)))
-
     firstRemoved : (C Zs : List Val) -> (∀[ z ∈ C ] (z ∈ Ust -> z ∈ Zs))
                 -> ⊢ ¬ beta Zs -> Removed (ws ∖ C)
     firstRemoved C Zs inZs r =
@@ -136,29 +187,27 @@ module _ (ws : Subgraph) (s : Fresh ws) where
           emptyElim (full z (∉ᵛ-intro ws z λ mw -> ∈ᵛ-false (ws ∖ C) z e (∈-∖⁺ C mw ec))
                           mz)
 
-  -- A sink has no successor at all: chi x implies ○ beta [], that is ○ ⊥.
   firstSink : (C : List Val) (x : Val) -> x ∈ ws -> Sink ws x
-           -> (∀[ y ∈ C ] y ≡ x) -> Removed (ws ∖ C)
+           -> (∀[ y ∈ C ] y ≡ x) -> Removal (ws ∖ C)
   firstSink C x mx isSink same =
-    firstRemoved C (x ∷ []) (λ z mz _ -> subst (λ y -> y ∈ x ∷ []) (sym (same z mz)) here)
-                 (modusTollens (stepWithin x [] none) ¬○⊥)
+    removedWith (firstRemoved C (x ∷ []) (λ z mz _ -> subst (λ y -> y ∈ x ∷ []) (sym (same z mz)) here)
+                          (sinkOutright x xSteps))
+            (stepNote x (beta []) xSteps ∷ [])
     where
       none : outs allStates x ⊆ []
       none w' m =
         emptyElim (null-∈ (outs ws x) isSink
                           (∈-outs⁺ ws x (succInWs mx m) (snd (∈-outs⁻ allStates x m))))
 
-  -- A block steps into itself, so (Ind) gives beta C ⇒ □ beta C, hence
-  -- □ X by (L5), against ¬ □ X by (L5).
-  firstBlock : (C : List Val) (f : Subset Val) -> f ∈ evPreds -> C ⊆ ws
-            -> Closed[ step ▷ ws ] C -> None f C -> Removed (ws ∖ C)
-  firstBlock C f mf cIn cl mis =
-    firstRemoved C C (λ z mz _ -> mz)
-      (refute (⇒Trans (indRule (betaElimPC C next)) (□Mono (betaElimPC C eachX)))
-              (betaElimPC C each¬□))
-    where
-      open Missed (missed C f mf mis)
+      xSteps : ⊢ chi x ⇒ ○ beta []
+      xSteps = stepWithin x [] none
 
+  firstBlock : (C : List Val) (f : Subset Val) -> f ∈ evPreds -> C ⊆ ws
+            -> Closed[ step ▷ ws ] C -> None f C -> Removal (ws ∖ C)
+  firstBlock C f mf cIn cl mis =
+    removedWith (firstRemoved C C (λ z mz _ -> mz) (blockOutright C next (missed C f mf mis)))
+            (stepNotes C (beta C) next)
+    where
       next : ∀[ w ∈ C ] ⊢ chi w ⇒ ○ beta C
       next w m = stepWithin w C λ w' m' ->
         cl m (succInWs (cIn w m) m') (snd (∈-outs⁻ allStates w m'))
@@ -170,8 +219,8 @@ module _ (ws : Subgraph) (s : Removed ws) where
   ----------------------------------------------------------------------
   -- One step.  A successor of a state of ws lies in Ust (ustClosed).  A
   -- state whose successors lie in done or Zs steps into Zs where ¬ beta done
-  -- holds next: the step lemma, then the covering as one tautology.  The
-  -- hypothesis is discharged once per removal (stepUnder, indUnder).
+  -- holds next: the step lemma aimed at that covering.  The hypothesis is
+  -- discharged once per removal (stepUnder, indUnder).
 
   succInUst : ∀ⁱ[ w ∈ ws ] ∀ⁱ[ w' ∈ outs allStates w ] w' ∈ Ust
   succInUst {w} mw m =
@@ -180,43 +229,54 @@ module _ (ws : Subgraph) (s : Removed ws) where
   stepInto : (w : Val) (Zs : List Val) -> Covers (outs allStates w) done Zs
           -> ⊢ chi w ⇒ ○ (¬ beta done ⇒ beta Zs)
   stepInto w Zs cov =
-    ⇒Trans (stepLemma w) (○Mono (pc (tautSucc (outs allStates w) done Zs cov)))
+    stepLemma w (¬ beta done ⇒ beta Zs) (tautSucc (outs allStates w) done Zs cov)
 
   ----------------------------------------------------------------------
-  -- Removing C, refuted under the hypothesis through Zs, a list holding
-  -- C's states in Ust: done grows to Zs ++ done, refuted by discharging the
-  -- hypothesis against the one derivation carried, and boxed again (gen).
+  -- Removing C through Zs, a list holding C's states in Ust: done grows to
+  -- Zs ++ done, and its refutation is boxed again (gen).  A refutation of Zs
+  -- under the hypothesis discharges it against the one derivation carried
+  -- (removeBy); one made outright is joined to it (removeOutright).
+
+  private
+    extend : (C Zs : List Val) -> (∀[ z ∈ C ] (z ∈ Ust -> z ∈ Zs))
+          -> ⊢ ¬ beta (Zs ++ done) -> Removed (ws ∖ C)
+    extend C Zs inZs r =
+      removedAs (λ z m -> inUst z (∖-⊆ ws C z m)) (Zs ++ done) cov (gen r)
+      where
+        cov : HoldsOutside (λ z -> z ∈ Ust -> z ∈ Zs ++ done) (ws ∖ C)
+        cov z e mz with z ∈ᵛ C in ec
+        ... | true  = ∈-++⁺ˡ Zs done (inZs z (∈ᵛ-sound C z ec) mz)
+        ... | false =
+          ∈-++⁺ʳ Zs done
+            (covered z (∉ᵛ-intro ws z λ mw -> ∈ᵛ-false (ws ∖ C) z e (∈-∖⁺ C mw ec))
+                     mz)
+
+    joinTaut : (Zs : List Val) -> Tautology (¬ beta done ⇒ ¬ beta Zs ⇒ ¬ beta (Zs ++ done))
+    joinTaut Zs =
+      tautJoin (Zs ++ done) done Zs (λ y m -> [ inr , inl ] (∈-++⁻ Zs done m))
 
   removeBy : (C Zs : List Val) -> (∀[ z ∈ C ] (z ∈ Ust -> z ∈ Zs))
           -> ⊢ □ ¬ beta done ⇒ ¬ beta Zs -> Removed (ws ∖ C)
   removeBy C Zs inZs r =
-    removedAs (λ z m -> inUst z (∖-⊆ ws C z m)) (Zs ++ done) cov
-              (gen (mp joined refuted))
-    where
-      joined : ⊢ □ ¬ beta done ⇒ ¬ beta (Zs ++ done)
-      joined =
-        combine □Elim r
-          (pc (tautJoin (Zs ++ done) done Zs
-                        (λ y m -> [ inr , inl ] (∈-++⁻ Zs done m))))
+    extend C Zs inZs (mp (combine □Elim r (pc (joinTaut Zs))) refuted)
 
-      cov : HoldsOutside (λ z -> z ∈ Ust -> z ∈ Zs ++ done) (ws ∖ C)
-      cov z e mz with z ∈ᵛ C in ec
-      ... | true  = ∈-++⁺ˡ Zs done (inZs z (∈ᵛ-sound C z ec) mz)
-      ... | false =
-        ∈-++⁺ʳ Zs done
-          (covered z (∉ᵛ-intro ws z λ mw -> ∈ᵛ-false (ws ∖ C) z e (∈-∖⁺ C mw ec))
-                   mz)
+  removeOutright : (C Zs : List Val) -> (∀[ z ∈ C ] (z ∈ Ust -> z ∈ Zs))
+                -> ⊢ ¬ beta Zs -> Removed (ws ∖ C)
+  removeOutright C Zs inZs r =
+    extend C Zs inZs (mp (mp (pc (joinTaut Zs)) (mp □Elim refuted)) r)
 
   ----------------------------------------------------------------------
   -- The sink case, (R1): x has no successor in ws, so all of them are in
-  -- done, and chi x implies ○ beta [], that is ○ ⊥.
+  -- done, and chi x implies ○ beta [], that is ○ ⊥.  With no successor at
+  -- all, it is refuted outright.
 
   sinkStep : (C : List Val) (x : Val) -> x ∈ ws -> Sink ws x
-          -> (∀[ y ∈ C ] y ≡ x) -> Removed (ws ∖ C)
-  sinkStep C x mx isSink same =
-    removeBy C (x ∷ []) (λ z mz _ -> subst (λ y -> y ∈ x ∷ []) (sym (same z mz)) here)
-             (refuteUnder (stepUnder (stepInto x [] gone)) ¬○⊥)
+          -> (∀[ y ∈ C ] y ≡ x) -> Removal (ws ∖ C)
+  sinkStep C x mx isSink same = bySuccessors (null (outs allStates x)) refl
     where
+      inX : ∀[ z ∈ C ] (z ∈ Ust -> z ∈ x ∷ [])
+      inX z mz _ = subst (λ y -> y ∈ x ∷ []) (sym (same z mz)) here
+
       gone : Covers (outs allStates x) done []
       gone w' m =
         inl (covered w'
@@ -225,36 +285,66 @@ module _ (ws : Subgraph) (s : Removed ws) where
                                (∈-outs⁺ ws x mw (snd (∈-outs⁻ allStates x m))))
                      (succInUst mx m))
 
+      bySuccessors : (b : Bool) -> null (outs allStates x) ≡ b -> Removal (ws ∖ C)
+      bySuccessors true  e =
+        removedWith (removeOutright C (x ∷ []) inX (sinkOutright x xSteps))
+                (stepNote x (beta []) xSteps ∷ [])
+        where
+          xSteps : ⊢ chi x ⇒ ○ beta []
+          xSteps = stepWithin x [] λ w' m -> emptyElim (null-∈ (outs allStates x) e m)
+      bySuccessors false _ =
+        removedWith (removeBy C (x ∷ []) inX (refuteUnder (stepUnder xSteps) ¬○⊥))
+                (stepNote x (¬ beta done ⇒ beta []) xSteps ∷ [])
+        where
+          xSteps : ⊢ chi x ⇒ ○ (¬ beta done ⇒ beta [])
+          xSteps = stepInto x [] gone
+
   ----------------------------------------------------------------------
   -- The block case: C inside ws and closed there, where every state
   -- implies X and ¬ □ X.  Under the hypothesis beta C steps into itself
   -- (a successor outside ws is in done), so (Ind) gives beta C ⇒ □ beta C,
   -- hence □ X by (L5), against ¬ □ X by (L5).
 
-  blockRef : (C : List Val) -> C ⊆ ws -> Closed[ step ▷ ws ] C -> (X : Formula)
-          -> (∀[ z ∈ C ] ⊢ (chi z) ⇒ X)
-          -> (∀[ z ∈ C ] ⊢ (chi z) ⇒ ¬ □ X)
-          -> ⊢ □ ¬ beta done ⇒ ¬ beta C
-  blockRef C cIn cl X eachX each¬□ =
+  blockNext : (C : List Val) -> C ⊆ ws -> Closed[ step ▷ ws ] C
+           -> ∀[ w ∈ C ] ⊢ chi w ⇒ ○ (¬ beta done ⇒ beta C)
+  blockNext C cIn cl w m = stepInto w C cov
+    where
+      cov : Covers (outs allStates w) done C
+      cov w' m' with w' ∈ᵛ ws in eb
+      ... | true  = inr (cl m (∈ᵛ-sound ws w' eb) (snd (∈-outs⁻ allStates w m')))
+      ... | false = inl (covered w' eb (succInUst (cIn w m) m'))
+
+  blockRef : (C : List Val) -> (∀[ w ∈ C ] ⊢ chi w ⇒ ○ (¬ beta done ⇒ beta C))
+          -> Missed C -> ⊢ □ ¬ beta done ⇒ ¬ beta C
+  blockRef C next ms =
     contradictUnder (indUnder (betaElimPC C next))
                     (□Mono (betaElimPC C eachX))
                     (betaElimPC C each¬□)
-    where
-      next : ∀[ w ∈ C ] ⊢ chi w ⇒ ○ (¬ beta done ⇒ beta C)
-      next w m = stepInto w C cov
-        where
-          cov : Covers (outs allStates w) done C
-          cov w' m' with w' ∈ᵛ ws in eb
-          ... | true  = inr (cl m (∈ᵛ-sound ws w' eb) (snd (∈-outs⁻ allStates w m')))
-          ... | false = inl (covered w' eb (succInUst (cIn w m) m'))
+    where open Missed ms
 
-  -- certFold's block step, with what the missed set says (missed).
+  -- certFold's block step, with what the missed set says (missed); a block
+  -- that steps only into itself is refuted outright.
 
   blockStep : (C : List Val) (f : Subset Val) -> f ∈ evPreds -> C ⊆ ws
-           -> Closed[ step ▷ ws ] C -> None f C -> Removed (ws ∖ C)
-  blockStep C f mf cIn cl mis =
-    removeBy C C (λ z mz _ -> mz) (blockRef C cIn cl X eachX each¬□)
-    where open Missed (missed C f mf mis)
+           -> Closed[ step ▷ ws ] C -> None f C -> Removal (ws ∖ C)
+  blockStep C f mf cIn cl mis = bySuccessors (selfContained C) refl
+    where
+      ms : Missed C
+      ms = missed C f mf mis
+
+      bySuccessors : (b : Bool) -> selfContained C ≡ b -> Removal (ws ∖ C)
+      bySuccessors true  e =
+        removedWith (removeOutright C C (λ z mz _ -> mz) (blockOutright C next ms))
+                (stepNotes C (beta C) next)
+        where
+          next : ∀[ w ∈ C ] ⊢ chi w ⇒ ○ beta C
+          next w m = stepWithin w C (selfContained-sound C e w m)
+      bySuccessors false _ =
+        removedWith (removeBy C C (λ z mz _ -> mz) (blockRef C next ms))
+                (stepNotes C (¬ beta done ⇒ beta C) next)
+        where
+          next : ∀[ w ∈ C ] ⊢ chi w ⇒ ○ (¬ beta done ⇒ beta C)
+          next = blockNext C cIn cl
 
 ------------------------------------------------------------------------
 -- A certificate for Ust refutes P: certFold carries Fresh, then Removed,
@@ -267,26 +357,29 @@ Known ws = Removed ws ⊎ Fresh ws
 certFoldKnown : (ws : Subgraph) -> Cert evPreds ws -> Known ws -> Known []
 certFoldKnown ws c =
   certFold evPreds Known
-    (λ ws C x mx e same -> [ (λ s -> inl (sinkStep ws s C x mx e same))
-                           , (λ s -> inl (firstSink ws s C x mx e same)) ])
-    (λ ws C f mf cIn cl mis -> [ (λ s -> inl (blockStep ws s C f mf cIn cl mis))
-                               , (λ s -> inl (firstBlock ws s C f mf cIn cl mis)) ])
+    (λ ws C x mx e same ->
+       [ (λ s -> inl (Removal.after (sinkStep ws s C x mx e same)))
+       , (λ s -> inl (Removal.after (firstSink ws s C x mx e same))) ])
+    (λ ws C f mf cIn cl mis ->
+       [ (λ s -> inl (Removal.after (blockStep ws s C f mf cIn cl mis)))
+       , (λ s -> inl (Removal.after (firstBlock ws s C f mf cIn cl mis))) ])
     c
 
 nothingRemoved : Fresh Ust
 nothingRemoved = freshAs (λ z m -> m) (λ z e mz -> ∈ᵛ-false Ust z e mz)
 
-certRefutesP : Cert evPreds Ust -> ⊢ ¬ P
-certRefutesP c = close (certFoldKnown Ust c (inr nothingRemoved))
+certRefutesP : (C : Formula) -> Tautology (¬ P ⇒ C) -> Cert evPreds Ust -> ⊢ C
+certRefutesP C into c = close (certFoldKnown Ust c (inr nothingRemoved))
   where
-    close : Known [] -> ⊢ ¬ P
-    close (inl s) = closePC done (λ z mz -> covered z refl mz) (mp □Elim refuted)
+    close : Known [] -> ⊢ C
+    close (inl s) = closePC done (λ z mz -> covered z refl mz) C into (mp □Elim refuted)
       where open Removed s
-    close (inr s) = closePC [] (λ z mz -> emptyElim (Fresh.full s z refl mz)) ¬⊥
+    close (inr s) = closePC [] (λ z mz -> emptyElim (Fresh.full s z refl mz)) C into ¬⊥
 
 ------------------------------------------------------------------------
 -- The removals one by one, for printing (off the proof path): the states
--- of each, why it goes, and the derivation of  □ ¬ beta done  after it.
+-- of each, why it goes, its step lemmas, and the derivation of
+-- □ ¬ beta done  after it.
 
 data Why : Set where
   isSink   : Why
@@ -297,6 +390,7 @@ record RemovalNote : Set where
   field
     states  : List Val
     why     : Why
+    steps   : List StepNote
     after   : Formula
     refutes : ⊢ after
 
@@ -304,9 +398,10 @@ private
   Traced : Subgraph -> Set
   Traced ws = Known ws × List RemovalNote
 
-  noted : List Val -> Why -> {ws : Subgraph} -> Removed ws -> List RemovalNote
+  noted : List Val -> Why -> {ws : Subgraph} -> Removal ws -> List RemovalNote
        -> Traced ws
-  noted Zs w s ns = inl s , ns ++ removalNote Zs w _ (Removed.refuted s) ∷ []
+  noted Zs w (removedWith s sts) ns =
+    inl s , ns ++ removalNote Zs w sts _ (Removed.refuted s) ∷ []
 
 certTrace : Cert evPreds Ust -> List RemovalNote
 certTrace c = snd (certFold evPreds Traced sinkT blockT c (inr nothingRemoved , []))

@@ -41,7 +41,8 @@ derivation or a certified finite lasso countermodel.
   `_,_`; `fst`/`snd`; `Statement`'s `σ , n ⊨ A` parses beside it), `x ∷ xs`,
   `xs ++ ys`, `x ∈ xs` (`here`/`there`), `xs ⊆ ys`, `m + n`, `m ∸ n`,
   `if b then x else y` (a branch with an infix operator parenthesised,
-  `if p x then (x ∷ xs) else xs`), and list helpers `filter any all null concat concatMap`.
+  `if p x then (x ∷ xs) else xs`), and list helpers `filter any all null concat concatMap`
+  (and `mapIn`, a map with each member's membership at hand).
   Quantifiers bounded by a list: `∀[ x ∈ xs ] B` for `(x : _) -> x ∈ xs -> B`,
   `∀ⁱ[ x ∈ xs ] B` for `{x : _} -> x ∈ xs -> B` (x read off the membership
   proof; callers pass only `m`), and `∃[ x ∈ xs ] B` for
@@ -278,7 +279,9 @@ module name). Folder names never equal a module name.
    `dne`, `∧Fst`/`∧Snd`,
    `¬⊥`, `refute` and `modusTollens`, and `refuteUnder`/`contradictUnder`,
    refutations under a hypothesis;
-   and `mpChain`, modus ponens along an implication chain `⇒List`); `Temporal` (D1–D6 as the proof uses them, the parts of (Exp) `□Elim`/`□○`/`□○□`/`□Unfold`, `kStepsDerivable`,
+   and `mpChain`, modus ponens along an implication chain `⇒List`; and
+   `mergePC`, which folds a pc node with no premises into the pc node using
+   it, so a derivation proves the same formula with fewer lines); `Temporal` (D1–D6 as the proof uses them, the parts of (Exp) `□Elim`/`□○`/`□○□`/`□Unfold`, `kStepsDerivable`,
    `indRule`, `expConv`, and `¬□Persist`, the derivation of (T3); under a
    boxed hypothesis `□Twice`, `stepUnder`, `indUnder`, and `¬○⊥`; for Until
    the halves `uexpFwd`/`uexpBwd` of (UExp), the state instances `uNow`,
@@ -315,7 +318,8 @@ module name). Folder names never equal a module name.
    `demandsOver (rowAtoms v) v`; `stepMeets`/`meetsStep` read it as
    `demands v`); `kindwise` builds such a list kind by kind and `forKinds`/`forDemands`
    show a property of every member; the `facts` of v, one theorem per demand
-   saying it holds next (`nextFact`, `boxFact`, `untilFact`, built by `factOf`);
+   saying it holds next (`nextFact`, `boxFact`, `untilFact`, built by `factOf`,
+   with only the premises the rule needs, `boxPremises`/`untilPremises`);
    T1–T5 read back as `nextKept`, `boxKept` ((T2), (T3)) and `untilKept`
    ((T4), (T5)); `carry` (T2));
    `StateGraph` (`Graph` and `FairGraph` at `step`, re-exported: the successors
@@ -332,16 +336,19 @@ module name). Folder names never equal a module name.
    and `evMiss` (outside: pending and unfulfilled, for the block case));
    `Taut` (Boolean facts about chi/beta under any reading ρ, the side conditions
    of the pc nodes: `skelRow`, `stepSkel` (skelRow meets the demands ρ
-   meets, so it is a successor), `chiReads`, `litOfTrue`, `tautProj`, `tautStep`,
-   `tautFacts` (the step lemma's one pc node, over `stepPremises`),
-   `tautSucc`/`tautJoin` (refuted lists combined by a covering, `Covers`),
-   `tautClose`);
+   meets, so it is a successor), `chiReads`, `litOfTrue`, `tautProj`,
+   `tautStep` (the state condition and the demands imply any T that beta of
+   the successors implies), `tautFacts` (the step lemma's one pc node, over
+   `stepPremises`), `tautSucc`/`tautJoin`/`tautInto` (refuted lists combined
+   by a covering, `Covers`), `tautClose`);
    `CompletePC` (`betaElimPC` (L5) and `closePC`: a refutation of beta of a
-   list holding `Ust` refutes P, state completeness relativised to `Ust`); `StepLemma` (`chiProj` and `chiLit`, Lemmas 2.7–2.8,
-   `stepLemma : ⊢ chi v ⇒ ○ (beta (outs allStates v))`: one pc node
+   list holding `Ust` refutes P, and so proves any C that ¬ P implies, state
+   completeness relativised to `Ust`); `StepLemma` (`chiProj` and `chiLit`, Lemmas 2.7–2.8,
+   `stepLemma v T : Tautology (beta (outs allStates v) ⇒ T) -> ⊢ chi v ⇒ ○ T`,
+   aimed at the T its removal needs: one pc node
    `tautFacts`, its premises the facts of v (each (T1)–(T5) at one atom), the
    (K○) instances `kSteps` and the pc node `tautStep` under ○, with the
-   successors, demands and facts of v bound once by `shareEq`; a fact is the
+   demands and facts of v bound once by `shareEq`; a fact is the
    same theorem for every state with the same bits).
    The explored states, in the same folder: `Closure` (`Ust`: `Graph`'s
    `ClosureOf` at `step` over `allStates`, applied once as `UstSearch`, seeded
@@ -363,18 +370,24 @@ module name). Folder names never equal a module name.
    `Circuit evPreds Ust r`; its U case unfolds, by induction on the iterate
    where B comes, resp. along the finite scan, with (T4) and (T5)).
 7. **SCC certificates** (`7-SCC/`, m5, P-modules applying `FairGraph`'s
-   theorem to the state graph): `SccExtract` (`certRefutesP`: a certificate
-   refutes P, by `certFold` carrying the record `Removed ws` (the states of
+   theorem to the state graph): `SccExtract` (`certRefutesP C`: a certificate
+   refutes P, and so proves any C that ¬ P implies, by `certFold` carrying
+   the record `Removed ws` (the states of
    `Ust` outside ws, listed as `done`, with one derivation of
-   `□ ¬ beta done`), then `closePC`; each removal refutes its component
-   under that hypothesis and joins it to `done` (`removeBy`), so every
+   `□ ¬ beta done`), then `closePC`; each removal gives a `Removal` (what is
+   known after it, and its step lemmas as `StepNote`s); a removal whose
+   states step only among themselves in the whole state graph
+   (`selfContained`) is refuted outright (`sinkOutright`, `blockOutright`,
+   joined by `removeOutright`), any other under the hypothesis, joined to
+   `done` by `removeBy`, so every
    derivation is used once; its two cases `sinkStep`, a sink, and
    `blockStep`/`blockRef`, a block where every state implies some X and
    ¬ □ X (the record `Missed`): X = A for ¬ □ A, X = ¬ B for A U B by (UEv).
    The fold starts from `Fresh Ust` (nothing removed, `Known ws = Removed ws
-   ⊎ Fresh ws`), and the first removal is refuted outright, with no
-   hypothesis (`firstSink`, `firstBlock`); `certTrace`, off the proof path,
-   lists each removal's states, reason and refutation for `Outline`).
+   ⊎ Fresh ws`), and the first removal is always refuted outright
+   (`firstSink`, `firstBlock`); `certTrace`, off the proof path,
+   lists each removal's states, reason, step lemmas and refutation for
+   `Outline`).
 8. **Decision procedure** (`8-Procedures/`) — `Answer`
    (`Countermodel`, the procedure's own countermodel, kept apart from
    `Statement`'s `LassoCountermodel`; `isProof` with `proofFrom` and `countermodelFrom`:
@@ -383,10 +396,12 @@ module name). Folder names never equal a module name.
    `derivCounts`); `Outline` (off the proof path, for `Pretty`: a
    certificate's derivation cut into sections, the state condition, the
    transition facts (`factNotes`, `StepLemma`'s facts with their `FactKind`), the step
-   lemmas, one per removal (`certTrace`), and the conclusion; it imports
+   lemmas as the removals use them, one refutation per removal
+   (`certTrace`), and the conclusion, each merged by `mergePC` as `decide`'s
+   derivation is; it imports
    `Everything`, so `Everything` does not re-export it);
-   `Decide` (parameterised by the input Q: `provableSCC`, `dne` after `certRefutesP`,
-   and `decide`, Thm 6.1); `Everything` (re-exports
+   `Decide` (parameterised by the input Q: `provableSCC`, `certRefutesP` at
+   Q by `dneTaut`, merged by `mergePC`, and `decide`, Thm 6.1); `Everything` (re-exports
    all of the above unapplied, for importers); `Correct` (imports
    `Everything`; the bridge: on a `Statement` lasso that starts at `pos0` and
    loops back to `loop` (the record `ReadsAs L loop pos0`), `evalAt` is `Statement`'s `⊨` (`evalAt-holds`,

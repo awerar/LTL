@@ -117,7 +117,9 @@ forDemands v = forKinds v (nextDemand v) (boxDemand v) (untilDemand v)
 -- have their bits at v, the demand holds at the next instant.  Each is
 -- (T1)-(T5) at one atom (derived in LTL.5-States.StepLemma), and chi v makes
 -- its premises true, so chi v, the facts and (K○) give the step lemma as one
--- pc node (tautFacts, LTL.5-States.Taut).
+-- pc node (tautFacts, LTL.5-States.Taut).  The premises are those the rule
+-- needs: □ A carries over alone, ¬ □ A while A holds, A U B while B fails,
+-- ¬ (A U B) while A holds.
 
 factOf : Val -> List Formula -> Formula -> Formula
 factOf v pre X = ⇒List (map (litOf v) pre) (○ X)
@@ -125,11 +127,18 @@ factOf v pre X = ⇒List (map (litOf v) pre) (○ X)
 nextFact : Val -> Formula -> Formula
 nextFact v B = factOf v (○ B ∷ []) (nextDemand v B)
 
+boxPremises : Val -> Formula -> List Formula
+boxPremises v A = if holdsIn v (□ A) then (□ A ∷ []) else (□ A ∷ A ∷ [])
+
 boxFact : Val -> Formula -> Formula
-boxFact v A = factOf v (□ A ∷ A ∷ []) (boxDemand v A)
+boxFact v A = factOf v (boxPremises v A) (boxDemand v A)
+
+untilPremises : Val -> Formula × Formula -> List Formula
+untilPremises v (A , B) =
+  if holdsIn v (A U B) then (A U B ∷ B ∷ []) else (A U B ∷ A ∷ [])
 
 untilFact : Val -> Formula × Formula -> Formula
-untilFact v (A , B) = factOf v (A U B ∷ A ∷ B ∷ []) (untilDemand v (A , B))
+untilFact v (A , B) = factOf v (untilPremises v (A , B)) (untilDemand v (A , B))
 
 facts : Val -> List Formula
 facts v = kindwise v (nextFact v) (boxFact v) (untilFact v)

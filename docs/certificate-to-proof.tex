@@ -43,7 +43,8 @@ code is at the end (Section~\ref{sec:code}).
 \section{The situation}
 
 We want $\proves Q$.  We work with $P = \neg Q$ and try to show
-$\proves \neg P$; double negation then gives $\proves Q$.
+$\proves \neg P$; double negation then gives $\proves Q$ (in the same
+closing step).
 
 \paragraph{States.}
 The \emph{atoms} of $P$ are its subformulas of the form $p$, $\Next A$,
@@ -218,6 +219,22 @@ $\proves \Always\neg\beta(D)$:
 and $D$ becomes $C \cup D$.  Each derivation of the invariant is used exactly
 once, by the next step, so the proof grows linearly with the certificate.
 
+\subsection{Components that need no hypothesis}
+
+Often a component's states step only among themselves, in the whole state
+graph, not just in what is left: no edge leads into $D$ at all.  Then the
+step lemma alone gives $\chi(z) \Rightarrow \Next\beta(C)$ for $z \in C$
+(for a sink, $\chi(x) \Rightarrow \Next\bot$), and the arguments above go
+through with no hypothesis: $\proves \neg\beta(C)$ outright.  It is joined
+to the invariant in the same way, with one use of the carried derivation.
+This saves the lines that carry $\Always\neg\beta(D)$ under $\Next$ and
+under (Ind).  The first removal is always of this kind, since nothing has
+been removed yet.
+
+In every case the step lemma is derived for the formula the removal needs,
+$\beta(C)$ or $\neg\beta(D) \Rightarrow \beta(C)$, directly: the step
+tautology ends in that formula, so no second step weakens it.
+
 \section{Closing the proof}
 
 When the certificate ends, $D$ contains all of $\Ust$, and
@@ -230,7 +247,8 @@ $\Ust$, hence in $D$, so the assignment makes $\beta(D)$ true.
 \end{quote}
 So $(\text{state condition}) \Rightarrow \neg\beta(D) \Rightarrow \neg P$ is a
 tautology, the state condition is derivable, and $\proves \neg P$ follows.
-Double negation gives $\proves Q$.
+Since $\neg P = \neg\neg Q$, the same tautology with $Q$ in place of
+$\neg P$ gives $\proves Q$ directly, in that one step.
 
 Only states of $\Ust$ need refuting: a state not reachable from $P$ can never
 occur in a model of $P$, and the closing tautology does not mention it.
@@ -277,10 +295,11 @@ step lemma & \agda{stepLemma} & \agda{5-States/StepLemma} \\
 successors outside $D$ & \agda{stepInto} & \agda{7-SCC/SccExtract} \\
 sink step & \agda{sinkStep} & \agda{7-SCC/SccExtract} \\
 unfair step, choice of $X$ & \agda{blockRef}, \agda{blockStep} & \agda{7-SCC/SccExtract} \\
-growing $D$ & \agda{removeBy} & \agda{7-SCC/SccExtract} \\
+growing $D$ & \agda{removeBy}, \agda{removeOutright} & \agda{7-SCC/SccExtract} \\
+no hypothesis needed & \agda{selfContained}, \agda{blockOutright} & \agda{7-SCC/SccExtract} \\
 (L5) and the closing step & \agda{betaElimPC}, \agda{closePC} & \agda{5-States/CompletePC} \\
 the whole construction & \agda{certRefutesP} & \agda{7-SCC/SccExtract} \\
-$\proves Q$ by double negation & \agda{provableSCC} & \agda{8-Procedures/Decide} \\
+$\proves Q$ in the closing step & \agda{provableSCC} & \agda{8-Procedures/Decide} \\
 \bottomrule
 \end{tabular}
 \end{center}
