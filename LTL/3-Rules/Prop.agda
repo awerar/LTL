@@ -52,6 +52,16 @@ dne = pcScheme (_ ∷ []) (¬ ¬ a ⇒ a) refl
 ¬⊥ : ⊢ ¬ ⊥
 ¬⊥ = pcScheme [] (¬ ⊥) refl
 
+-- A formula that implies both B and ¬ B is refuted.
+refute : ⊢ C ⇒ B -> ⊢ C ⇒ ¬ B -> ⊢ ¬ C
+refute f g =
+  mp (mp (pcScheme (_ ∷ _ ∷ []) ((a ⇒ b) ⇒ (a ⇒ ¬ b) ⇒ ¬ a) refl) f) g
+
+-- A refutation passes back along an implication.
+modusTollens : ⊢ A ⇒ B -> ⊢ ¬ B -> ⊢ ¬ A
+modusTollens f g =
+  mp (mp (pcScheme (_ ∷ _ ∷ []) ((a ⇒ b) ⇒ ¬ b ⇒ ¬ a) refl) f) g
+
 -- Refutations under a hypothesis D.  A formula that, under D, implies a
 -- refuted one is refuted under D.
 refuteUnder : ⊢ D ⇒ A ⇒ B -> ⊢ ¬ B -> ⊢ D ⇒ ¬ A

@@ -39,8 +39,19 @@ data Row : List Formula -> Set where
 -- reading is too.
 
 readingOf : {As : List Formula} -> Row As -> Formula -> Bool
-readingOf {[]}     ∅        X = false
-readingOf {B ∷ Bs} (b ▸ bs) X = if B ≡ᶠ X then b else readingOf bs X
+readingOf ∅               X = false
+readingOf (_▸_ {B} b bs) X = if B ≡ᶠ X then b else readingOf bs X
+
+-- The formulas a row's bits are about, read off its constructors: As
+-- itself (rowAtoms-≡), but found without computing As.
+
+rowAtoms : {As : List Formula} -> Row As -> List Formula
+rowAtoms ∅               = []
+rowAtoms (_▸_ {X} b bs) = X ∷ rowAtoms bs
+
+rowAtoms-≡ : {As : List Formula} (r : Row As) -> rowAtoms r ≡ As
+rowAtoms-≡ ∅               = refl
+rowAtoms-≡ (_▸_ {X} b bs) = cong (λ Xs -> X ∷ Xs) (rowAtoms-≡ bs)
 
 -- The row that a reading ρ gives As, and readingOf gives ρ back on As.
 -- The first B equal to X is X itself, by ≡ᶠ-sound.
@@ -62,8 +73,8 @@ readingOf-rowOf ρ (B ∷ Bs) X (there m) | false = readingOf-rowOf ρ Bs X m
 -- conjunction, so its literals are read off the row, not looked up.
 
 lits : {As : List Formula} -> Row As -> List Formula
-lits {[]}     ∅       = []
-lits {X ∷ As} (b ▸ r) = lit X b ∷ lits r
+lits ∅              = []
+lits (_▸_ {X} b r) = lit X b ∷ lits r
 
 -- All the rows over As, the true-headed ones first: the truth table.
 

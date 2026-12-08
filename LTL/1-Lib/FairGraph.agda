@@ -15,9 +15,10 @@
 --
 -- Design choices:
 --
--- 1. A component is a representative plus a filter (sccOf); the condensation
---    is never built, and "terminal" is a boolean.  A terminal component is
---    the record TerminalIn, whose fields derive the component and its facts.
+-- 1. Components are not computed in general, and the condensation is never
+--    built; "terminal" is a boolean test at a representative.  A terminal
+--    component is what its representative reaches, stored once in the record
+--    TerminalIn, whose fields derive its facts.
 -- 2. fairOrCert is a REMOVING iteration (find a terminal component; unless
 --    it is fair, delete it with its Reason: a sink, or missing a
 --    fairness set), so a finite pool covers termination; findTerminal finds a
@@ -44,7 +45,7 @@ open import LTL.1-Lib.Graph eq G
 -- visited list of a trail, and the pool a search recurses on.
 -- As in LTL.1-Lib.Graph, so is ws wherever a trail, loop, circuit, r ∈ ws or
 -- TerminalIn ws fixes it; it stays explicit where it only occurs under a
--- function (sccOf ws r).
+-- function (IsTerminal ws r).
 
 private variable
   u v w x z   : Node
@@ -53,51 +54,12 @@ private variable
   Pool        : Subset Node
 
 ------------------------------------------------------------------------
--- Components, without component objects: sccOf ws r is the vertices r
--- reaches that reach r back.  A filter of a list, nothing more.
-
-sccOf : Subgraph -> Node -> List Node
-sccOf ws r = filter (λ w -> r ∈ᵛ reachable ws w) (reachable ws r)
-
-sccReach : (ws : Subgraph) (r : Node) -> sccOf ws r ⊆ reachable ws r
-sccReach ws r w m =
-  ∈-filter⁻ (λ z -> r ∈ᵛ reachable ws z) (reachable ws r) m
-
-sccTo : (ws : Subgraph) (r : Node) -> ∀[ w ∈ sccOf ws r ] Reaches ws r w
-sccTo ws r w m = reachTrail ws r (sccReach ws r w m)
-
-sccFrom : (ws : Subgraph) (r : Node) -> ∀[ w ∈ sccOf ws r ] Reaches ws w r
-sccFrom ws r w m =
-  reachTrail ws w
-    (∈ᵛ-sound (reachable ws w) r
-      (filter-prop (λ z -> r ∈ᵛ reachable ws z) (reachable ws r) w m))
-
-sccOf-self : ∀[ r ∈ ws ] r ∈ sccOf ws r
-sccOf-self {ws} r mr =
-  ∈-filter⁺ (λ z -> r ∈ᵛ reachable ws z) (reachable ws r)
-            (reachSeed r mr)
-            (∈ᵛ-complete (reachable ws r) r (reachSeed r mr))
-
-------------------------------------------------------------------------
 -- r's component is terminal when everything r reaches reaches r back, i.e.
 -- the vertices r reaches ARE its component.  It is stated as decideAll's
 -- allTrue gives it, so the search hands it over unchanged.
 
 IsTerminal : Subgraph -> Node -> Set
 IsTerminal ws r = ∀ⁱ[ w ∈ reachable ws r ] r ∈ᵛ reachable ws w ≡ true
-
-terminalScc : (ws : Subgraph) (r : Node)
-       -> IsTerminal ws r -> ∀ⁱ[ w ∈ reachable ws r ] w ∈ sccOf ws r
-terminalScc ws r et m =
-  ∈-filter⁺ (λ z -> r ∈ᵛ reachable ws z) (reachable ws r) m (et m)
-
--- A terminal component is closed under successors inside ws: the refutation
--- needs exactly this of it.
-
-terminalClosed : (ws : Subgraph) (r : Node)
-          -> IsTerminal ws r -> Closed[ G ▷ ws ] (sccOf ws r)
-terminalClosed ws r et {z} mz my e =
-  terminalScc ws r et (reachClosed ws r (sccReach ws r z mz) my e)
 
 -- A sink reaches only itself, so its component is {x}: a trail out of x
 -- would start with an out-edge.
@@ -114,8 +76,8 @@ sinkOnly ws x e m = onTrail (reachTrail ws x m)
 ------------------------------------------------------------------------
 -- A terminal component of ws, as its representative r: found by
 -- findTerminal below, decided by decideTerminal, removed by a certificate
--- step.  The component itself and what the steps use of it are derived
--- from r.
+-- step.  The component is stored; what the steps use of it is derived from
+-- r and the equation that the component is what r reaches.
 
 record TerminalIn (ws : Subgraph) : Set where
   constructor terminalAt
@@ -123,29 +85,36 @@ record TerminalIn (ws : Subgraph) : Set where
     r        : Node
     rIn      : r ∈ ws
     terminal : IsTerminal ws r
+    -- Everything r reaches reaches r back, so the component is what r
+    -- reaches.  It is stored, with that equation, so that the search runs
+    -- once for a component however often a certificate mentions it.
+    component   : List Node
+    componentIs : component ≡ reachable ws r
 
-  component : List Node
-  component = sccOf ws r
+  private
+    toReach : {w : Node} -> w ∈ component -> w ∈ reachable ws r
+    toReach {w} = subst (λ C -> w ∈ C) componentIs
 
   rInComponent : r ∈ component
-  rInComponent = sccOf-self r rIn
+  rInComponent = subst (λ C -> r ∈ C) (sym componentIs) (reachSeed r rIn)
 
   componentIn : component ⊆ ws
-  componentIn y my = reachIn ws r (sccReach ws r y my)
+  componentIn y my = reachIn ws r (toReach my)
 
   componentClosed : Closed[ G ▷ ws ] component
-  componentClosed = terminalClosed ws r terminal
+  componentClosed mu {w} mw e =
+    subst (λ C -> w ∈ C) (sym componentIs) (reachClosed ws r (toReach mu) mw e)
 
   repReaches : ∀[ w ∈ component ] Reaches ws r w
-  repReaches = sccTo ws r
+  repReaches w m = reachTrail ws r (toReach m)
 
   reachesRep : ∀[ w ∈ component ] Reaches ws w r
-  reachesRep = sccFrom ws r
+  reachesRep w m = reachTrail ws w (∈ᵛ-sound (reachable ws w) r (terminal (toReach m)))
 
   -- If r is a sink, its component is r alone.
 
   sinkAlone : Sink ws r -> ∀[ y ∈ component ] y ≡ r
-  sinkAlone e y my = sinkOnly ws r e (sccReach ws r y my)
+  sinkAlone e y my = sinkOnly ws r e (toReach my)
 
 open TerminalIn using (component; rInComponent; componentIn; componentClosed;
                      repReaches; reachesRep; sinkAlone)
@@ -178,7 +147,7 @@ module _ (ws : Subgraph) where
          -> Inside (reachable ws r) Pool -> Finiteᵛ Pool -> TerminalIn ws
   descend r r∈ws avail (everyPick next)
     with decideAll (λ w -> r ∈ᵛ reachable ws w) (reachable ws r)
-  ... | allTrue reachBack = terminalAt r r∈ws reachBack
+  ... | allTrue reachBack = terminalAt r r∈ws reachBack (reachable ws r) refl
   ... | counterexample w w∈reach noReturn =
     descend w (reachIn ws r w∈reach) (reachesLess r w w∈reach noReturn avail)
             (next r (avail r (reachSeed r r∈ws)))
@@ -254,7 +223,7 @@ module _ {ws : Subgraph} {r : Node} where
           inR : x ∈ reachable ws r
           inR = reachClosed ws r (reachSeed r mr) mxw grx
 
-          open Reaches (sccFrom ws r x (terminalScc ws r et inR))
+          open Reaches (reachTrail ws x (∈ᵛ-sound (reachable ws x) r (et inR)))
 
   -- One fairness set added to a circuit: the cycle, then a trail out
   -- to the witness w and one back to r.  The trail out starts at the cycle's
@@ -317,7 +286,7 @@ module _ {ws : Subgraph} {r : Node} where
 ------------------------------------------------------------------------
 -- The negative certificate: a well-founded record of the removal order,
 -- indexed by what is LEFT.  ws is the vertices still under consideration, and
--- every graph notion of a step (outs ws, IsTerminal ws, sccOf ws) is taken in
+-- every graph notion of a step (outs ws, IsTerminal ws, reachable ws) is taken in
 -- the subgraph on ws.  Each step (cRemove) removes a terminal component of it,
 -- with the Reason it may go: its representative is a sink, or it misses a
 -- fairness set.  The components are those of the starting graph, since removing
@@ -351,7 +320,7 @@ record FairIn (fs : List (Subset Node)) (ws : Subgraph) : Set where
 
 decideTerminal : (fs : List (Subset Node)) (t : TerminalIn ws)
               -> FairIn fs ws ⊎ Reason fs t
-decideTerminal {ws} fs t@(terminalAt r mr et) with hasOut ws r in eo
+decideTerminal {ws} fs t@(terminalAt r mr et _ _) with hasOut ws r in eo
 ... | false = inr (sink (¬ᵇ-false (null (outs ws r)) eo))
 ... | true with decideAll (λ g -> any (test g) (component t)) fs
 ...   | allTrue e =

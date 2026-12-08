@@ -154,7 +154,8 @@ module _ (ρ : Formula -> Bool) where
   stepSkel : (v : Val) -> (∀ⁱ[ X ∈ demands v ] evalSkel ρ X ≡ true)
           -> step v skelRow ≡ true
   stepSkel v h =
-    all-intro (holdsIn skelRow) (demands v) λ X m -> trans (demandReads X m) (h m)
+    meetsStep v skelRow
+      (all-intro (holdsIn skelRow) (demands v) λ X m -> trans (demandReads X m) (h m))
     where
       demandReads : ∀[ X ∈ demands v ] holdsIn skelRow X ≡ evalSkel ρ X
       demandReads =
@@ -209,6 +210,11 @@ coverRead ρ Ys Xs Zs cov eY eX =
 -- The two tautologies a covering gives: stepping, where the successors Ys
 -- of a state lie in the refuted Xs or in Zs, and joining, where the
 -- refutations of Xs and Zs refute Ys.
+
+-- Without a refuted list: a list inside Zs implies Zs.
+tautInto : (Ys Zs : List Val) -> Ys ⊆ Zs -> Tautology (beta Ys ⇒ beta Zs)
+tautInto Ys Zs sub ρ =
+  ⇒ᵇ-intro _ _ λ eY -> coverRead ρ Ys [] Zs (λ y m -> inr (sub y m)) eY refl
 
 tautSucc : (Ys Xs Zs : List Val) -> Covers Ys Xs Zs
         -> Tautology (beta Ys ⇒ ¬ beta Xs ⇒ beta Zs)

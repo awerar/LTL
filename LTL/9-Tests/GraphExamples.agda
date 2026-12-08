@@ -70,8 +70,8 @@ term-gA = refl
 term-gB : TerminalIn.r (findTerminal gE gVs {gB} (there here)) ≡ gB
 term-gB = refl
 
-scc-gB : sccOf gE gVs gB ≡ gB ∷ []
-scc-gB = refl
+component-gB : TerminalIn.component (findTerminal gE gVs {gB} (there here)) ≡ gB ∷ []
+component-gB = refl
 
 -- Asking for b is fair: the cycle b -> b meets it.
 
@@ -117,13 +117,14 @@ term-gP = refl
 term-gQ : TerminalIn.r (findTerminal gE2 gVs2 {gQ} (there here)) ≡ gQ
 term-gQ = refl
 
-scc-gQ : map (λ z -> z ∈ᵛ sccOf gE2 gVs2 gQ) gVs2 ≡ false ∷ true ∷ true ∷ []
-scc-gQ = refl
+component-gP : map (λ z -> z ∈ᵛ TerminalIn.component (findTerminal gE2 gVs2 {gP} here)) gVs2
+            ≡ false ∷ true ∷ true ∷ []
+component-gP = refl
 
 -- Once {q,s} is removed, p is a sink, and its component is p alone (sinkOnly).
 
-scc-sinkP : sccOf gE2 (gP ∷ []) gP ≡ gP ∷ []
-scc-sinkP = refl
+component-sinkP : TerminalIn.component (findTerminal gE2 (gP ∷ []) {gP} here) ≡ gP ∷ []
+component-sinkP = refl
 
 -- The lasso the fair branch returns.  findTerminal settles on s, so the stem is
 -- p -> q -> s and the loop is s -> q -> s.  The fairness sets {q} and {s}

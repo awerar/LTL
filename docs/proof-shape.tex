@@ -423,15 +423,17 @@ it computes the list \agda{reachable}\,$W\,v$, and every member comes with a
 trail (\agda{reachTrail}, \agda{closureSeeded}).
 
 \paragraph{Components without component objects.}
-The component of $r$ in $W$ is a filter,
+A node $r$ is \emph{terminal} in $W$ (\agda{IsTerminal}) when everything it
+reaches reaches it back.  Its component is then exactly what it reaches,
 \[
-  \scc_W(r) := \{\,w\in\agda{reachable}\,W\,r \;:\; r\in\agda{reachable}\,W\,w\,\}
-  \qquad(\agda{sccOf}),
+  \scc_W(r) = \agda{reachable}\,W\,r \qquad(r\text{ terminal}),
 \]
-and $r$ is \emph{terminal} (\agda{IsTerminal}) when everything it reaches
-reaches it back.  A terminal component is the record \agda{TerminalIn}\,$W$: a
-representative $r\in W$ and the proof that it is terminal.  The component and
-its properties are derived from $r$: it contains $r$, every member is reached
+and the components of other nodes are never computed.  A terminal component
+is the record \agda{TerminalIn}\,$W$: a representative $r\in W$, the proof
+that it is terminal, and the component, stored with the equation
+\agda{componentIs} that it is \agda{reachable}\,$W\,r$, so that its search
+runs once however often a certificate mentions it.  Its properties are
+derived from $r$: it contains $r$, every member is reached
 from $r$ and reaches $r$ (\agda{repReaches}, \agda{reachesRep}), it is closed
 under successors in $W$ (\agda{componentClosed}), and if $r$ is a sink it is
 $\{r\}$ (\agda{sinkAlone}).  The condensation graph is never built.
@@ -642,8 +644,14 @@ The property carried along the certificate by \agda{certFold} is the record
   \text{ outside } W,\qquad
   \proves\Always\neg\beta_{\mathit{done}} .
 \]
-It holds at the start with $\mathit{done}=[\,]$, since $\beta_{[\,]}=\bot$
-(\agda{noneRemoved}: (Gen) of $\neg\bot$).  Each removal of $C$ refutes $C$
+Before anything is removed there is no such hypothesis to carry: the fold
+starts from \agda{Fresh}\,$\Ust$ (nothing removed), and carries
+$\agda{Known}\,W=\agda{Removed}\,W\uplus\agda{Fresh}\,W$.  The first removal
+is refuted outright (\agda{firstSink}, \agda{firstBlock}): a sink's
+successors all lie in $W=\Ust$ and none is left, so $\chi_x\to\Next\bot$,
+refuted by $\neg\Next\bot$; a block's invariant needs no hypothesis.  Its
+refutation, generalised, is the first $\proves\Always\neg\beta_{\mathit{done}}$.
+Each later removal of $C$ refutes $C$
 \emph{under the hypothesis} $H:=\Always\neg\beta_{\mathit{done}}$, without
 using its derivation, and then joins $C$ to $\mathit{done}$:
 
@@ -728,7 +736,8 @@ $U$, whose $\beta$ it makes true.  $\Sigma$ is discharged by
 This is state completeness relativised to $\Ust$: no state outside $\Ust$
 appears in the derivation.  \agda{certRefutesP} folds the certificate from
 $W=\Ust$ to $W=[\,]$, where $\mathit{done}$ holds all of $\Ust$, reads
-$\neg\beta_{\mathit{done}}$ off its box (Exp) and applies \agda{closePC}; at
+$\neg\beta_{\mathit{done}}$ off its box (Exp) and applies \agda{closePC}
+(an empty $\Ust$, never \agda{Removed}, closes with $\neg\bot$); at
 $P=\neg Q$, \agda{provableSCC} concludes $\proves Q$ by double negation.  This
 branch never mentions a lasso.
 

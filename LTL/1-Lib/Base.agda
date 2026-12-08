@@ -1,6 +1,7 @@
 {-# OPTIONS --safe --without-K --exact-split #-}
 
--- LTL.1-Lib.Base -- Nat, Bool, Empty, Unit and propositional equality.
+-- LTL.1-Lib.Base -- Nat, Bool, Empty, Unit and propositional equality, with
+-- shareEq, which names a value once so that the evaluator computes it once.
 --
 -- No standard library: Nat, Bool and ≡ are Agda's builtins.  They have to be,
 -- since Agda.Builtin.String (used by LTL.Pretty) binds the NATURAL and EQUALITY
@@ -62,3 +63,9 @@ cong₂ f refl refl = refl
 
 subst : (P : A -> Set) {x y : A} -> x ≡ y -> P x -> P y
 subst P refl px = px
+
+-- x bound once, with its equation: f's body names x by a variable, so
+-- however often its terms mention it, x is computed once.  Agda's
+-- evaluator shares a function's arguments, not repeated subterms.
+shareEq : (P : A -> Set) (x : A) -> ((y : A) -> x ≡ y -> P y) -> P x
+shareEq P x f = f x refl

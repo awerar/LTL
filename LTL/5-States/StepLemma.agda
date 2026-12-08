@@ -39,6 +39,23 @@ chiLit : (v : Val) {A : Formula} {b : Bool} -> A ∈ sub P -> holdsIn v A ≡ b
 chiLit v m e = subst (λ c -> ⊢ (chi v) ⇒ (lit _ c)) e (chiProj v m)
 
 ------------------------------------------------------------------------
+-- A fact as printing describes it: what it is about, the fact, and its
+-- derivation.
+
+record FactNote : Set where
+  constructor factNote
+  field
+    kind  : FactKind
+    fact  : Formula
+    proof : ⊢ fact
+
+private
+  -- map over a list, with each member's membership at hand
+  mapIn : {X Y : Set} (xs : List X) -> (∀[ x ∈ xs ] Y) -> List Y
+  mapIn []       f = []
+  mapIn (x ∷ xs) f = f x here ∷ mapIn xs (λ y m -> f y (there m))
+
+------------------------------------------------------------------------
 -- The facts, and the step lemma.
 
 private
@@ -86,14 +103,59 @@ module _ (v : Val) where
   -- tautology under ○ discharge the premises of tautFacts.
 
   stepLemma : ⊢ (chi v) ⇒ ○ (beta (outs allStates v))
-  stepLemma = mpChain (stepPremises v) each (pc (tautFacts v))
+  stepLemma =
+    shareEq (λ os -> ⊢ (chi v) ⇒ ○ (beta os)) (outs allStates v) λ os eos ->
+    shareEq (λ _ -> ⊢ (chi v) ⇒ ○ (beta os)) (demands v) λ ds eds ->
+    shareEq (λ _ -> ⊢ (chi v) ⇒ ○ (beta os)) (facts v) λ fs efs ->
+    stepVia os ds fs eos eds efs
     where
-      each : ∀[ X ∈ stepPremises v ] ⊢ X
-      each X m with ∈-++⁻ (facts v) _ m
-      ... | inl mf =
-        forKinds v (nextFact v) (boxFact v) (untilFact v) (λ Y -> ⊢ Y)
-                 nextFactDerivable boxFactDerivable untilFactDerivable X mf
-      ... | inr mr with ∈-++⁻ (kSteps (demands v) (beta (outs allStates v))) _ mr
-      ...   | inl mk         = kStepsDerivable (demands v) (beta (outs allStates v)) X mk
-      ...   | inr here       = ○Gen (mp (pc (tautStep v)) stateConditionDerivable)
-      ...   | inr (there ())
+      -- The derivation with the successors, demands and facts of v bound
+      -- once (shareEq): the formulas of its nodes mention them by name.
+      premisesVia : List Val -> List Formula -> List Formula -> List Formula
+      premisesVia os ds fs = fs ++ kSteps ds (beta os) ++ (○ (⇒List ds (beta os)) ∷ [])
+
+      -- The equations are not matched on (refl would put the terms back
+      -- for the variables); only the pc side conditions are transported.
+      stepVia : (os : List Val) (ds fs : List Formula)
+             -> outs allStates v ≡ os -> demands v ≡ ds -> facts v ≡ fs
+             -> ⊢ (chi v) ⇒ ○ (beta os)
+      stepVia os ds fs eos eds efs = mpChain (premisesVia os ds fs) each (pc tautV)
+        where
+          tautV : Tautology (⇒List (premisesVia os ds fs) ((chi v) ⇒ ○ (beta os)))
+          tautV =
+            subst (λ f -> Tautology (⇒List (premisesVia os ds f) ((chi v) ⇒ ○ (beta os)))) efs
+              (subst (λ d -> Tautology (⇒List (premisesVia os d (facts v)) ((chi v) ⇒ ○ (beta os)))) eds
+                (subst (λ o -> Tautology (⇒List (premisesVia o (demands v) (facts v)) ((chi v) ⇒ ○ (beta o)))) eos
+                  (tautFacts v)))
+
+          stepV : Tautology (stateCondition ⇒ ⇒List ds (beta os))
+          stepV =
+            subst (λ d -> Tautology (stateCondition ⇒ ⇒List d (beta os))) eds
+              (subst (λ o -> Tautology (stateCondition ⇒ ⇒List (demands v) (beta o))) eos
+                (tautStep v))
+
+          each : ∀[ X ∈ premisesVia os ds fs ] ⊢ X
+          each X m with ∈-++⁻ fs _ m
+          ... | inl mf =
+            forKinds v (nextFact v) (boxFact v) (untilFact v) (λ Y -> ⊢ Y)
+                     nextFactDerivable boxFactDerivable untilFactDerivable X
+                     (subst (λ f -> X ∈ f) (sym efs) mf)
+          ... | inr mr with ∈-++⁻ (kSteps ds (beta os)) _ mr
+          ...   | inl mk         = kStepsDerivable ds (beta os) X mk
+          ...   | inr here       = ○Gen (mp (pc stepV) stateConditionDerivable)
+          ...   | inr (there ())
+
+  ----------------------------------------------------------------------
+  -- The facts of v with what each is about, for printing (off the proof
+  -- path).
+
+  factNotes : List FactNote
+  factNotes =
+    mapIn nexts (λ B m -> factNote (aboutNext B) _ (nextFactDerivable B m))
+    ++ mapIn (demandedBoxes v)
+         (λ A m -> factNote ((if holdsIn v (□ A) then boxHeld else boxFailed) A)
+                            _ (boxFactDerivable A m))
+    ++ mapIn (demandedUntils v)
+         (λ { (A , B) m ->
+                factNote ((if holdsIn v (A U B) then untilHeld else untilFailed) A B)
+                         _ (untilFactDerivable (A , B) m) })

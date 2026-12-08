@@ -12,9 +12,16 @@
 --   renderCM Q c     the lasso countermodel: the variables true at each time
 --                    point of the prefix and of the loop.
 --
---   prove Q          renders decide Q, naming the characteristic formula of
---                    each state the proof mentions χᵢ.
+--   prove Q          renders decide Q.  A proof is laid out in the parts of
+--                    LTL.8-Procedures.Outline under headings, after a plan
+--                    of the certificate's removals; transition facts with
+--                    longer derivations are lemmas, derived in an appendix.
+--   proveFlat Q      the same derivation as one list, in derivation order.
 --   proveLines Q     prove Q as one String per line.
+--
+-- Both name the characteristic formula of each state χᵢ and each set of
+-- states (a disjunction of them) βⱼ, and print an axiom instance that one
+-- line cites inside that line, as  PC 4, K○, Exp .
 --   proveTree n Q    the tree view of decide Q.
 --
 -- Formulas are printed with the fixities of LTL.2-Syntax.Formula and minimal
@@ -31,13 +38,11 @@
 module LTL.Pretty where
 
 open import LTL.8-Procedures.Everything public
+open import LTL.8-Procedures.Outline
 open import Agda.Builtin.String public using (String)
 open import Agda.Builtin.String
   using (primStringAppend; primShowNat; primStringToList; primStringFromList)
 open import Agda.Builtin.Char using (primCharToNat; primNatToChar)
--- Line numbers are compared by the builtin test, which takes one step,
--- where ≡ⁿ walks the numbers down.
-open import Agda.Builtin.Nat using () renaming (_==_ to _==ⁿ_)
 
 ------------------------------------------------------------------------
 -- Strings and numbers
@@ -131,58 +136,142 @@ orS c a b = paren c 21 (a <> " ∨ " <> b)
 untilS : Nat -> String -> String -> String
 untilS c a b = paren c 25 (a <> " U " <> b)
 
+-- The signs of a conjunction's conjuncts, along its right spine: two
+-- characteristic formulas of different states differ in one, so comparing
+-- them first leaves at most one full comparison (≡ᶠ) per lookup.
+negated : Formula -> Bool
+negated (var n) = false
+negated ⊤       = false
+negated ⊥       = false
+negated (¬ A)   = true
+negated (A ⇒ B) = false
+negated (A ∧ B) = false
+negated (A ∨ B) = false
+negated (○ A)   = false
+negated (□ A)   = false
+negated (A U B) = false
+
+signs : Formula -> List Bool
+signs (A ∧ B) = negated A ∷ signs B
+signs (var n) = negated (var n) ∷ []
+signs ⊤       = negated ⊤ ∷ []
+signs ⊥       = negated ⊥ ∷ []
+signs (¬ A)   = negated (¬ A) ∷ []
+signs (A ⇒ B) = negated (A ⇒ B) ∷ []
+signs (A ∨ B) = negated (A ∨ B) ∷ []
+signs (○ A)   = negated (○ A) ∷ []
+signs (□ A)   = negated (□ A) ∷ []
+signs (A U B) = negated (A U B) ∷ []
+
+sameBits : List Bool -> List Bool -> Bool
+sameBits []       []       = true
+sameBits []       (c ∷ cs) = false
+sameBits (b ∷ bs) []       = false
+sameBits (b ∷ bs) (c ∷ cs) = (b ⇔ᵇ c) ∧ᵇ sameBits bs cs
+
 -- The 1-based position of A among the formulas Xs, or 0 if it is not one.
 position : Formula -> Nat -> List Formula -> Nat
-position A i []       = zero
-position A i (X ∷ Xs) = if A ≡ᶠ X then i else position A (suc i) Xs
+position A i Xs = positionSigned (signs A) i Xs
+  where
+    positionSigned : List Bool -> Nat -> List Formula -> Nat
+    positionSigned sA i []       = zero
+    positionSigned sA i (X ∷ Xs) =
+      if sameBits sA (signs X) ∧ᵇ (A ≡ᶠ X) then i else positionSigned sA (suc i) Xs
 
--- The printer, with the formulas ns printed by name: the i-th as χᵢ.  Only
--- a conjunction is looked up, so a formula with one literal keeps its text.
+-- A name a printed formula may get: χᵢ for a state's characteristic
+-- formula, βⱼ for a disjunction of them, that is a set of states.
+data NameRef : Set where
+  noName   : NameRef
+  chiName  : Nat -> NameRef
+  betaName : Nat -> NameRef
 
-module Named (ns : List Formula) where
+-- The printer, with the conjunctions ns printed by name, the i-th as χᵢ, and
+-- the disjunctions bs, the j-th as βⱼ.  A characteristic formula with one
+-- literal is no conjunction, so it keeps its text.
 
-  nameIndex : Formula -> Nat
-  nameIndex (var n) = zero
-  nameIndex ⊤       = zero
-  nameIndex ⊥       = zero
-  nameIndex (¬ A)   = zero
-  nameIndex (A ⇒ B) = zero
-  nameIndex (A ∧ B) = position (A ∧ B) 1 ns
-  nameIndex (A ∨ B) = zero
-  nameIndex (○ A)   = zero
-  nameIndex (□ A)   = zero
-  nameIndex (A U B) = zero
+module Named (ns bs : List Formula) where
 
-  -- The named formulas A mentions, left to right, added to acc unless there.
+  refOf : (Nat -> NameRef) -> Nat -> NameRef
+  refOf k zero    = noName
+  refOf k (suc i) = k (suc i)
 
+  nameOf : Formula -> NameRef
+  nameOf (var n) = noName
+  nameOf ⊤       = noName
+  nameOf ⊥       = noName
+  nameOf (¬ A)   = noName
+  nameOf (A ⇒ B) = noName
+  nameOf (A ∧ B) = refOf chiName (position (A ∧ B) 1 ns)
+  nameOf (A ∨ B) = refOf betaName (position (A ∨ B) 1 bs)
+  nameOf (○ A)   = noName
+  nameOf (□ A)   = noName
+  nameOf (A U B) = noName
+
+  isChiRef : NameRef -> Bool
+  isChiRef noName       = false
+  isChiRef (chiName i)  = true
+  isChiRef (betaName j) = false
+
+  isChi : Formula -> Bool
+  isChi A = isChiRef (nameOf A)
+
+  -- A disjunction of named χ's, all the way down its right spine.
+  chiChain : Formula -> Bool
+  chiChain (var n) = false
+  chiChain ⊤       = false
+  chiChain ⊥       = false
+  chiChain (¬ A)   = false
+  chiChain (A ⇒ B) = false
+  chiChain (A ∧ B) = isChi (A ∧ B)
+  chiChain (A ∨ B) = isChi A ∧ᵇ chiChain B
+  chiChain (○ A)   = false
+  chiChain (□ A)   = false
+  chiChain (A U B) = false
+
+  addNew : Formula -> List Formula -> List Formula
+  addNew A acc = if any (A ≡ᶠ_) acc then acc else acc ++ A ∷ []
+
+  -- The named χ's A mentions, left to right, added to acc unless there.
   mutual
-    namesIn : Formula -> List Formula -> List Formula
-    namesIn A acc = namesAt A (nameIndex A) acc
+    chisIn : Formula -> List Formula -> List Formula
+    chisIn A acc = if isChi A then addNew A acc else chisBelow A acc
 
-    namesAt : Formula -> Nat -> List Formula -> List Formula
-    namesAt A zero    acc = namesBelow A acc
-    namesAt A (suc i) acc = if any (A ≡ᶠ_) acc then acc else acc ++ A ∷ []
+    chisBelow : Formula -> List Formula -> List Formula
+    chisBelow (var n) acc = acc
+    chisBelow ⊤       acc = acc
+    chisBelow ⊥       acc = acc
+    chisBelow (¬ A)   acc = chisIn A acc
+    chisBelow (A ⇒ B) acc = chisIn B (chisIn A acc)
+    chisBelow (A ∧ B) acc = chisIn B (chisIn A acc)
+    chisBelow (A ∨ B) acc = chisIn B (chisIn A acc)
+    chisBelow (○ A)   acc = chisIn A acc
+    chisBelow (□ A)   acc = chisIn A acc
+    chisBelow (A U B) acc = chisIn B (chisIn A acc)
 
-    namesBelow : Formula -> List Formula -> List Formula
-    namesBelow (var n) acc = acc
-    namesBelow ⊤       acc = acc
-    namesBelow ⊥       acc = acc
-    namesBelow (¬ A)   acc = namesIn A acc
-    namesBelow (A ⇒ B) acc = namesIn B (namesIn A acc)
-    namesBelow (A ∧ B) acc = namesIn B (namesIn A acc)
-    namesBelow (A ∨ B) acc = namesIn B (namesIn A acc)
-    namesBelow (○ A)   acc = namesIn A acc
-    namesBelow (□ A)   acc = namesIn A acc
-    namesBelow (A U B) acc = namesIn B (namesIn A acc)
+  -- The disjunctions of χ's A mentions, each taken whole.
+  mutual
+    betasIn : Formula -> List Formula -> List Formula
+    betasIn (var n) acc = acc
+    betasIn ⊤       acc = acc
+    betasIn ⊥       acc = acc
+    betasIn (¬ A)   acc = betasIn A acc
+    betasIn (A ⇒ B) acc = betasIn B (betasIn A acc)
+    betasIn (A ∧ B) acc = betasIn B (betasIn A acc)
+    betasIn (A ∨ B) acc =
+      if chiChain (A ∨ B) then addNew (A ∨ B) acc else betasIn B (betasIn A acc)
+    betasIn (○ A)   acc = betasIn A acc
+    betasIn (□ A)   acc = betasIn A acc
+    betasIn (A U B) acc = betasIn B (betasIn A acc)
 
   mutual
     fm : Nat -> Formula -> String
-    fm c A = fmAt c A (nameIndex A)
+    fm c A = fmAt c A (nameOf A)
 
     -- A named formula is printed as its name; anything else by its shape.
-    fmAt : Nat -> Formula -> Nat -> String
-    fmAt c A zero    = fmShape c A
-    fmAt c A (suc i) = "χ" <> subscript (suc i)
+    fmAt : Nat -> Formula -> NameRef -> String
+    fmAt c A noName       = fmShape c A
+    fmAt c A (chiName i)  = "χ" <> subscript i
+    fmAt c A (betaName j) = "β" <> subscript j
 
     fmShape : Nat -> Formula -> String
     fmShape c (var n) = showVar n
@@ -248,11 +337,12 @@ module Named (ns : List Formula) where
     fmAnd c A@(_ U _) B         = andS c (fm 23 A) (fm 22 B)
 
 showFormula : Formula -> String
-showFormula = Named.fm [] 0
+showFormula = Named.fm [] [] 0
 
--- The formula with the formulas ns printed by name.
-showFormulaNamed : List Formula -> Formula -> String
-showFormulaNamed ns = Named.fm ns 0
+-- The formula with the conjunctions ns and the disjunctions bs printed by
+-- name.
+showFormulaNamed : List Formula -> List Formula -> Formula -> String
+showFormulaNamed ns bs = Named.fm ns bs 0
 
 -- the abbreviations unfolded
 fmRaw : Nat -> Formula -> String
@@ -282,22 +372,38 @@ showFormulaRaw = fmRaw 0
 -- the tautology and the partial applications are not printed.
 
 data Justification : Set where
-  byAx  : String -> Justification
-  byMP  : Nat -> Nat -> Justification
-  byGen : Nat -> Justification
-  byPC  : List Nat -> Justification
+  byAx    : String -> Justification
+  byMP    : Nat -> Nat -> Justification
+  byGen   : Nat -> Justification
+  byPC    : List Nat -> Justification
+  byLemma : {A : Formula} -> ⊢ A -> Justification  -- derived in the appendix
+
+-- What a line is, printed on its right: words and formulas in turn, as
+-- "¬ □ p carries over while p holds" or "from χ₁"; empty for no note.
+data Piece : Set where
+  txt : String -> Piece
+  fml : Formula -> Piece
+
+Note : Set
+Note = List Piece
+
+noNote : Note
+noNote = []
 
 record ProofLine : Set where
   constructor proofLine
   field
     formula : Formula
     justif  : Justification
+    part    : Nat               -- the part of the proof it was laid out in
+    note    : Note
 
 record ProofState : Set where
   constructor proofState
   field
-    count : Nat              -- the number of lines so far
-    lines : List ProofLine   -- the lines, newest first
+    count   : Nat              -- the number of lines so far
+    lines   : List ProofLine   -- the lines, newest first
+    current : Nat              -- the part being laid out
 
 data Found : Set where
   notFound : Found
@@ -305,20 +411,21 @@ data Found : Set where
 
 -- the line proving A, searching lines n, n-1, ..., 1
 findLine : Formula -> Nat -> List ProofLine -> Found
-findLine A zero    ls                   = notFound
-findLine A (suc n) []                   = notFound
-findLine A (suc n) (proofLine B j ∷ ls) =
+findLine A zero    ls                       = notFound
+findLine A (suc n) []                       = notFound
+findLine A (suc n) (proofLine B j p t ∷ ls) =
   if A ≡ᶠ B then foundAt (suc n) else findLine A n ls
 
-pushFound : Formula -> Justification -> Nat -> List ProofLine -> Found -> ProofState × Nat
-pushFound A j n ls (foundAt i) = proofState n ls , i
-pushFound A j n ls notFound    = proofState (suc n) (proofLine A j ∷ ls) , suc n
+pushFound : Formula -> Justification -> Nat -> List ProofLine -> Nat -> Found
+         -> ProofState × Nat
+pushFound A j n ls p (foundAt i) = proofState n ls p , i
+pushFound A j n ls p notFound    = proofState (suc n) (proofLine A j p noNote ∷ ls) p , suc n
 
 -- Add A as a new line, unless an earlier line already proves it; either way
 -- return the number of the line that proves A.
 
 push : Formula -> Justification -> ProofState -> ProofState × Nat
-push A j (proofState n ls) = pushFound A j n ls (findLine A n ls)
+push A j (proofState n ls p) = pushFound A j n ls p (findLine A n ls)
 
 axName : {A : Formula} -> ⊢ A -> String
 axName k□       = "K□"
@@ -368,7 +475,7 @@ linPCEnd B is (s , j) = push B (byPC (is ++ j ∷ [])) s
 
 mutual
   linearise : {A : Formula} -> ⊢ A -> ProofState -> ProofState × Nat
-  linearise {A} d (proofState n ls) = linFound d (proofState n ls) (findLine A n ls)
+  linearise {A} d (proofState n ls p) = linFound d (proofState n ls p) (findLine A n ls)
 
   linFound : {A : Formula} -> ⊢ A -> ProofState -> Found -> ProofState × Nat
   linFound d s (foundAt i) = s , i
@@ -416,20 +523,23 @@ mutual
        -> ProofState × Nat
   linMP B (s , i) e = linMP2 B i (linearise e s)
 
-justifStr : Justification -> String
-justifStr (byAx s)   = s
-justifStr (byMP i j) = "MP " <> showNat i <> ", " <> showNat j
-justifStr (byGen i)  = "Gen " <> showNat i
-justifStr (byPC [])  = "PC"
-justifStr (byPC (i ∷ is)) = "PC " <> commaSep (map showNat (i ∷ is))
+justifText : (Nat -> String) -> String -> Justification -> String
+justifText c l (byAx s)       = s
+justifText c l (byMP i j)     = "MP " <> c i <> ", " <> c j
+justifText c l (byGen i)      = "Gen " <> c i
+justifText c l (byPC [])      = "PC"
+justifText c l (byPC (i ∷ is)) = "PC " <> commaSep (map c (i ∷ is))
+justifText c l (byLemma d)    = "see " <> l
 
--- one printed line of a proof; printedRev lists them oldest first
+-- one printed line of a proof
 record Printed : Set where
   constructor printed
   field
     number  : String
     justif  : String
     formula : String
+    note    : String
+    part    : Nat
 
 -- Only the lines the conclusion rests on are printed: walking from the
 -- newest line down, a line is kept when a kept line cites it, starting from
@@ -438,10 +548,11 @@ record Printed : Set where
 -- proved after the conclusion, goes.  The kept lines are numbered afresh.
 
 cites : Justification -> List Nat
-cites (byAx _)   = []
-cites (byMP i j) = i ∷ j ∷ []
-cites (byGen i)  = i ∷ []
-cites (byPC is)  = is
+cites (byAx _)    = []
+cites (byMP i j)  = i ∷ j ∷ []
+cites (byGen i)   = i ∷ []
+cites (byPC is)   = is
+cites (byLemma _) = []
 
 -- The kept lines with their old numbers, oldest first: n is the number of
 -- the newest line still to look at.
@@ -450,82 +561,341 @@ keptLines : Nat -> List ProofLine -> List Nat -> List (Nat × ProofLine)
 keptLines zero    ls       need acc = acc
 keptLines (suc n) []       need acc = acc
 keptLines (suc n) (l ∷ ls) need acc =
-  if any (suc n ==ⁿ_) need
+  if any (suc n ≡ⁿ_) need
      then keptLines n ls (cites (ProofLine.justif l) ++ need) ((suc n , l) ∷ acc)
      else keptLines n ls need acc
 
--- The new number of the line numbered old, counting the kept lines from k.
+-- The new number of the line numbered old, counting the lines from k.
 newNumber : Nat -> Nat -> List (Nat × ProofLine) -> Nat
 newNumber old k []              = zero
-newNumber old k ((o , _) ∷ ols) = if old ==ⁿ o then k else newNumber old (suc k) ols
+newNumber old k ((o , _) ∷ ols) = if old ≡ⁿ o then k else newNumber old (suc k) ols
 
-renumber : List (Nat × ProofLine) -> Justification -> Justification
-renumber kept (byAx s)   = byAx s
-renumber kept (byMP i j) = byMP (newNumber i 1 kept) (newNumber j 1 kept)
-renumber kept (byGen i)  = byGen (newNumber i 1 kept)
-renumber kept (byPC is)  = byPC (map (λ i -> newNumber i 1 kept) is)
+-- An axiom instance that one MP or PC line cites, and nothing else, is not
+-- printed on a line of its own: the citing line names the axiom instead,
+-- as in  PC 7, 15, K○, Exp .
 
-printedKept : List Formula -> List (Nat × ProofLine) -> Nat -> List (Nat × ProofLine)
-           -> List Printed
-printedKept ns kept k []                          = []
-printedKept ns kept k ((_ , proofLine A j) ∷ ols) =
-  printed (showNat k) (justifStr (renumber kept j)) (showFormulaNamed ns A)
-  ∷ printedKept ns kept (suc k) ols
+timesCited : Nat -> List (Nat × ProofLine) -> Nat
+timesCited i []              = zero
+timesCited i ((_ , l) ∷ ols) =
+  length (filter (i ≡ⁿ_) (cites (ProofLine.justif l))) + timesCited i ols
+
+isGenOf : Nat -> Justification -> Bool
+isGenOf i (byAx _)    = false
+isGenOf i (byMP _ _)  = false
+isGenOf i (byGen k)   = i ≡ⁿ k
+isGenOf i (byPC _)    = false
+isGenOf i (byLemma _) = false
+
+genCites : Nat -> List (Nat × ProofLine) -> Bool
+genCites i []              = false
+genCites i ((_ , l) ∷ ols) = isGenOf i (ProofLine.justif l) ∨ᵇ genCites i ols
+
+foldOne : List (Nat × ProofLine) -> Nat -> Justification -> List (Nat × String)
+foldOne kept o (byAx a) =
+  if (timesCited o kept ≡ⁿ 1) ∧ᵇ ¬ᵇ genCites o kept then (o , a) ∷ [] else []
+foldOne kept o (byMP _ _)  = []
+foldOne kept o (byGen _)   = []
+foldOne kept o (byPC _)    = []
+foldOne kept o (byLemma _) = []
+
+-- The folded axiom lines: old number and axiom name.
+foldedAxioms : List (Nat × ProofLine) -> List (Nat × String)
+foldedAxioms kept = concatMap (λ q -> foldOne kept (fst q) (ProofLine.justif (snd q))) kept
+
+isFolded : List (Nat × String) -> Nat -> Bool
+isFolded fs o = any (λ q -> o ≡ⁿ fst q) fs
+
+foldedName : Nat -> List (Nat × String) -> String -> String
+foldedName old []             other = other
+foldedName old ((o , a) ∷ fs) other = if old ≡ⁿ o then a else foldedName old fs other
+
+-- How a line is cited: by its new number among the shown lines, or, folded,
+-- by its axiom.
+citeOf : List (Nat × String) -> List (Nat × ProofLine) -> Nat -> String
+citeOf fs shown o = foldedName o fs (showNat (newNumber o 1 shown))
+
+isLemma : Justification -> Bool
+isLemma (byAx _)    = false
+isLemma (byMP _ _)  = false
+isLemma (byGen _)   = false
+isLemma (byPC _)    = false
+isLemma (byLemma _) = true
+
+-- The names a proof uses: the members of cands its lines mention (χ), and
+-- the disjunctions of those (β), each in order of first mention.
+usedChis : List Formula -> List (Nat × ProofLine) -> List Formula -> List Formula
+usedChis cands []                          acc = acc
+usedChis cands ((_ , proofLine A _ _ _) ∷ ols) acc =
+  usedChis cands ols (Named.chisIn cands [] A acc)
+
+usedBetas : List Formula -> List (Nat × ProofLine) -> List Formula -> List Formula
+usedBetas cands []                          acc = acc
+usedBetas cands ((_ , proofLine A _ _ _) ∷ ols) acc =
+  usedBetas cands ols (Named.betasIn cands [] A acc)
+
+addAll : List Formula -> List Formula -> List Formula
+addAll []       acc = acc
+addAll (X ∷ Xs) acc = addAll Xs (Named.addNew [] [] X acc)
+
+pieceText : List Formula -> List Formula -> Piece -> String
+pieceText ns bs (txt s) = s
+pieceText ns bs (fml A) = showFormulaNamed ns bs A
+
+noteText : List Formula -> List Formula -> Note -> String
+noteText ns bs []       = ""
+noteText ns bs (x ∷ xs) = pieceText ns bs x <> noteText ns bs xs
+
+-- The shown lines as printed: number, justification (a lemma line names its
+-- appendix entry, A1, A2, ...), formula and note.
+printedOf : List Formula -> List Formula -> (Nat -> String) -> List (Nat × ProofLine)
+         -> Nat -> List (Nat × ProofLine) -> List Printed
+printedOf ns bs c lemmas k []                              = []
+printedOf ns bs c lemmas k ((o , proofLine A j p t) ∷ ols) =
+  printed (showNat k) (justifText c ("A" <> showNat (newNumber o 1 lemmas)) j)
+          (showFormulaNamed ns bs A) (noteText ns bs t) p
+  ∷ printedOf ns bs c lemmas (suc k) ols
 
 justWidth : List Printed -> Nat
-justWidth []                   = zero
-justWidth (printed _ j _ ∷ rs) = strLen j ⊔ justWidth rs
+justWidth []                         = zero
+justWidth (printed _ j _ _ _ ∷ rs) = strLen j ⊔ justWidth rs
 
-printedLines : Nat -> Nat -> List Printed -> List String
-printedLines nw jw []                   = []
-printedLines nw jw (printed k j f ∷ rs) =
-  (padL nw k <> "  " <> padR jw j <> "  " <> f) ∷ printedLines nw jw rs
+lineText : Nat -> Nat -> Printed -> String
+lineText nw jw (printed k j f n p) =
+  padL nw k <> "  " <> padR jw j <> "  " <> f
+  <> (if strLen n ≡ⁿ 0 then "" else ("    -- " <> n))
 
--- The names, one line each:  χᵢ := the i-th formula.
+headLines : String -> List String
+headLines h = if strLen h ≡ⁿ 0 then [] else ("" ∷ h ∷ [])
+
+-- The lines, with the heading of each part where the part changes.
+linesWithHeads : (Nat -> String) -> Nat -> Nat -> Nat -> List Printed -> List String
+linesWithHeads hd prev nw jw []       = []
+linesWithHeads hd prev nw jw (r ∷ rs) =
+  (if Printed.part r ≡ⁿ prev then [] else headLines (hd (Printed.part r)))
+  ++ lineText nw jw r ∷ linesWithHeads hd (Printed.part r) nw jw rs
+
 nameLines : Nat -> List Formula -> List String
 nameLines i []       = []
 nameLines i (X ∷ Xs) = ("  χ" <> subscript i <> " := " <> showFormula X) ∷ nameLines (suc i) Xs
 
-namesBlock : List Formula -> List String
-namesBlock []       = []
-namesBlock (X ∷ Xs) =
-  "where each χᵢ is the characteristic formula of a state:" ∷ nameLines 1 (X ∷ Xs) ++ "" ∷ []
+betaLines : List Formula -> Nat -> List Formula -> List String
+betaLines chis j []       = []
+betaLines chis j (B ∷ Bs) =
+  ("  β" <> subscript j <> " := " <> showFormulaNamed chis [] B) ∷ betaLines chis (suc j) Bs
 
--- The formulas of ns the kept lines mention, in order of first mention.
-usedNames : List Formula -> List (Nat × ProofLine) -> List Formula -> List Formula
-usedNames ns []                          acc = acc
-usedNames ns ((_ , proofLine A _) ∷ ols) acc = usedNames ns ols (Named.namesIn ns A acc)
+namesBlock : List Formula -> List Formula -> List String
+namesBlock []       bs       = []
+namesBlock (X ∷ Xs) []       =
+  "where each χᵢ is the characteristic formula of a state:"
+  ∷ nameLines 1 (X ∷ Xs) ++ "" ∷ []
+namesBlock (X ∷ Xs) (B ∷ Bs) =
+  "where each χᵢ is the characteristic formula of a state, and each βⱼ a set of them:"
+  ∷ nameLines 1 (X ∷ Xs) ++ betaLines (X ∷ Xs) 1 (B ∷ Bs) ++ "" ∷ []
 
--- The proof: the kept lines, and a name for each formula of ns they
--- mention, numbered by first mention.
-stateLines : List Formula -> Formula -> ProofState × Nat -> List String
-stateLines ns A (proofState n ls , root) =
-  ("⊢ " <> showFormula A) ∷ "" ∷
-  namesBlock used ++ printedLines (strLen (showNat (length kept))) justCol table
+-- The lines of a laid-out proof that the line root rests on, folded,
+-- renumbered and printed with the names ns and bs, under the headings hd.
+record Body : Set where
+  constructor body
+  field
+    shown  : List (Nat × ProofLine)
+    folded : List (Nat × String)
+
+-- Values used more than once are passed as arguments, which Agda's
+-- evaluator shares, rather than bound in a where block, which it recomputes
+-- at every use.
+bodyWith : List (Nat × ProofLine) -> List (Nat × String) -> Body
+bodyWith kept fs = body (filter (λ q -> ¬ᵇ isFolded fs (fst q)) kept) fs
+
+bodyFrom : List (Nat × ProofLine) -> Body
+bodyFrom kept = bodyWith kept (foldedAxioms kept)
+
+bodyOf : ProofState × Nat -> Body
+bodyOf (proofState n ls p , root) = bodyFrom (keptLines n ls (root ∷ []) [])
+
+-- The justification column is as wide as its widest entry, at most 14.
+capped : Nat -> Nat
+capped w = if w ≤ⁿ 14 then w else 14
+
+tableLines : (Nat -> String) -> Nat -> List Printed -> List String
+tableLines hd nw table = linesWithHeads hd 0 nw (capped (justWidth table)) table
+
+bodyLines : List Formula -> List Formula -> (Nat -> String) -> Body -> List String
+bodyLines ns bs hd (body shown fs) =
+  tableLines hd (strLen (showNat (length shown)))
+    (printedOf ns bs (citeOf fs shown)
+       (filter (λ q -> isLemma (ProofLine.justif (snd q))) shown) 1 shown)
+
+-- The appendix: each lemma line's derivation, laid out on its own.
+appendixLines : List Formula -> List Formula -> Nat -> List (Nat × ProofLine) -> List String
+appendixLines ns bs k []                                  = []
+appendixLines ns bs k ((o , proofLine A (byLemma d) p t) ∷ ols) =
+  ("" ∷ ("A" <> showNat k <> ". " <> noteText ns bs t) ∷ [])
+  ++ bodyLines ns bs (λ _ -> "") (bodyOf (linearise d (proofState zero [] zero)))
+  ++ appendixLines ns bs (suc k) ols
+appendixLines ns bs k ((o , proofLine A (byAx _) p t) ∷ ols)   = appendixLines ns bs k ols
+appendixLines ns bs k ((o , proofLine A (byMP _ _) p t) ∷ ols) = appendixLines ns bs k ols
+appendixLines ns bs k ((o , proofLine A (byGen _) p t) ∷ ols)  = appendixLines ns bs k ols
+appendixLines ns bs k ((o , proofLine A (byPC _) p t) ∷ ols)   = appendixLines ns bs k ols
+
+-- Why the appendix is there, printed at its head.
+appendixIntro : List String
+appendixIntro =
+  "Some transition facts say something simple but take many lines to derive,"
+  ∷ "and their derivations have nothing to do with the states or the"
+  ∷ "certificate.  So that they do not interrupt the argument, the proof above"
+  ∷ "states each on one line, citing it as \"see A1\", \"see A2\", ..., and each"
+  ∷ "is derived here in full, numbered on its own."
+  ∷ []
+
+-- A whole printed proof of A: the names, a plan, the body under its
+-- headings, and the appendix.  cands are the formulas that may be named χ,
+-- named in order of first mention in the body, then those of extra, which
+-- the plan mentions; plan and hd are given the names.
+proofText : List Formula -> List Formula
+         -> (List Formula -> List Formula -> List String)
+         -> (List Formula -> List Formula -> Nat -> String)
+         -> Formula -> ProofState × Nat -> List String
+proofText cands extra plan hd A laid = withBody (bodyOf laid)
   where
-    kept : List (Nat × ProofLine)
-    kept = keptLines n ls (root ∷ []) []
+    withNames : Body -> List Formula -> List Formula -> List String
+    withNames b chis bs =
+      ("⊢ " <> showFormula A) ∷ "" ∷ namesBlock chis bs ++ plan chis bs
+      ++ bodyLines chis bs (hd chis bs) b
+      ++ appendix (filter (λ q -> isLemma (ProofLine.justif (snd q))) (Body.shown b))
+      where
+        appendix : List (Nat × ProofLine) -> List String
+        appendix []       = []
+        appendix (l ∷ ls) =
+          "" ∷ "Appendix: lemmas" ∷ appendixIntro ++ appendixLines chis bs 1 (l ∷ ls)
 
-    used : List Formula
-    used = usedNames ns kept []
+    withBody : Body -> List String
+    withBody b = withNames b (addAll extra (usedChis cands (Body.shown b) []))
+                             (usedBetas cands (Body.shown b) [])
 
-    table : List Printed
-    table = printedKept used kept 1 kept
-
-    -- The justification column, at most 14 wide: a PC line citing many
-    -- lines pushes its own formula right instead of every line's.
-    justCol : Nat
-    justCol = if justWidth table ≤ⁿ 14 then justWidth table else 14
-
--- The proof, with the formulas ns printed by name.
-proofLinesNamed : {A : Formula} -> List Formula -> ⊢ A -> List String
-proofLinesNamed {A} ns d = stateLines ns A (linearise d (proofState zero []))
+-- The flat print: the derivation in its own order, one part, no headings.
+flatLines : List Formula -> {A : Formula} -> ⊢ A -> List String
+flatLines cands {A} d =
+  proofText cands [] (λ _ _ -> []) (λ _ _ _ -> "") A (linearise d (proofState zero [] zero))
 
 proofLines : {A : Formula} -> ⊢ A -> List String
-proofLines d = proofLinesNamed [] d
+proofLines d = flatLines [] d
 
 renderDeriv : {A : Formula} -> ⊢ A -> String
 renderDeriv d = unlines (proofLines d)
+
+------------------------------------------------------------------------
+-- The organised print: the parts of an outline (LTL.8-Procedures.Outline)
+-- in order, each under its heading.  A transition fact with a derivation of
+-- more than a dozen nodes is a lemma: one line here, derived in the appendix.
+
+setPart : Nat -> ProofState -> ProofState
+setPart k (proofState n ls p) = proofState n ls k
+
+keepNote : Note -> Note -> Note
+keepNote []       t = t
+keepNote (x ∷ xs) t = x ∷ xs
+
+-- Give line i the note t, unless it has one.
+noteLine : Nat -> Note -> Nat -> List ProofLine -> List ProofLine
+noteLine i t zero    ls                         = ls
+noteLine i t (suc n) []                         = []
+noteLine i t (suc n) (proofLine A j p o ∷ ls) =
+  if i ≡ⁿ suc n then (proofLine A j p (keepNote o t) ∷ ls)
+                 else (proofLine A j p o ∷ noteLine i t n ls)
+
+withNote : Note -> ProofState × Nat -> ProofState
+withNote t (proofState n ls p , i) = proofState n (noteLine i t n ls) p
+
+layOut : Bool -> Note -> {A : Formula} -> ⊢ A -> ProofState -> ProofState
+layOut true  t {A} d s = withNote t (push A (byLemma d) s)
+layOut false t     d s = withNote t (linearise d s)
+
+-- What a transition fact at an atom says, in words.
+factWords : FactKind -> Note
+factWords (aboutNext B)     = txt "what " ∷ fml (○ B) ∷ txt " says of the next state" ∷ []
+factWords (boxHeld A)       = fml (□ A) ∷ txt " carries over to the next state" ∷ []
+factWords (boxFailed A)     =
+  fml (¬ □ A) ∷ txt " carries over while " ∷ fml A ∷ txt " holds" ∷ []
+factWords (untilHeld A B)   =
+  fml (A U B) ∷ txt " carries over while " ∷ fml B ∷ txt " fails" ∷ []
+factWords (untilFailed A B) =
+  fml (¬ (A U B)) ∷ txt " carries over while " ∷ fml A ∷ txt " holds" ∷ []
+
+module _ (P : Formula) where
+
+  layItem : Item P -> ProofState -> ProofState
+  layItem (item plain       F d) s = layOut false noNote d s
+  layItem (item (fact k)    F d) s = layOut (12 <ⁿ derivSize d) (factWords k) d s
+  layItem (item (stepOf v)  F d) s = layOut false (txt "from " ∷ fml (chi P v) ∷ []) d s
+
+  layItems : List (Item P) -> ProofState -> ProofState
+  layItems []       s = s
+  layItems (i ∷ is) s = layItems is (layItem i s)
+
+  laySections : Nat -> List (Section P) -> ProofState -> ProofState
+  laySections k []                   s = s
+  laySections k (section h is ∷ ss) s = laySections (suc k) ss (layItems is (setPart k s))
+
+  statesText : List Formula -> List Formula -> List (Val P) -> String
+  statesText ns bs vs = commaSep (map (λ v -> showFormulaNamed ns bs (chi P v)) vs)
+
+  whyText : List Formula -> List Formula -> Why P -> String
+  whyText ns bs isSink                 = "a sink: no successor is left"
+  whyText ns bs (promises (ev□ A))     =
+    showFormulaNamed ns bs (¬ □ A) <> " is promised, but " <> showFormulaNamed ns bs A
+    <> " never fails"
+  whyText ns bs (promises (evU A B))   =
+    showFormulaNamed ns bs (A U B) <> " is promised, but " <> showFormulaNamed ns bs B
+    <> " never holds"
+
+  headingText : List Formula -> List Formula -> Heading P -> String
+  headingText ns bs stateConditionH   = "The state condition"
+  headingText ns bs factsH            = "Transition facts: what each state demands of the next"
+  headingText ns bs stepsH            = "Step lemmas: each state steps into its successors"
+  headingText ns bs (removalH k vs w) =
+    "Removal " <> showNat k <> ": " <> statesText ns bs vs <> ", " <> whyText ns bs w
+  headingText ns bs conclusionH       = "Conclusion"
+
+  -- The plan: the removals in order, before the details.
+  planLines : List Formula -> List Formula -> List (Section P) -> List String
+  planLines ns bs ss = plan (concatMap removal ss)
+    where
+      removal : Section P -> List String
+      removal (section (removalH k vs w) is) =
+        ("  " <> showNat k <> ". " <> statesText ns bs vs <> ", " <> whyText ns bs w) ∷ []
+      removal (section stateConditionH is) = []
+      removal (section factsH is)          = []
+      removal (section stepsH is)          = []
+      removal (section conclusionH is)     = []
+
+      plan : List String -> List String
+      plan []       = []
+      plan (l ∷ ls) = "The certificate removes the states of Ust, in this order:" ∷ l ∷ ls
+
+rootOf : Formula -> ProofState -> Nat
+rootOf A (proofState n ls p) = rootFound (findLine A n ls)
+  where
+    rootFound : Found -> Nat
+    rootFound notFound    = zero
+    rootFound (foundAt i) = i
+
+-- The organised proof of Q from a certificate for Ust (¬ Q).
+organisedLines : (Q : Formula) -> Cert (¬ Q) (evPreds (¬ Q)) (Ust (¬ Q)) -> List String
+organisedLines Q c = withSections (outline Q c)
+  where
+    withLaid : List (Section (¬ Q)) -> ProofState -> List String
+    -- The χ's are computed once (from Ust), and passed on by name.
+    withLaid secs laid = withChis (map (chi (¬ Q)) (Ust (¬ Q)))
+      where
+        withChis : List Formula -> List String
+        withChis chis =
+          proofText chis chis (λ ns bs -> planLines (¬ Q) ns bs secs)
+                    (λ ns bs k -> headingText (¬ Q) ns bs
+                                    (nth (map Section.heading secs) (k ∸ 1) conclusionH))
+                    Q (laid , rootOf Q laid)
+
+    withSections : List (Section (¬ Q)) -> List String
+    withSections secs = withLaid secs (laySections (¬ Q) 1 secs (proofState zero [] zero))
 
 ------------------------------------------------------------------------
 -- Derivations as trees
@@ -608,17 +978,40 @@ renderCM Q c = unlines (cmLines Q c)
 ------------------------------------------------------------------------
 -- Entry points
 
-resultLines : (Q : Formula) -> ⊢ Q ⊎ Countermodel Q
+-- The organised print, from the certificate decide used.
+resultLines : (Q : Formula) -> ⊢ Q ⊎ Countermodel Q -> List String
+resultLines Q (inl d) = viaCert (sccGraph (¬ Q))
+  where
+    viaCert : FairIn (¬ Q) (evPreds (¬ Q)) (Ust (¬ Q)) ⊎ Cert (¬ Q) (evPreds (¬ Q)) (Ust (¬ Q))
            -> List String
-resultLines Q (inl d) = proofLinesNamed (map (chi (¬ Q)) (Ust (¬ Q))) d
+    viaCert (inr c) = organisedLines Q c
+    viaCert (inl f) = flatLines (map (chi (¬ Q)) (Ust (¬ Q))) d
 resultLines Q (inr c) = cmLines Q c
+
+-- The flat print: the derivation in its own order, still with names.
+flatResultLines : (Q : Formula) -> ⊢ Q ⊎ Countermodel Q -> List String
+flatResultLines Q (inl d) = flatLines (map (chi (¬ Q)) (Ust (¬ Q))) d
+flatResultLines Q (inr c) = cmLines Q c
 
 -- one String per line: what plain C-c C-n displays best
 proveLines : Formula -> List String
-proveLines Q = resultLines Q (decide Q)
+proveLines Q = fromSearch (sccGraph (¬ Q))
+  where
+    -- A certificate is printed from directly, without running the search
+    -- again for decide; a fair loop is decide's countermodel.
+    fromSearch : FairIn (¬ Q) (evPreds (¬ Q)) (Ust (¬ Q)) ⊎ Cert (¬ Q) (evPreds (¬ Q)) (Ust (¬ Q))
+              -> List String
+    fromSearch (inr c) = organisedLines Q c
+    fromSearch (inl f) = resultLines Q (decide Q)
 
 prove : Formula -> String
 prove Q = unlines (proveLines Q)
+
+proveFlatLines : Formula -> List String
+proveFlatLines Q = flatResultLines Q (decide Q)
+
+proveFlat : Formula -> String
+proveFlat Q = unlines (proveFlatLines Q)
 
 proveTree : Nat -> Formula -> String
 proveTree n Q = go (decide Q)

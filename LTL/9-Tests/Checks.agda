@@ -177,12 +177,12 @@ bnbProof = proofFrom (decide bnb) refl
 -- The certificates are short.  For (S),  □ p ⇒ p , Ust (¬ (□ p ⇒ p)) is
 -- empty, so the derivation is the closing pc node (closePC) with the state
 -- condition discharged (its own pc node, with its one instance by □Elim)
--- and the empty refutation □ ¬ ⊥ read back by □Elim, then double negation:
--- 16 constructors, 6 of them pc nodes.
+-- and the refutation of beta [], that is ¬ ⊥, then double negation:
+-- 11 constructors, 5 of them pc nodes.
 
 axT-size : derivSize (proofFrom (decide (□ var zero ⇒ var zero)) refl)
            ∷ derivPC (proofFrom (decide (□ var zero ⇒ var zero)) refl)
-           ∷ [] ≡ 16 ∷ 6 ∷ []
+           ∷ [] ≡ 11 ∷ 5 ∷ []
 axT-size = refl
 
 -- ◇ p is not valid, and the answer is a lasso.  The procedure runs on
@@ -355,19 +355,45 @@ uConv-trace = refl
 
 -- The printer on a short derivation, the forward half of (Lin) at p, on the
 -- connectives and abbreviations, and on a countermodel.  A pc node with the
--- modus ponens that discharges its premise is one line, PC 1.
+-- modus ponens that discharges its premise is one line, and an axiom
+-- instance that one line cites is named there instead: PC Lin.
 
 pretty-linFwd : renderDeriv (linFwd {var zero}) ≡
-  "⊢ ○ ¬ p ⇒ ¬ ○ p\n\n1  Lin   ○ ¬ p ⇔ ¬ ○ p\n2  PC 1  ○ ¬ p ⇒ ¬ ○ p\n"
+  "⊢ ○ ¬ p ⇒ ¬ ○ p\n\n1  PC Lin  ○ ¬ p ⇒ ¬ ○ p\n"
 pretty-linFwd = refl
 
 -- Ben-Ari's formula is the (T2) fact the step lemma derives for its one
 -- state, so the printed proof stops there: only the lines the conclusion
--- rests on are printed.
+-- rests on are printed.  The organised print names the state and gives the
+-- plan; the flat one is the bare derivation.
 
 pretty-benAri : prove benAri ≡
-  "⊢ □ p ⇒ ○ □ p\n\n1  Exp   □ p ⇒ p ∧ ○ p ∧ ○ □ p\n2  PC 1  □ p ⇒ ○ □ p\n"
+  "⊢ □ p ⇒ ○ □ p\n\nwhere each χᵢ is the characteristic formula of a state:\n  χ₁ := □ p ∧ p ∧ ¬ ○ □ p\n\nThe certificate removes the states of Ust, in this order:\n  1. χ₁, a sink: no successor is left\n\nTransition facts: what each state demands of the next\n1  PC Exp  □ p ⇒ ○ □ p\n"
 pretty-benAri = refl
+
+pretty-benAri-flat : proveFlat benAri ≡
+  "⊢ □ p ⇒ ○ □ p\n\n1  PC Exp  □ p ⇒ ○ □ p\n"
+pretty-benAri-flat = refl
+
+-- A block refuted by (UEv) alone: the removal's heading names the promise.
+
+pretty-until : prove (var 0 U var 1 ⇒ ◇ var 1) ≡
+  "⊢ p U q ⇒ ◇ q\n\nwhere each χᵢ is the characteristic formula of a state:\n  χ₁ := p U q ∧ p ∧ ¬ q ∧ □ ¬ q\n\nThe certificate removes the states of Ust, in this order:\n  1. χ₁, p U q is promised, but q never holds\n\nRemoval 1: χ₁, p U q is promised, but q never holds\n1  UEv  p U q ⇒ ◇ q\n"
+pretty-until = refl
+
+-- A transition fact is noted by what it says, not by its rule.
+
+pretty-facts :
+  map (λ k -> noteText [] [] (factWords k))
+    (aboutNext (var 0) ∷ boxHeld (var 0) ∷ boxFailed (var 0)
+     ∷ untilHeld (var 0) (var 1) ∷ untilFailed (var 0) (var 1) ∷ []) ≡
+  "what ○ p says of the next state"
+  ∷ "□ p carries over to the next state"
+  ∷ "¬ □ p carries over while p holds"
+  ∷ "p U q carries over while q fails"
+  ∷ "¬ (p U q) carries over while p holds"
+  ∷ []
+pretty-facts = refl
 
 pretty-sugar :
   showFormula (□ var 0 ⇒ var 0 ∧ ○ var 0 ∧ ○ □ var 0)

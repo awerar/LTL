@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 r"""Print a derivation or countermodel for an LTL formula, readably.
 
-    tools/show-proof 'G p -> p'               numbered proof from decide
+    tools/show-proof 'G p -> p'               numbered proof from decide, in parts
+    tools/show-proof --flat 'G p -> p'        the same proof as one flat list
     tools/show-proof '□ pv ⇒ pv'              the same, in Agda syntax
     tools/show-proof --tree 6 'G p -> p'      the proof tree, to depth 6
     tools/show-proof --expr 'renderDeriv (dne {pv})'   any String expression
@@ -152,6 +153,8 @@ def main():
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--tree", metavar="DEPTH", type=int,
                       help="print the proof tree to this depth instead")
+    mode.add_argument("--flat", action="store_true",
+                      help="print the proof as one list, in derivation order")
     mode.add_argument("--raw", action="store_true",
                       help="print the formula itself without abbreviations")
     ap.add_argument("--expr", help="evaluate this String expression instead")
@@ -165,6 +168,8 @@ def main():
         formula = translate(args.formula)
         if args.tree is not None:
             expr = "proveTree {} ({})".format(args.tree, formula)
+        elif args.flat:
+            expr = "proveFlat ({})".format(formula)
         elif args.raw:
             expr = "showFormulaRaw ({})".format(formula)
         else:

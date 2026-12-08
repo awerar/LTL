@@ -75,9 +75,19 @@ not stated. The proposal discusses that distinction.
 readable form. For a valid formula you get a numbered Hilbert proof, where
 each line is an axiom or follows from earlier lines by MP, Gen, or PC: a
 tautological consequence of the lines it cites, the tautology itself not
-printed. Only the lines the conclusion rests on are shown, and the
-characteristic formula of each state the proof mentions is named once, as
-χ₁, χ₂, …, at the top. For an invalid formula you get the lasso
+printed. An axiom instance that only one line uses is named in that line
+(`PC 4, K○, Exp`) rather than given its own. Only the lines the conclusion
+rests on are shown, and the characteristic formula of each state is named
+once, as χ₁, χ₂, …, at the top, with the sets of states the proof uses as
+β₁, β₂, …. The proof comes in parts: a plan listing the states the
+certificate removes and why, then the state condition, the transition facts,
+the step lemmas, one part per removal, and the conclusion. Each transition
+fact is noted in words, as "¬ □ p carries over while p holds". Some of them
+take a dozen lines to derive although they say something simple, and their
+derivations have nothing to do with the states or the certificate; so that
+they do not interrupt the argument, they are stated on one line and cited
+as "see A1", and derived in full in an appendix. `--flat` prints the same
+derivation as one list in the order it was built. For an invalid formula you get the lasso
 countermodel: the variables true at each time point, and where the loop
 starts. The abbreviations `⇔` and `◇` are printed as such.
 
@@ -86,6 +96,7 @@ From a terminal (needs Python 3):
 ```sh
 tools/show-proof 'G p -> p'                 # numbered proof
 tools/show-proof '□ pv ⇒ pv'                # the same, in Agda syntax
+tools/show-proof --flat 'G p -> p'          # the proof as one flat list
 tools/show-proof --tree 6 'G p -> p'        # proof tree, to depth 6
 tools/show-proof 'F p & F q -> F (p & q)'   # countermodel
 tools/show-proof --raw 'F p'                # formula without abbreviations

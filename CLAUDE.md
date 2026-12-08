@@ -132,7 +132,7 @@ derivation or a certified finite lasso countermodel.
   `Reaches`, `Loop`, `Circuit`, `FairIn`, `TerminalIn`, `v ∈ ws`, `zs ⊆ ws` or
   `Closed` hypothesis), so a call reads `trailTo t h m`, `reachSeed v mv`;
   it stays explicit where it only occurs under a function (`reachable ws v`,
-  `sccOf ws r`, `outs ws x`, so also `Sink ws x` and `IsTerminal ws r`), since
+  `outs ws x`, so also `Sink ws x` and `IsTerminal ws r`), since
   Agda cannot infer it there.
 - P-modules: the modules that work over one formula P — `Valuation`, `State`, `Step`,
   `StateGraph`, `Eventuality`, `Taut`, `CompletePC`, `StepLemma`, `Closure`,
@@ -174,6 +174,15 @@ derivation or a certified finite lasso countermodel.
   vocabulary and stay.
 - Computational `refl` checks go in `LTL/9-Tests/Checks.agda` (one section per module)
   or `LTL/9-Tests/GraphExamples.agda`, not in the proof modules.
+- Evaluation cost: Agda's evaluator shares a function's arguments, but not
+  repeated subterms or top-level definitions (`allStates`, `Ust`, `atoms P`
+  are recomputed wherever they are mentioned). So an expensive term that a
+  derivation's formulas mention several times is bound once by `shareEq`
+  (`Base`; as in `stepLemma`), keeping its equation unmatched; a test applied
+  to many elements is a partial application built once (`step v =
+  meetsAll (…)`, `isState = meetsInstances stateInstances`); a value used
+  again later is stored (`TerminalIn`'s `component`). `prove` on the Figure 11
+  formulas (`tools/show-proof`) is the usual timing.
 
 ## Documents
 
@@ -201,7 +210,7 @@ module name). Folder names never equal a module name.
 
 0. **Specification** (root) — `Statement` (read-only, see above).
 1. **Foundations** (`1-Lib/`) — `Base` (Nat and Bool from `Agda.Builtin`, `Statement`'s Empty and Unit,
-   `≡`); `Prelude` (`≡ⁿ`, `Statement`'s `⊎`, `Σ`, `×`, List from `Agda.Builtin.List`, `∈`, `⊆`,
+   `≡`, `shareEq`); `Prelude` (`≡ⁿ`, Agda's builtin test, `Statement`'s `⊎`, `Σ`, `×`, List from `Agda.Builtin.List`, `∈`, `⊆`,
    `nth`, Boolean connectives (`¬ᵇ ⇒ᵇ ∧ᵇ ∨ᵇ` are `Statement`'s) and all Boolean lemmas, `refuteTrue`, and
    membership in both directions for `++`, `map`, `filter`, `any`, `all`).
    Generic set layer, used by the graph layer at
@@ -225,11 +234,13 @@ module name). Folder names never equal a module name.
    `listFinite`, one point at a time by `exhaustibleUnion`, the hypothesis names (with `Subgraph`), and the algebra of `Inside xs Pool`,
    the bridge from lists to pools: `Inside-⊆`, `Inside-∩`, `Inside-apart`,
    `Inside-∖`). m5's graph layer, parameterised like `Nodes` and by the
-   edge test `G`: `Graph` (trails, the growing search from a set `Seeds`, the named
+   edge test `G`: `Graph` (trails, the growing search from a set `Seeds`
+   (a round tests each vertex against `succsOf acc`), the named
    module `ClosureOf` with `closure` and its facts, and `reachable ws v` as
    an instance of it); `FairGraph` (components; a
-   terminal one is the record `TerminalIn`, whose fields derive its
-   `component` and the facts about it; certificates `Cert`, whose one step
+   terminal one is the record `TerminalIn`, which stores its `component`,
+   what its representative reaches (`componentIs`), and derives the facts
+   about it; certificates `Cert`, whose one step
    `cRemove` removes a `TerminalIn` with its `Reason`, `sink` or `unfair`;
    `decideTerminal`, one step of the search, gives a `FairIn` or a `Reason`;
    the search `fairOrCert`, the record `FairLoop` (a fair circuit with a stem), and
@@ -243,7 +254,8 @@ module name). Folder names never equal a module name.
    formulas' codes as trees, `encode`, injective by `decode-encode`, so only
    those two match on every constructor), the subformula list `sub`); `Skel` (the propositional skeleton: `Statement`'s
    `evalSkel` is the one propositional evaluation, of a reading ρ of the atoms;
-   rows `Row As` (one bit per member of `As`, constructors `∅` and `_▸_`), `readingOf`,
+   rows `Row As` (one bit per member of `As`, constructors `∅` and `_▸_`, which
+   stores its atom: `rowAtoms`), `readingOf`,
    `rowOf`, `lits` (each atom signed by its bit; `chi` is their `⋀`), the truth table `rows`, `rowEq` (the `DecEq` of rows); `nub`, `atoms` (the var, ○, □ and U subformulas), `□Arg`/`○Arg`/`UArg` (the A with X = □ A, resp. ○ A, and the pair (A , B) with X = A U B, by pattern matching);
    `evalSkel-cong` (readings agreeing on the atoms agree on `sub P`),
    `evalSkel-agree` (a compositional reading is its own `evalSkel`); `isTaut`, the
@@ -264,7 +276,8 @@ module name). Folder names never equal a module name.
    propositional rules the proof uses, each one pc node at a scheme over
    `a b c d` closed by modus ponens: `⇒Trans` (L1), `combine`,
    `dne`, `∧Fst`/`∧Snd`,
-   `¬⊥`, and `refuteUnder`/`contradictUnder`, refutations under a hypothesis;
+   `¬⊥`, `refute` and `modusTollens`, and `refuteUnder`/`contradictUnder`,
+   refutations under a hypothesis;
    and `mpChain`, modus ponens along an implication chain `⇒List`); `Temporal` (D1–D6 as the proof uses them, the parts of (Exp) `□Elim`/`□○`/`□○□`/`□Unfold`, `kStepsDerivable`,
    `indRule`, `expConv`, and `¬□Persist`, the derivation of (T3); under a
    boxed hypothesis `□Twice`, `stepUnder`, `indUnder`, and `¬○⊥`; for Until
@@ -280,7 +293,8 @@ module name). Folder names never equal a module name.
    (the formula-independent base of the
    P-modules: re-exports `Temporal`, `SkelLemmas`, `ListTests`, `Subsets` and
    `Exhaustible`, and defines the two kinds of eventuality, `data Eventuality`
-   with `ev□ A` (¬ □ A) and `evU A B` (A U B)); P-modules `Valuation` (the valuations `Val = Row (atoms P)`, so a
+   with `ev□ A` (¬ □ A) and `evU A B` (A U B), and, for printing, `FactKind`,
+   what a transition fact is about); P-modules `Valuation` (the valuations `Val = Row (atoms P)`, so a
    valuation's type names its formula; `holdsIn v = evalSkel (readingOf v)`,
    what v makes true; `valEq`, and `Nodes` at `valEq` and
    `Orbit` at `Val`, re-exported); `State` (a valuation is a row of bits over
@@ -297,7 +311,9 @@ module name). Folder names never equal a module name.
    demands of its successor as literals, `demands v`: `nextDemand` over
    `nexts`, `boxDemand` over `demandedBoxes`, `untilDemand` over
    `demandedUntils`, the last two `litOf`; `step v w` is that w makes them all
-   true; `kindwise` builds such a list kind by kind and `forKinds`/`forDemands`
+   true (`step v` is a test built once, from the atoms v stores,
+   `demandsOver (rowAtoms v) v`; `stepMeets`/`meetsStep` read it as
+   `demands v`); `kindwise` builds such a list kind by kind and `forKinds`/`forDemands`
    show a property of every member; the `facts` of v, one theorem per demand
    saying it holds next (`nextFact`, `boxFact`, `untilFact`, built by `factOf`);
    T1–T5 read back as `nextKept`, `boxKept` ((T2), (T3)) and `untilKept`
@@ -324,7 +340,8 @@ module name). Folder names never equal a module name.
    list holding `Ust` refutes P, state completeness relativised to `Ust`); `StepLemma` (`chiProj` and `chiLit`, Lemmas 2.7–2.8,
    `stepLemma : ⊢ chi v ⇒ ○ (beta (outs allStates v))`: one pc node
    `tautFacts`, its premises the facts of v (each (T1)–(T5) at one atom), the
-   (K○) instances `kSteps` and the pc node `tautStep` under ○; a fact is the
+   (K○) instances `kSteps` and the pc node `tautStep` under ○, with the
+   successors, demands and facts of v bound once by `shareEq`; a fact is the
    same theorem for every state with the same bits).
    The explored states, in the same folder: `Closure` (`Ust`: `Graph`'s
    `ClosureOf` at `step` over `allStates`, applied once as `UstSearch`, seeded
@@ -353,13 +370,21 @@ module name). Folder names never equal a module name.
    under that hypothesis and joins it to `done` (`removeBy`), so every
    derivation is used once; its two cases `sinkStep`, a sink, and
    `blockStep`/`blockRef`, a block where every state implies some X and
-   ¬ □ X: X = A for ¬ □ A, X = ¬ B for A U B by (UEv)).
+   ¬ □ X (the record `Missed`): X = A for ¬ □ A, X = ¬ B for A U B by (UEv).
+   The fold starts from `Fresh Ust` (nothing removed, `Known ws = Removed ws
+   ⊎ Fresh ws`), and the first removal is refuted outright, with no
+   hypothesis (`firstSink`, `firstBlock`); `certTrace`, off the proof path,
+   lists each removal's states, reason and refutation for `Outline`).
 8. **Decision procedure** (`8-Procedures/`) — `Answer`
    (`Countermodel`, the procedure's own countermodel, kept apart from
    `Statement`'s `LassoCountermodel`; `isProof` with `proofFrom` and `countermodelFrom`:
    only what `decideCorrect` uses); `Inspect` (off the proof path, for
    `Pretty`, tests and benchmarks: `cmStem`, `cmCycle`, `cmTrace`, `cmShape`,
-   `derivCounts`);
+   `derivCounts`); `Outline` (off the proof path, for `Pretty`: a
+   certificate's derivation cut into sections, the state condition, the
+   transition facts (`factNotes`, `StepLemma`'s facts with their `FactKind`), the step
+   lemmas, one per removal (`certTrace`), and the conclusion; it imports
+   `Everything`, so `Everything` does not re-export it);
    `Decide` (parameterised by the input Q: `provableSCC`, `dne` after `certRefutesP`,
    and `decide`, Thm 6.1); `Everything` (re-exports
    all of the above unapplied, for importers); `Correct` (imports
@@ -378,14 +403,22 @@ module name). Folder names never equal a module name.
    `Figure11` (the 46 formulas of Schmitt & Goubault-Larrecq Fig. 11, definitions
    only, opened by `tools/show-proof`). In
    `9-Benchmarks/` (slow): `Examples` (`decide` on the `Figure11` formulas); `Lecture` (`F a ∧ F b → F(a∧b)`).
-10. **Readable output** (root) — `Pretty` (`prove`, `proveTree`, `proveLines`:
-   decide results as numbered Hilbert proofs, trees, or lasso countermodels,
-   rendered to `Agda.Builtin.String`; this is why `Base` takes `Nat` from
-   `Agda.Builtin.Nat`). A numbered proof prints a pc node with the modus
-   ponens that discharge its premises as one line, `PC i, j`; keeps only the
-   lines the conclusion rests on (`keptLines`), renumbered; and names the
-   characteristic formula of each state it mentions χᵢ (`Named`). `tools/show-proof` runs it from the terminal via
-   `agda --interaction-json`. Rendering is slow for large certificates.
+10. **Readable output** (root) — `Pretty` (`prove`, `proveFlat`, `proveTree`,
+   `proveLines`: decide results as numbered Hilbert proofs, trees, or lasso
+   countermodels, rendered to `Agda.Builtin.String`; this is why `Base` takes
+   `Nat` from `Agda.Builtin.Nat`). A numbered proof prints a pc node with the
+   modus ponens that discharge its premises as one line, `PC i, j`; keeps
+   only the lines the conclusion rests on (`keptLines`), renumbered; folds an
+   axiom instance cited once into the citing line (`PC 4, K○, Exp`); and
+   names the characteristic formula of each state χᵢ and each disjunction
+   of them, a set of states, βⱼ (`Named`). `prove` lays out `Outline`'s
+   sections under headings, after a plan of the removals, notes each
+   transition fact in words (`factWords`: "¬ □ p carries over while p
+   holds", not its rule's label), and derives the larger ones in an
+   appendix, cited "see A1", which keeps the argument uninterrupted; `proveFlat` prints the same
+   derivation as one list. Values used twice are passed as arguments, not
+   bound in a `where` block, which Agda's evaluator recomputes at each use.
+   `tools/show-proof` runs it from the terminal via `agda --interaction-json`.
 
 ## Reviewing
 

@@ -151,14 +151,39 @@ module _ {ws : Subgraph} {C : List Node} (cl : Closed[ G ▷ ws ] C) where
 
 module _ (Seeds : Subset Node) (ws : Subgraph) where
 
+  -- The successors inside ws of the members of acc.  A round tests every
+  -- vertex against this one list, so each G y is applied once per round
+  -- (filter (G y) ws), not once per candidate.
+
+  succsOf : List Node -> List Node
+  succsOf acc = concatMap (outs ws) acc
+
   wanted : List Node -> Node -> Bool
-  wanted acc x = test Seeds x ∨ᵇ any (λ y -> G y x) acc
+  wanted acc x = test Seeds x ∨ᵇ (x ∈ᵛ succsOf acc)
 
   -- x is missing when it is wanted and acc lacks it.  A round looks for a
   -- missing x with decideAny, and the search stops when none is missing.
+  -- missing acc takes the successor list as its argument, so a test
+  -- missing acc, passed to filter or decideAny, computes it once.
+
+  missingAmong : List Node -> List Node -> Node -> Bool
+  missingAmong acc ss x = (test Seeds x ∨ᵇ (x ∈ᵛ ss)) ∧ᵇ ¬ᵇ (x ∈ᵛ acc)
 
   missing : List Node -> Node -> Bool
-  missing acc x = wanted acc x ∧ᵇ ¬ᵇ (x ∈ᵛ acc)
+  missing acc = missingAmong acc (succsOf acc)
+
+  -- A successor of a member of acc, inside ws, is wanted, and a wanted
+  -- vertex that is no seed is such a successor.
+
+  succsOf⁺ : (acc : List Node) {y x : Node}
+          -> y ∈ acc -> x ∈ ws -> G y x ≡ true -> x ∈ᵛ succsOf acc ≡ true
+  succsOf⁺ acc {y} {x} my mx e =
+    ∈ᵛ-complete (succsOf acc) x (∈-concatMap⁺ (outs ws) my (∈-outs⁺ ws y mx e))
+
+  succsOf⁻ : (acc : List Node) (x : Node)
+          -> x ∈ᵛ succsOf acc ≡ true -> ∃[ y ∈ acc ] G y x ≡ true
+  succsOf⁻ acc x e with ∈-concatMap⁻ (outs ws) acc (∈ᵛ-sound (succsOf acc) x e)
+  ... | y , my , mo = y , my , snd (∈-outs⁻ ws y mo)
 
   addRound : List Node -> List Node
   addRound acc = filter (missing acc) ws ++ acc
@@ -218,7 +243,7 @@ module _ (Seeds : Subset Node) (ws : Subgraph) where
     where
       fromNew : z ∈ filter (missing acc) ws -> Seeded z
       fromNew z∈new =
-        [ isSeed , viaY ] (∨ᵇ-true (test Seeds z) (any (λ y -> G y z) acc) want)
+        [ isSeed , viaY ] (∨ᵇ-true (test Seeds z) (z ∈ᵛ succsOf acc) want)
         where
           z∈ws : z ∈ ws
           z∈ws = ∈-filter⁻ (missing acc) ws z∈new
@@ -230,8 +255,8 @@ module _ (Seeds : Subset Node) (ws : Subgraph) where
           isSeed : z ∈ˢ Seeds -> Seeded z
           isSeed e = seededBy z z∈ws e (reachesBy [] tNil (λ _ ()))
 
-          viaY : any (λ y -> G y z) acc ≡ true -> Seeded z
-          viaY ea = pick (any-true (λ y -> G y z) acc ea)
+          viaY : z ∈ᵛ succsOf acc ≡ true -> Seeded z
+          viaY ea = pick (succsOf⁻ acc z ea)
             where
               pick : (∃[ y ∈ acc ] G y z ≡ true) -> Seeded z
               pick (y , my , gy) =
@@ -304,13 +329,13 @@ module ClosureOf (Seeds : Subset Node) (ws : Subgraph) {Pool : Subset Node}
   closureSeed : {z : Node} -> z ∈ ws -> z ∈ˢ Seeds -> z ∈ closure
   closureSeed {z} mz e =
     wantedIn Seeds ws closure z (Grown.complete run mz)
-      (∨ᵇ-introˡ (test Seeds z) (any (λ y -> G y z) closure) e)
+      (∨ᵇ-introˡ (test Seeds z) (z ∈ᵛ succsOf Seeds ws closure) e)
 
   closureClosed : Closed[ G ▷ ws ] closure
   closureClosed mu {w} mw e =
     wantedIn Seeds ws closure w (Grown.complete run mw)
-      (∨ᵇ-introʳ (test Seeds w) (any (λ y -> G y w) closure)
-                 (any-intro (λ y -> G y w) closure mu e))
+      (∨ᵇ-introʳ (test Seeds w) (w ∈ᵛ succsOf Seeds ws closure)
+                 (succsOf⁺ Seeds ws closure mu mw e))
 
 ------------------------------------------------------------------------
 -- The vertices reachable from v: the closure of the single seed v, on

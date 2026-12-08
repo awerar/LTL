@@ -54,7 +54,7 @@ ustBox : (s : Val) -> s ∈ Ust -> (B : Formula)
       -> B ∈ boxes -> holdsIn s (□ B) ≡ true -> holdsIn s B ≡ true
 ustBox s m B mb e =
   ⇒ᵇ-mp (holdsIn s (□ B)) (holdsIn s B)
-        (inStates-at (ustInStates s m) (□ B ⇒ B) (boxInstanceIn mb)) e
+        (inStates-at {s} (ustInStates s m) (□ B ⇒ B) (boxInstanceIn mb)) e
 
 -- B gives A U B, and A U B without B gives A.
 
@@ -62,7 +62,7 @@ ustUntilNow : (s : Val) -> s ∈ Ust -> (A B : Formula) -> (A , B) ∈ untils
            -> holdsIn s B ≡ true -> holdsIn s (A U B) ≡ true
 ustUntilNow s m A B mu e =
   ⇒ᵇ-mp (holdsIn s B) (holdsIn s (A U B))
-        (inStates-at (ustInStates s m) (B ⇒ A U B) (untilNowIn mu)) e
+        (inStates-at {s} (ustInStates s m) (B ⇒ A U B) (untilNowIn mu)) e
 
 ustUntilLocal : (s : Val) -> s ∈ Ust -> (A B : Formula) -> (A , B) ∈ untils
              -> holdsIn s (A U B) ≡ true -> holdsIn s B ≡ false
@@ -71,7 +71,7 @@ ustUntilLocal s m A B mu e eb =
   [ (λ ea -> ea) , (λ e2 -> emptyElim (true≢false (trans (sym e2) eb))) ]
     (∨ᵇ-true (holdsIn s A) (holdsIn s B)
        (⇒ᵇ-mp (holdsIn s (A U B)) (holdsIn s A ∨ᵇ holdsIn s B)
-              (inStates-at (ustInStates s m) (A U B ⇒ A ∨ B) (untilLocalIn mu)) e))
+              (inStates-at {s} (ustInStates s m) (A U B ⇒ A ∨ B) (untilLocalIn mu)) e))
 
 ------------------------------------------------------------------------
 -- The lemmas below share the fair circuit of a lasso, at r.  Its loop lp

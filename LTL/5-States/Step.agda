@@ -59,8 +59,31 @@ kindwise v f g h = map f nexts ++ map g (demandedBoxes v) ++ map h (demandedUnti
 demands : Val -> List Formula
 demands v = kindwise v (nextDemand v) (boxDemand v) (untilDemand v)
 
+-- The same list, from the atoms As in place of atoms P: demands v is
+-- demandsOver (atoms P) v by unfolding.
+demandsOver : List Formula -> Val -> List Formula
+demandsOver As v =
+  map (nextDemand v) (concatMap ○Arg As)
+  ++ map (boxDemand v) (filter (boxDemanded v) (concatMap □Arg As))
+  ++ map (untilDemand v) (filter (untilDemanded v) (concatMap UArg As))
+
+meetsAll : List Formula -> Val -> Bool
+meetsAll ds w = all (holdsIn w) ds
+
+-- step v computes demands v from the atoms stored in v's row, which costs
+-- no formula comparisons, and is a test of w built once: filter (step v) ws
+-- computes the demands once.
 step : Val -> Val -> Bool
-step v w = all (holdsIn w) (demands v)
+step v = meetsAll (demandsOver (rowAtoms v) v)
+
+demandsOver-≡ : (v : Val) -> demandsOver (rowAtoms v) v ≡ demands v
+demandsOver-≡ v = cong (λ As -> demandsOver As v) (rowAtoms-≡ v)
+
+stepMeets : (v w : Val) -> step v w ≡ true -> all (holdsIn w) (demands v) ≡ true
+stepMeets v w = subst (λ ds -> all (holdsIn w) ds ≡ true) (demandsOver-≡ v)
+
+meetsStep : (v w : Val) -> all (holdsIn w) (demands v) ≡ true -> step v w ≡ true
+meetsStep v w = subst (λ ds -> all (holdsIn w) ds ≡ true) (sym (demandsOver-≡ v))
 
 -- A property of every member, shown kind by kind.
 
@@ -123,7 +146,7 @@ private
   litKept : (v w : Val) (A : Formula) {b : Bool} -> lit A b ∈ demands v -> step v w ≡ true
          -> holdsIn w A ≡ b
   litKept v w A {b} m st =
-    litBit (readingOf w) A b (all-true (holdsIn w) (demands v) st (lit A b) m)
+    litBit (readingOf w) A b (all-true (holdsIn w) (demands v) (stepMeets v w st) (lit A b) m)
 
 nextKept : (v w : Val) (B : Formula) -> B ∈ nexts -> step v w ≡ true
         -> holdsIn w B ≡ holdsIn v (○ B)

@@ -146,8 +146,13 @@ stateConditionDerivable =
 ------------------------------------------------------------------------
 -- The state condition: v makes every state instance true.
 
+-- A test built once from the instances, so that filter isState computes
+-- them once.
+meetsInstances : List Formula -> Val -> Bool
+meetsInstances Xs v = all (holdsIn v) Xs
+
 isState : Val -> Bool
-isState v = all (holdsIn v) stateInstances
+isState = meetsInstances stateInstances
 
 -- The states as a set, and the state condition read off a member.
 

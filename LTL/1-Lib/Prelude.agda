@@ -13,6 +13,7 @@
 
 module LTL.1-Lib.Prelude where
 
+import Agda.Builtin.Nat
 open import LTL.1-Lib.Base public
 
 ------------------------------------------------------------------------
@@ -50,11 +51,10 @@ false ⇔ᵇ b = ¬ᵇ b
 
 infix 4.5 _≡ⁿ_
 
+-- Agda's builtin equality test, which the evaluator runs in one step; its
+-- clauses are the usual ones, which the lemmas below unfold.
 _≡ⁿ_ : Nat -> Nat -> Bool
-zero  ≡ⁿ zero  = true
-zero  ≡ⁿ suc _ = false
-suc _ ≡ⁿ zero  = false
-suc n ≡ⁿ suc m = n ≡ⁿ m
+_≡ⁿ_ = Agda.Builtin.Nat._==_
 
 ≡ⁿ-refl : (n : Nat) -> n ≡ⁿ n ≡ true
 ≡ⁿ-refl zero    = refl
