@@ -76,6 +76,46 @@ module _ (ρ : Formula -> Bool) where
     evalSkel-cong (readingOf v) ρ P
       (litsRead ρ v (atomIsAtom P) (λ k -> ⋀ProjTrue ρ (lits v) k e))
 
+  -- So chi v makes the literal at v of every subformula of P true.
+
+  litOfTrue : (v : Val) -> evalSkel ρ (chi v) ≡ true
+           -> ∀[ Y ∈ sub P ] evalSkel ρ (litOf v Y) ≡ true
+  litOfTrue v e Y m =
+    subst (λ b -> evalSkel ρ (lit Y b) ≡ true) (sym (chiReads v e Y m)) (litTrue ρ Y)
+
+  ----------------------------------------------------------------------
+  -- A fact read true, under chi v, gives its demand next; so the facts of v
+  -- give every demand of v next.
+
+  factRead : (v : Val) (pre : List Formula) (X : Formula) -> pre ⊆ sub P
+          -> evalSkel ρ (chi v) ≡ true -> evalSkel ρ (factOf v pre X) ≡ true
+          -> evalSkel ρ (○ X) ≡ true
+  factRead v []        X inSub e f = f
+  factRead v (Y ∷ pre) X inSub e f =
+    factRead v pre X (⊆-tail inSub) e (⇒ᵇ-mp _ _ f (litOfTrue v e Y (inSub Y here)))
+
+  demandsNext : (v : Val) -> evalSkel ρ (chi v) ≡ true
+             -> (∀ⁱ[ F ∈ facts v ] evalSkel ρ F ≡ true)
+             -> ∀[ D ∈ demands v ] evalSkel ρ (○ D) ≡ true
+  demandsNext v e hf =
+    forDemands v (λ D -> evalSkel ρ (○ D) ≡ true)
+      (λ B m ->
+         factRead v (○ B ∷ []) (nextDemand v B) (∷-⊆ (nextSub m) (λ _ ())) e
+           (hf (∈-++⁺ˡ (map (nextFact v) nexts) _ (∈-map⁺ (nextFact v) m))))
+      (λ A m ->
+         let mA = boxSub (∈-filter⁻ (boxDemanded v) boxes m) in
+         factRead v (□ A ∷ A ∷ []) (boxDemand v A)
+           (∷-⊆ mA (∷-⊆ (sub-□ P mA) (λ _ ()))) e
+           (hf (∈-++⁺ʳ (map (nextFact v) nexts) _
+                  (∈-++⁺ˡ (map (boxFact v) (demandedBoxes v)) _ (∈-map⁺ (boxFact v) m)))))
+      (λ { (A , B) m ->
+         let mU = untilSub (∈-filter⁻ (untilDemanded v) untils m) in
+         factRead v (A U B ∷ A ∷ B ∷ []) (untilDemand v (A , B))
+           (∷-⊆ mU (∷-⊆ (sub-Uˡ P mU) (∷-⊆ (sub-Uʳ P mU) (λ _ ())))) e
+           (hf (∈-++⁺ʳ (map (nextFact v) nexts) _
+                  (∈-++⁺ʳ (map (boxFact v) (demandedBoxes v)) _
+                     (∈-map⁺ (untilFact v) m)))) })
+
   ----------------------------------------------------------------------
   -- skelRow is a state, given that ρ meets the state condition: each state
   -- instance is built from subformulas of P, which skelRow reads as ρ does.
@@ -214,7 +254,28 @@ tautClose Xs cover ρ =
 
 tautProj : (v : Val) -> ∀ⁱ[ A ∈ sub P ] Tautology ((chi v) ⇒ (litOf v A))
 tautProj v {A} m ρ =
-  ⇒ᵇ-intro (evalSkel ρ (chi v)) (evalSkel ρ (litOf v A))
-           (λ e -> subst (λ b -> evalSkel ρ (lit A b) ≡ true)
-                         (sym (chiReads ρ v e A m))
-                         (litTrue ρ A))
+  ⇒ᵇ-intro (evalSkel ρ (chi v)) (evalSkel ρ (litOf v A)) (λ e -> litOfTrue ρ v e A m)
+
+------------------------------------------------------------------------
+-- The step lemma as one pc node.  Its premises are the facts of v, the
+-- (K○) instances that carry the successor chain under ○ (kSteps), and that
+-- chain under ○; with chi v they give beta of the successors next.  Read
+-- true, chi v and the facts give every demand next (demandsNext), and the
+-- (K○) instances peel the demands off the chain (kStepsRead).
+
+stepPremises : Val -> List Formula
+stepPremises v = facts v ++ kSteps (demands v) (beta (outs allStates v))
+              ++ (○ (⇒List (demands v) (beta (outs allStates v))) ∷ [])
+
+tautFacts : (v : Val)
+         -> Tautology (⇒List (stepPremises v) (chi v ⇒ ○ beta (outs allStates v)))
+tautFacts v ρ =
+  ⇒Chain ρ (stepPremises v) _ λ h ->
+  ⇒ᵇ-intro _ _ λ e ->
+    kStepsRead ρ (demands v) β
+      (λ m -> h (∈-++⁺ʳ (facts v) _ (∈-++⁺ˡ (kSteps (demands v) β) _ m)))
+      (h (∈-++⁺ʳ (facts v) _ (∈-++⁺ʳ (kSteps (demands v) β) _ here)))
+      (demandsNext ρ v e (λ m -> h (∈-++⁺ˡ (facts v) _ m)))
+  where
+    β : Formula
+    β = beta (outs allStates v)

@@ -168,30 +168,28 @@ check-K5 = refl
 -- Two of the countermodels, read off.
 --
 -- cmTrace evaluates a chosen formula at the successive stages of the run, and
--- cmShape says where the run starts repeating: with cmShape Q c = r , n the
--- run is  v0 , rest_0 , ... , rest_{r-1} , then the last n of those forever,
--- so it is periodic from stage  1 + r - n  with period n.  cmTrace uses the
+-- cmShape says where the run starts repeating: with cmShape Q c = s , n the
+-- run is v0, then the s states of the stem, then the n states of the cycle
+-- forever, so it is periodic from stage  1 + s  with period n.  cmTrace uses the
 -- evaluation that LTL.8-Procedures.Correct carries over to Statement's
 -- semantics, so "cmTrace Q c Q 1 = false ∷ []" and cmUnderivable are the same
 -- fact.
 
 ------------------------------------------------------------------------
--- pb2 = p ⇒ □ p.  Its lasso has shape 4 , 2, so the run is periodic from stage 3
--- with period 2:
+-- pb2 = p ⇒ □ p.  Its lasso has shape 2 , 1, so the run is periodic from stage 3
+-- with period 1:
 --
 --    p       1  0  1  1  1  1  1  1  ...
 --    □ p     0  0  1  1
 --    pb2     0  1  1  1
 --
 -- p holds now and fails next, which refutes □ p now; from stage 2 on p holds
--- forever.  The single false at stage 0 is the countermodel.  The cycle has
--- two states where one would do: the SCC construction prepends a leg per
--- eventuality to the bare loop.
+-- forever.  The single false at stage 0 is the countermodel.
 
 pb2-cm : Countermodel pb2
 pb2-cm = countermodelFrom (decide pb2) refl
 
-pb2-shape : cmShape pb2 pb2-cm ≡ (4 , 2)
+pb2-shape : cmShape pb2 pb2-cm ≡ (2 , 1)
 pb2-shape = refl
 
 pb2-p : cmTrace pb2 pb2-cm pv 8 ≡
@@ -205,29 +203,29 @@ pb2-input : cmTrace pb2 pb2-cm pb2 4 ≡ false ∷ true ∷ true ∷ true ∷ []
 pb2-input = refl
 
 ------------------------------------------------------------------------
--- axM2 = ◇ □ (p ⇒ □ p).  Its lasso has shape 8 , 8: the stem is empty and the run
--- is periodic from stage 1 with period 8:
+-- axM2 = ◇ □ (p ⇒ □ p).  Its lasso has shape 0 , 3: the stem is empty and the run
+-- is periodic from stage 1 with period 3:
 --
---    p            1  1  0  1  1  1  0  1  ...
---    p ⇒ □ p      0  0  1  0  0  0  1  0
+--    p            1  1  0  1  1  0  1  1  ...
+--    p ⇒ □ p      0  0  1  0  0  1  0  0
 --    axM2         0  0  0  0
 --
--- p fails at stages 2, 6, 10, ..., so □ p is false everywhere and p ⇒ □ p
+-- p fails at stages 2, 5, 8, ..., so □ p is false everywhere and p ⇒ □ p
 -- fails wherever p holds, infinitely often.  So □ (p ⇒ □ p) holds nowhere and
 -- axM2 is false at every stage, not just at stage 0.
 
 axM2-cm : Countermodel axM2
 axM2-cm = countermodelFrom (decide axM2) refl
 
-axM2-shape : cmShape axM2 axM2-cm ≡ (8 , 8)
+axM2-shape : cmShape axM2 axM2-cm ≡ (0 , 3)
 axM2-shape = refl
 
 axM2-p : cmTrace axM2 axM2-cm pv 8 ≡
-         true ∷ true ∷ false ∷ true ∷ true ∷ true ∷ false ∷ true ∷ []
+         true ∷ true ∷ false ∷ true ∷ true ∷ false ∷ true ∷ true ∷ []
 axM2-p = refl
 
 axM2-step : cmTrace axM2 axM2-cm (pv ⇒ □ pv) 8 ≡
-            false ∷ false ∷ true ∷ false ∷ false ∷ false ∷ true ∷ false ∷ []
+            false ∷ false ∷ true ∷ false ∷ false ∷ true ∷ false ∷ false ∷ []
 axM2-step = refl
 
 axM2-input : cmTrace axM2 axM2-cm axM2 4 ≡ false ∷ false ∷ false ∷ false ∷ []

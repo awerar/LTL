@@ -126,13 +126,8 @@ scc-sinkP : sccOf gE2 (gP ∷ []) gP ≡ gP ∷ []
 scc-sinkP = refl
 
 -- The lasso the fair branch returns.  findTerminal settles on s, so the stem is
--- p -> q -> s and the loop is s -> q -> s.  With the fairness sets {q} and
--- {s}, the cycle is the bare loop followed by one leg per set, the last
--- set's first, each leg out to the witness and back:
---
---   q s   the loop ,   nothing for {s} (s is the base point) ,   q s   for {q}
---
--- It is not the shortest fair cycle; q s would do.
+-- p -> q -> s and the loop is s -> q -> s.  The fairness sets {q} and {s}
+-- are both met on that loop already, so no leg is added: the cycle is q s.
 
 loopCycle : {G : Edges} {fs : List (Subset Nat)} {vs : List Nat} {v : Nat}
          -> FairLoop G fs vs v -> List Nat
@@ -159,7 +154,7 @@ fair-QS = refl
 stem-QS : stemOf fairQS ≡ gQ ∷ gS ∷ []
 stem-QS = refl
 
-cycle-QS : cycleOf fairQS ≡ gQ ∷ gS ∷ gQ ∷ gS ∷ []
+cycle-QS : cycleOf fairQS ≡ gQ ∷ gS ∷ []
 cycle-QS = refl
 
 -- And the unfair side: nothing recurrent meets "is p".

@@ -178,18 +178,18 @@ bnbProof = proofFrom (decide bnb) refl
 -- empty, so the derivation is the closing pc node (closePC) with the state
 -- condition discharged (its own pc node, with its one instance by □Elim)
 -- and the empty refutation □ ¬ ⊥ read back by □Elim, then double negation:
--- 20 constructors, 8 of them pc nodes.
+-- 16 constructors, 6 of them pc nodes.
 
 axT-size : derivSize (proofFrom (decide (□ var zero ⇒ var zero)) refl)
            ∷ derivPC (proofFrom (decide (□ var zero ⇒ var zero)) refl)
-           ∷ [] ≡ 20 ∷ 8 ∷ []
+           ∷ [] ≡ 16 ∷ 6 ∷ []
 axT-size = refl
 
 -- ◇ p is not valid, and the answer is a lasso.  The procedure runs on
 -- ¬ ◇ p = ¬ ¬ □ ¬ p , whose atoms are  □ ¬ p , p .  The countermodel is the
 -- state  1 0  (□ ¬ p holds, p fails) looping to itself: p false forever.  The
--- cycle is that state alone: the leg for the one eventuality is empty, since
--- its witness is the base point.
+-- stem is empty and the cycle is that state alone, which already meets the
+-- one eventuality's fairness set, so no leg is added.
 
 ◇P-cmState : Val (¬ ◇P)
 ◇P-cmState = true ▸ false ▸ ∅
@@ -202,16 +202,16 @@ decide-◇P = refl
 ◇P-cm : Countermodel ◇P
 ◇P-cm = countermodelFrom (decide ◇P) refl
 
--- (start , rest , cycle) of a countermodel, so one refl checks the whole lasso.
+-- (start , stem , cycle) of a countermodel, so one refl checks the whole lasso.
 cmLasso : (Q : Formula) -> Countermodel Q
        -> Val (¬ Q) × List (Val (¬ Q)) × List (Val (¬ Q))
-cmLasso Q c = Countermodel.start c , cmRest Q c , cmCycle Q c
+cmLasso Q c = Countermodel.start c , cmStem Q c , cmCycle Q c
 
 decide-◇P-lasso : cmLasso ◇P ◇P-cm ≡
-                  (◇P-cmState , ◇P-cmState ∷ [] , ◇P-cmState ∷ [])
+                  (◇P-cmState , [] , ◇P-cmState ∷ [])
 decide-◇P-lasso = refl
 
-◇P-shape : cmShape ◇P ◇P-cm ≡ (1 , 1)
+◇P-shape : cmShape ◇P ◇P-cm ≡ (0 , 1)
 ◇P-shape = refl
 
 -- p fails at every stage, and so does ◇ p, the formula decided.  cmTrace uses
@@ -272,7 +272,7 @@ c5-cm : Countermodel c5
 c5-cm = countermodelFrom (decide c5) refl
 
 decide-c5-lasso : cmLasso c5 c5-cm ≡
-                  (c5q , c5p ∷ c5pq ∷ c5pq ∷ [] , c5pq ∷ [])
+                  (c5q , c5p ∷ c5pq ∷ [] , c5pq ∷ [])
 decide-c5-lasso = refl
 
 c5-p : cmTrace c5 c5-cm cp 4 ≡ false ∷ true ∷ true ∷ true ∷ []

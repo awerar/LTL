@@ -7,7 +7,7 @@
 -- A position (s , rest) is VALID when rest is a walk from s to r, the base
 -- point of the loop, and s ∷ rest lies in Ust.  The position loopPos a loop
 -- returns to is valid, and r steps to it (the first edge of the loop's
--- trail); so is the start (v0 , lassoRest), given v0 ∈ Ust.  The successor
+-- trail); so is the start (v0 , lassoStem), given v0 ∈ Ust.  The successor
 -- preserves validity, and the step proof falls out of consuming the Trail
 -- constructor: no arithmetic.
 --
@@ -116,8 +116,8 @@ module ValidAlong {r : Val} (lp : Loop Ust r) where
     orbit-all loop (ValidPos r) pos (λ t -> posIterValid pos t vp) q m
 
 ------------------------------------------------------------------------
--- The lasso as a Statement lasso reads it: from v0, lassoRest (the stem
--- followed by one turn of the cycle) up to r, then from lassoLoop for ever.
+-- The lasso as a Statement lasso reads it: from v0, the stem up to r, then
+-- the cycle from lassoLoop for ever.
 
 lassoLoop : Lasso v0 -> Pos
 lassoLoop l = loopPos (Circuit.loop (FairLoop.fairCircuit l))
@@ -126,12 +126,8 @@ lassoLoop l = loopPos (Circuit.loop (FairLoop.fairCircuit l))
 lassoStem : Lasso v0 -> List Val
 lassoStem l = Reaches.via (FairLoop.stem l)
 
-lassoRest : Lasso v0 -> List Val
-lassoRest l = lassoStem l ++ Loop.cycle (Circuit.loop (FairLoop.fairCircuit l))
-
-startValid : v0 ∈ Ust -> (l : Lasso v0) -> ValidPos (FairLoop.r l) (v0 , lassoRest l)
-startValid mv0 (fairLoop r (reachesBy st ts sst) (circuit (loopBy q qs t h) wit)) =
-  vpos _ (st ++ q ∷ qs) (trail++ ts t) (∷-⊆ mv0 (++-⊆ st sst h))
+startValid : v0 ∈ Ust -> (l : Lasso v0) -> ValidPos (FairLoop.r l) (v0 , lassoStem l)
+startValid mv0 (fairLoop r (reachesBy st ts sst) c) = vpos _ st ts (∷-⊆ mv0 sst)
 
 ------------------------------------------------------------------------
 -- The Boolean evaluation at a position
@@ -153,4 +149,4 @@ open LTL.4-Semantics.OrbitEval Val assignment public
 -- start
 
 eval : Lasso v0 -> Formula -> Nat -> Bool
-eval {v0} l A i = evalAt (lassoLoop l) A (posIter (lassoLoop l) (v0 , lassoRest l) i)
+eval {v0} l A i = evalAt (lassoLoop l) A (posIter (lassoLoop l) (v0 , lassoStem l) i)

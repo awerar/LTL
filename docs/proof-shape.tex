@@ -476,8 +476,9 @@ Given a terminal component $t$ with representative $r$:
 \item otherwise the component carries a loop (\agda{loopAt}: the successor is
   reached, so terminality gives a trail back; no cycle detection is needed),
   and either every $f$ has a member in the component, and \agda{makeCircuit}
-  builds a circuit by going out from $r$ to a witness of each $f$ and back
-  (\agda{circuitCons}), or some $f$ has none, and the reason is \agda{unfair}.
+  builds a circuit by going out from $r$ to a witness of each $f$ the cycle
+  does not yet meet and back (\agda{circuitCons}), or some $f$ has none, and
+  the reason is \agda{unfair}.
 \end{itemize}
 
 \begin{theorem}[\at{fairOrCert}{1-Lib/FairGraph}]
@@ -605,20 +606,26 @@ $\Sigma\to X_1\to\cdots\to X_n\to\beta_{\outs(v)}$ is a tautology
 (\agda{tautStep}): a reading satisfying the premises is a state
 (\agda{skelRow}) and a successor of $v$ (\agda{stepSkel}), and its $\chi$ is a
 true disjunct.  Modus ponens with \agda{stateConditionDerivable} discharges
-$\Sigma$, (D1) puts the rest under $\Next$, and each $X_i$ is discharged
-under $\Next$ by (K$\Next$), from $\proves\chi_v\to\Next X_i$:
+$\Sigma$, and (D1) puts the rest under $\Next$.  Each $X_i$ holds next by a
+\emph{fact}, a theorem whose premises are literals that $\chi_v$ makes true
+(\agda{nextFact}, \agda{boxFact}, \agda{untilFact}):
 \begin{itemize}
-\item (T1) at $B$: \agda{chiProj} gives the literal of $\Next B$, which is
-  $\Next$ of the literal of $B$, by (Lin) when negative (\agda{lit○});
-\item (T2) at $A$: $\chi_v\to\Always A\to\Next\Always A$ (Exp);
-\item (T3) at $A$: $\chi_v$ gives $\neg\Always A$ and $A$, and (D6)
-  contraposed gives $\Next\neg\Always A$ (\agda{¬□Persist});
-\item (T4) at $(A,B)$: $\chi_v$ gives $A\Until B$ and $\neg B$, and (UExp)
-  gives $\Next(A\Until B)$ (\agda{uPersist});
-\item (T5) at $(A,B)$: $\chi_v$ gives $\neg(A\Until B)$ and $A$, and (UExp)
-  with (Lin) gives $\Next\neg(A\Until B)$ (\agda{¬uPersist}).
+\item (T1) at $B$: the literal of $\Next B$ gives $\Next$ of the literal of
+  $B$, by (Lin) when negative;
+\item (T2) at $A$: $\Always A\to\Next\Always A$ (Exp);
+\item (T3) at $A$: $\neg\Always A\to A\to\Next\neg\Always A$, (D6)
+  contraposed (\agda{¬□Persist});
+\item (T4) at $(A,B)$: $A\Until B\to\neg B\to\Next(A\Until B)$, from (UExp)
+  (\agda{uPersist});
+\item (T5) at $(A,B)$: $\neg(A\Until B)\to A\to\Next\neg(A\Until B)$, from
+  (UExp) with (Lin) (\agda{¬uPersist}).
 \end{itemize}
-The derivation grows with $\Sub(P)$, not with the number of states.
+The facts, one (K$\Next$) instance per demand (\agda{kSteps}) and the chain
+under $\Next$ then give $\chi_v\to\Next\beta_{\outs(v)}$ as one more pc
+node (\agda{tautFacts}): under $\chi_v$ the facts give each $\Next X_i$, and
+the (K$\Next$) instances peel them off the chain.  A fact is the same theorem
+for every state with the same bits, so a printed proof states it once; each
+state then costs one pc node and three lines per demand.
 \end{proof}
 
 The step lemma is the only place where the transition relation meets the
@@ -749,10 +756,9 @@ and a fair circuit at $r$.  \agda{fairCountermodel} builds it, and
 \agda{buildCountermodel} checks that $Q$ evaluates to false at its start.
 
 \paragraph{The lasso as positions.}
-The lasso is read as in \agda{Statement}: from $v_0$, the list \agda{lassoRest}
-is the stem followed by one turn of the cycle (so it ends at $r$), and the
-position it then loops back to, \agda{lassoLoop}, is the cycle split at its
-head.  A position $(s,\mathit{rest})$ is \emph{valid} (\agda{ValidPos}\,$r$)
+The lasso is read as in \agda{Statement}: from $v_0$, the list \agda{lassoStem}
+is the stem (so it ends at $r$), and the position it then loops back to,
+\agda{lassoLoop}, is the cycle split at its head.  A position $(s,\mathit{rest})$ is \emph{valid} (\agda{ValidPos}\,$r$)
 when $\mathit{rest}$ is a walk from $s$ to $r$ and $s::\mathit{rest}$ lies in
 $\Ust$.  The start is valid (\agda{startValid}), the loop position is valid
 (\agda{loopValid}), and the successor of a valid position is valid and is
@@ -812,7 +818,7 @@ instance $C\to B\Until C$), and wherever $B$ holds (T5) passes the failure on;
 induction along the finite scan of the orbit makes it false.
 \end{proof}
 
-\agda{hintikkaStart} applies this at the start $(v_0,\agda{lassoRest})$.  Since
+\agda{hintikkaStart} applies this at the start $(v_0,\agda{lassoStem})$.  Since
 $v_0$ contains $\neg Q$ and $Q\in\Sub(\neg Q)$, $Q$ evaluates to false at stage
 $0$, which is the field \agda{evalFalse} of the countermodel.  No infinite
 sequence is constructed, no lasso is ``unwound'', and no pigeonhole is

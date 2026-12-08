@@ -5,7 +5,7 @@
 -- along its run, and the size of a derivation.
 --
 -- None of this is on the proof of decideCorrect; LTL.Pretty, the tests and
--- the benchmarks use it.  Names starting with cm (cmRest, cmTrace, ...) are
+-- the benchmarks use it.  Names starting with cm (cmStem, cmTrace, ...) are
 -- about countermodels.
 
 module LTL.8-Procedures.Inspect where
@@ -17,11 +17,7 @@ open import LTL.6-Countermodel.Lasso
 ------------------------------------------------------------------------
 -- The states of a countermodel
 
--- The states after the start: the stem followed by the cycle (see cmShape).
-cmRest : (Q : Formula) -> Countermodel Q -> List (Val (¬ Q))
-cmRest Q c = lassoRest (¬ Q) (Countermodel.lasso c)
-
--- The stem alone: the states after the start and before the cycle.
+-- The stem: the states after the start and before the cycle.
 cmStem : (Q : Formula) -> Countermodel Q -> List (Val (¬ Q))
 cmStem Q c = lassoStem (¬ Q) (Countermodel.lasso c)
 
@@ -83,10 +79,9 @@ cmFrom Q c A i (suc n) = cmEval Q c A i ∷ cmFrom Q c A (suc i) n
 cmTrace : (Q : Formula) -> Countermodel Q -> Formula -> Nat -> List Bool
 cmTrace Q c A = cmFrom Q c A zero
 
--- The shape of the lasso: its run is the start followed by cmRest, whose tail
--- is the cycle, so the stem has |cmRest| - |cmCycle| states (none when the two
--- agree) and the run is periodic from stage  1 + |cmRest| - |cmCycle|  on,
+-- The shape of the lasso: its run is the start, then cmStem, then the cycle
+-- repeated, so it is periodic from stage  1 + |cmStem|  on,
 -- with period |cmCycle|.
 
 cmShape : (Q : Formula) -> Countermodel Q -> Nat × Nat
-cmShape Q c = length (cmRest Q c) , length (cmCycle Q c)
+cmShape Q c = length (cmStem Q c) , length (cmCycle Q c)

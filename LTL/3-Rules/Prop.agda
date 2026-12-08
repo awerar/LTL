@@ -32,10 +32,6 @@ private
 ------------------------------------------------------------------------
 -- Under an antecedent
 
--- A theorem holds under any antecedent.
-liftP : ⊢ A -> ⊢ C ⇒ A
-liftP e = mp (pcScheme (_ ∷ _ ∷ []) (a ⇒ b ⇒ a) refl) e
-
 -- (L1)
 ⇒Trans : ⊢ A ⇒ B -> ⊢ B ⇒ C -> ⊢ A ⇒ C
 ⇒Trans f g =
@@ -50,8 +46,7 @@ combine f g h =
 ------------------------------------------------------------------------
 -- Negation
 
--- (L7) first half; liftP is the second.  It turns a refutation ⊢ ¬ chi w into
--- ⊢ chi w ⇒ C.
+-- (L7): a refuted formula implies anything.
 ¬Elim : ⊢ ¬ A ⇒ A ⇒ B
 ¬Elim = pcScheme (_ ∷ _ ∷ []) (¬ a ⇒ a ⇒ b) refl
 
@@ -97,8 +92,6 @@ modusTollens f g =
 ∧Snd : ⊢ A ∧ B ⇒ B
 ∧Snd = pcScheme (_ ∷ _ ∷ []) (a ∧ b ⇒ b) refl
 
-∧Intro : ⊢ A ⇒ B ⇒ A ∧ B
-∧Intro = pcScheme (_ ∷ _ ∷ []) (a ⇒ b ⇒ a ∧ b) refl
 
 ------------------------------------------------------------------------
 -- A chain  A1 ⇒ ... ⇒ An ⇒ C  with every Ai derived gives C, one modus

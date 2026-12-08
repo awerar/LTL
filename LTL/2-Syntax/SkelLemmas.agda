@@ -30,6 +30,12 @@ open import LTL.2-Syntax.Skel
 ⋁⇒Formula : List Formula -> Formula -> Formula
 ⋁⇒Formula Cs C = ⇒List (map (λ D -> D ⇒ C) Cs) (⋁ Cs ⇒ C)
 
+-- The (K○) instances that carry the chain  D1 ⇒ ... ⇒ Dn ⇒ C  under ○ one
+-- premise at a time:  ○ (Di ⇒ Ri) ⇒ ○ Di ⇒ ○ Ri , Ri the rest of the chain.
+kSteps : List Formula -> Formula -> List Formula
+kSteps []       C = []
+kSteps (D ∷ Ds) C = (○ (D ⇒ ⇒List Ds C) ⇒ ○ D ⇒ ○ (⇒List Ds C)) ∷ kSteps Ds C
+
 ------------------------------------------------------------------------
 -- Readings under one reading ρ of the atoms.
 
@@ -99,6 +105,20 @@ module _ (ρ : Formula -> Bool) where
           -> ∀ⁱ[ X ∈ A ∷ As ] evalSkel ρ X ≡ true
       more eA g here      = eA
       more eA g (there m) = g m
+
+  -- The chain under ○, its (K○) instances and each premise under ○ give
+  -- the conclusion under ○: the skeleton reads each ○ X as an atom.
+
+  kStepsRead : (Ds : List Formula) (C : Formula)
+            -> (∀ⁱ[ X ∈ kSteps Ds C ] evalSkel ρ X ≡ true)
+            -> evalSkel ρ (○ (⇒List Ds C)) ≡ true
+            -> (∀[ D ∈ Ds ] evalSkel ρ (○ D) ≡ true)
+            -> evalSkel ρ (○ C) ≡ true
+  kStepsRead []       C hk hc hd = hc
+  kStepsRead (D ∷ Ds) C hk hc hd =
+    kStepsRead Ds C (λ m -> hk (there m))
+      (⇒ᵇ-mp _ _ (⇒ᵇ-mp _ _ (hk here) hc) (hd D here))
+      (λ D' m -> hd D' (there m))
 
   ----------------------------------------------------------------------
   -- Literals: the literal of A at A's own value is true, and a true literal

@@ -187,6 +187,8 @@ derivation or a certified finite lasso countermodel.
   `Statement`: reduction to `decide`, states, the graph theorem, the two
   branches, and the differences from m4/m5. Build with `lualatex` (Unicode
   Agda names); update it when a name it cites changes.
+- `docs/certificate-to-proof.tex` — the logic of turning a certificate into a
+  derivation (`certRefutesP`), informally, with a small map to the code.
 - `docs/methodology.md` — how the project is worked on, and how AI is used.
 
 ## Module index (`LTL/`, in dependency order)
@@ -249,7 +251,8 @@ module name). Folder names never equal a module name.
    `instantiate σ S` puts the i-th formula of σ for `var i`, and an instance
    of a tautology is one, `instantiate-taut`); `SkelLemmas`
    (how `evalSkel` reads `⋁`, `⋀`, literals and implication chains `⇒List`,
-   under any reading ρ; `litsRead`; `taut⋁Intro`/`taut⋁Elim`/`taut⋀Intro`, the
+   under any reading ρ; `litsRead`; `kSteps`, the (K○) instances that carry a
+   chain under ○, with `kStepsRead`; `taut⋁Intro`/`taut⋁Elim`/`taut⋀Intro`, the
    tautologies behind ⋁ introduction, (L5) and ⋀ introduction; the Boolean side of every pc node);
    `Deriv` (re-exports `Statement`'s `data ⊢_`: the five temporal axioms and
    the two of Until, (UExp) `uexp` and (UEv) `uev`,
@@ -260,9 +263,9 @@ module name). Folder names never equal a module name.
 3. **Derived rules (m4 Lemmas 1.1–1.2)** (`3-Rules/`) — `Prop` (the
    propositional rules the proof uses, each one pc node at a scheme over
    `a b c d` closed by modus ponens: `⇒Trans` (L1), `combine`, `¬Elim` (L7),
-   `dne`, `refute`, `¬Intro`, `modusTollens`, `∧Fst`/`∧Snd`/`∧Intro`, `liftP`,
+   `dne`, `refute`, `¬Intro`, `modusTollens`, `∧Fst`/`∧Snd`,
    `¬⊥`, and `refuteUnder`/`contradictUnder`, refutations under a hypothesis;
-   and `mpChain`, modus ponens along an implication chain `⇒List`); `Temporal` (D1–D6 as the proof uses them, `lit○`, `○∧Intro`,
+   and `mpChain`, modus ponens along an implication chain `⇒List`); `Temporal` (D1–D6 as the proof uses them, the parts of (Exp) `□Elim`/`□○`/`□○□`/`□Unfold`, `kStepsDerivable`,
    `indRule`, `expConv`, and `¬□Persist`, the derivation of (T3); under a
    boxed hypothesis `□Twice`, `stepUnder`, `indUnder`, and `¬○⊥`; for Until
    the halves `uexpFwd`/`uexpBwd` of (UExp), the state instances `uNow`,
@@ -294,7 +297,9 @@ module name). Folder names never equal a module name.
    demands of its successor as literals, `demands v`: `nextDemand` over
    `nexts`, `boxDemand` over `demandedBoxes`, `untilDemand` over
    `demandedUntils`, the last two `litOf`; `step v w` is that w makes them all
-   true, and `forDemands` shows a property of every demand kind by kind;
+   true; `kindwise` builds such a list kind by kind and `forKinds`/`forDemands`
+   show a property of every member; the `facts` of v, one theorem per demand
+   saying it holds next (`nextFact`, `boxFact`, `untilFact`, built by `factOf`);
    T1–T5 read back as `nextKept`, `boxKept` ((T2), (T3)) and `untilKept`
    ((T4), (T5)); `carry` (T2));
    `StateGraph` (`Graph` and `FairGraph` at `step`, re-exported: the successors
@@ -311,14 +316,16 @@ module name). Folder names never equal a module name.
    and `evMiss` (outside: pending and unfulfilled, for the block case));
    `Taut` (Boolean facts about chi/beta under any reading ρ, the side conditions
    of the pc nodes: `skelRow`, `stepSkel` (skelRow meets the demands ρ
-   meets, so it is a successor), `chiReads`, `tautProj`, `tautStep`,
+   meets, so it is a successor), `chiReads`, `litOfTrue`, `tautProj`, `tautStep`,
+   `tautFacts` (the step lemma's one pc node, over `stepPremises`),
    `tautSucc`/`tautJoin` (refuted lists combined by a covering, `Covers`),
    `tautClose`);
    `CompletePC` (`betaElimPC` (L5) and `closePC`: a refutation of beta of a
    list holding `Ust` refutes P, state completeness relativised to `Ust`); `StepLemma` (`chiProj` and `chiLit`, Lemmas 2.7–2.8,
-   `stepLemma : ⊢ chi v ⇒ ○ (beta (outs allStates v))`: the pc node
-   `tautStep` under ○, its premises (the demands and state instances)
-   discharged by (K○), so its size grows with `sub P`, not with the states).
+   `stepLemma : ⊢ chi v ⇒ ○ (beta (outs allStates v))`: one pc node
+   `tautFacts`, its premises the facts of v (each (T1)–(T5) at one atom), the
+   (K○) instances `kSteps` and the pc node `tautStep` under ○; a fact is the
+   same theorem for every state with the same bits).
    The explored states, in the same folder: `Closure` (`Ust`: `Graph`'s
    `ClosureOf` at `step` over `allStates`, applied once as `UstSearch`, seeded
    by `withP`, the valuations containing `P`, on the pool
@@ -333,7 +340,7 @@ module name). Folder names never equal a module name.
    fairness at the base point r read off the circuit's witnesses; valid
    positions, preserved along a loop by the named module `ValidAlong lp`,
    with `loopPos` the loop's head as in `Statement`'s `Lasso`,
-   `lassoLoop`, `lassoStem`, `lassoRest` and `startValid`; and `OrbitEval` at `Val`, giving
+   `lassoLoop`, `lassoStem` (the states after v0 up to r; the cycle follows) and `startValid`; and `OrbitEval` at `Val`, giving
    `evalAt` and `eval`);
    `Hintikka` (`globalFulfil`, Lemma 5.4, and Hintikka's lemma, all over one
    `Circuit evPreds Ust r`; its U case unfolds, by induction on the iterate
@@ -351,7 +358,7 @@ module name). Folder names never equal a module name.
    (`Countermodel`, the procedure's own countermodel, kept apart from
    `Statement`'s `LassoCountermodel`; `isProof` with `proofFrom` and `countermodelFrom`:
    only what `decideCorrect` uses); `Inspect` (off the proof path, for
-   `Pretty`, tests and benchmarks: `cmRest`, `cmStem`, `cmCycle`, `cmTrace`, `cmShape`,
+   `Pretty`, tests and benchmarks: `cmStem`, `cmCycle`, `cmTrace`, `cmShape`,
    `derivCounts`);
    `Decide` (parameterised by the input Q: `provableSCC`, `dne` after `certRefutesP`,
    and `decide`, Thm 6.1); `Everything` (re-exports

@@ -196,7 +196,7 @@ toCountermodel Q c = S.counter L qFalse
     loop = lassoLoop (¬ Q) lasso
 
     rest : List (Val (¬ Q))
-    rest = lassoRest (¬ Q) lasso
+    rest = lassoStem (¬ Q) lasso
 
     read : Val (¬ Q) -> S.Instant
     read = assignment (¬ Q)

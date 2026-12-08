@@ -7,11 +7,12 @@
 -- The successors of v are not enumerated.  The state condition and the
 -- literals a step from v demands of its successor (demands,
 -- LTL.5-States.Step) imply beta of the successors, a tautology (tautStep,
--- LTL.5-States.Taut).  The state condition is derivable
--- (stateConditionDerivable), and chi v implies each demand under ○.  So the
--- lemma is that one pc node, its first premise discharged by modus ponens,
--- put under ○, with the demands discharged by (K○) one at a time; its size
--- grows with sub P, not with the number of states.
+-- LTL.5-States.Taut) put under ○.  Each demand is met next by a fact, (T1)
+-- to (T5) at one atom, whose premises chi v makes true.  So the facts, one
+-- (K○) instance per demand and the chain under ○ give the lemma as one more
+-- pc node (tautFacts).  A fact is the same theorem for every state with the
+-- same bits, so a printed proof states it once, and each state costs a pc
+-- node and three lines per demand.
 
 open import LTL.2-Syntax.Formula using (Formula)
 
@@ -22,7 +23,7 @@ open import LTL.5-States.Valuation P
 open import LTL.5-States.State P
 open import LTL.5-States.Step P
 open import LTL.5-States.StateGraph P using (outs)
-open import LTL.5-States.Taut P using (tautProj; tautStep)
+open import LTL.5-States.Taut P using (tautProj; tautStep; tautFacts; stepPremises)
 
 ------------------------------------------------------------------------
 -- The literal of any subformula, out of chi.  chi has a literal per atom
@@ -38,53 +39,61 @@ chiLit : (v : Val) {A : Formula} {b : Bool} -> A ∈ sub P -> holdsIn v A ≡ b
 chiLit v m e = subst (λ c -> ⊢ (chi v) ⇒ (lit _ c)) e (chiProj v m)
 
 ------------------------------------------------------------------------
--- What chi v says of the next instant.
+-- The facts, and the step lemma.
+
+private
+  a b c d : Formula
+  a = var 0
+  b = var 1
+  c = var 2
+  d = var 3
 
 module _ (v : Val) where
 
   private
-    -- (T1): the literal of ○ B is ○ of the literal of B.
-    nextMet : ∀[ B ∈ nexts ] ⊢ (chi v) ⇒ ○ (nextDemand v B)
-    nextMet B m = lit○ (holdsIn v (○ B)) (chiProj v (nextSub m))
+    -- (T1): ○ B, resp. ¬ ○ B, gives the literal of B next.
+    nextFactDerivable : ∀[ B ∈ nexts ] ⊢ nextFact v B
+    nextFactDerivable B m with holdsIn v (○ B)
+    ... | true  = pcScheme (_ ∷ []) (a ⇒ a) refl
+    ... | false = linBwd
 
-    -- (T2): □ A holds, so ○ □ A; (T3): □ A fails while A holds, so
-    -- ○ ¬ □ A by ¬□Persist.  The bit of □ A at v says which.
-    boxMet : ∀[ A ∈ demandedBoxes v ] ⊢ (chi v) ⇒ ○ (boxDemand v A)
-    boxMet A m
-      with boxSub (∈-filter⁻ (boxDemanded v) boxes m)
-         | holdsIn v (□ A) in e | filter-prop (boxDemanded v) boxes A m
-    ... | mA | true  | d = ⇒Trans (chiLit v mA e) □○□
-    ... | mA | false | d =
-      combine (chiLit v mA e) (chiLit v (sub-□ P mA) d) ¬□Persist
+    -- (T2): □ A gives ○ □ A; (T3): ¬ □ A with A gives ○ ¬ □ A.  The bit of
+    -- □ A says which, and A holds in the second case, where □ A is demanded.
+    boxFactDerivable : ∀[ A ∈ demandedBoxes v ] ⊢ boxFact v A
+    boxFactDerivable A m with holdsIn v (□ A) | filter-prop (boxDemanded v) boxes A m
+    ... | true  | dem = mp (pcScheme (_ ∷ _ ∷ _ ∷ []) ((a ⇒ c) ⇒ a ⇒ b ⇒ c) refl) □○□
+    ... | false | dem = subst (λ x -> ⊢ ¬ □ A ⇒ lit A x ⇒ ○ ¬ □ A) (sym dem) ¬□Persist
 
-    -- (T4): A U B holds while B fails, so ○ (A U B) by uPersist; (T5):
-    -- A U B fails while A holds, so ○ ¬ (A U B) by ¬uPersist.  The bit of
-    -- A U B at v says which.
-    untilMet : ∀[ AB ∈ demandedUntils v ] ⊢ (chi v) ⇒ ○ (untilDemand v AB)
-    untilMet (A , B) m
-      with untilSub (∈-filter⁻ (untilDemanded v) untils m)
-         | holdsIn v (A U B) in e | filter-prop (untilDemanded v) untils (A , B) m
-    ... | mU | true  | d =
-      combine (chiLit v mU e)
-              (chiLit v (sub-Uʳ P mU)
-                     ([ ¬ᵇ-true (holdsIn v B) , (λ ()) ] (∨ᵇ-true _ _ d)))
-              uPersist
-    ... | mU | false | d =
-      combine (chiLit v mU e) (chiLit v (sub-Uˡ P mU) d) ¬uPersist
-
-    -- Discharging the premises X of a chain under ○, one (K○) each.
-    peel : (Xs : List Formula) {Z : Formula}
-        -> (∀[ X ∈ Xs ] ⊢ (chi v) ⇒ ○ X)
-        -> ⊢ (chi v) ⇒ ○ (⇒List Xs Z) -> ⊢ (chi v) ⇒ ○ Z
-    peel []       h d = d
-    peel (X ∷ Xs) h d =
-      peel Xs (λ z m -> h z (there m)) (combine d (h X here) k○)
+    -- (T4): A U B with ¬ B gives ○ (A U B); (T5): ¬ (A U B) with A gives
+    -- ○ ¬ (A U B).  The bit of A U B says which, and where A U B is demanded
+    -- B fails in the first case and A holds in the second.
+    untilFactDerivable : ∀[ AB ∈ demandedUntils v ] ⊢ untilFact v AB
+    untilFactDerivable (A , B) m
+      with holdsIn v (A U B) | filter-prop (untilDemanded v) untils (A , B) m
+    ... | true  | dem =
+      subst (λ x -> ⊢ A U B ⇒ lit A (holdsIn v A) ⇒ lit B x ⇒ ○ (A U B))
+            (sym ([ ¬ᵇ-true (holdsIn v B) , (λ ()) ] (∨ᵇ-true _ _ dem)))
+            (mp (pcScheme (_ ∷ _ ∷ _ ∷ _ ∷ []) ((a ⇒ c ⇒ d) ⇒ a ⇒ b ⇒ c ⇒ d) refl)
+                uPersist)
+    ... | false | dem =
+      subst (λ x -> ⊢ ¬ (A U B) ⇒ lit A x ⇒ lit B (holdsIn v B) ⇒ ○ ¬ (A U B))
+            (sym dem)
+            (mp (pcScheme (_ ∷ _ ∷ _ ∷ _ ∷ []) ((a ⇒ b ⇒ d) ⇒ a ⇒ b ⇒ c ⇒ d) refl)
+                ¬uPersist)
 
   ----------------------------------------------------------------------
-  -- The step lemma
+  -- The step lemma: the facts, the (K○) instances and the state-condition
+  -- tautology under ○ discharge the premises of tautFacts.
 
   stepLemma : ⊢ (chi v) ⇒ ○ (beta (outs allStates v))
-  stepLemma =
-    peel (demands v)
-         (forDemands v (λ X -> ⊢ (chi v) ⇒ ○ X) nextMet boxMet untilMet)
-      (liftP (○Gen (mp (pc (tautStep v)) stateConditionDerivable)))
+  stepLemma = mpChain (stepPremises v) each (pc (tautFacts v))
+    where
+      each : ∀[ X ∈ stepPremises v ] ⊢ X
+      each X m with ∈-++⁻ (facts v) _ m
+      ... | inl mf =
+        forKinds v (nextFact v) (boxFact v) (untilFact v) (λ Y -> ⊢ Y)
+                 nextFactDerivable boxFactDerivable untilFactDerivable X mf
+      ... | inr mr with ∈-++⁻ (kSteps (demands v) (beta (outs allStates v))) _ mr
+      ...   | inl mk         = kStepsDerivable (demands v) (beta (outs allStates v)) X mk
+      ...   | inr here       = ○Gen (mp (pc (tautStep v)) stateConditionDerivable)
+      ...   | inr (there ())

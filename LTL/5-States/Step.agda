@@ -51,15 +51,18 @@ demandedUntils v = filter (untilDemanded v) untils
 untilDemand : Val -> Formula × Formula -> Formula
 untilDemand v (A , B) = litOf v (A U B)
 
+-- A list with one formula per demand, kind by kind.
+kindwise : Val -> (Formula -> Formula) -> (Formula -> Formula)
+        -> (Formula × Formula -> Formula) -> List Formula
+kindwise v f g h = map f nexts ++ map g (demandedBoxes v) ++ map h (demandedUntils v)
+
 demands : Val -> List Formula
-demands v = map (nextDemand v) nexts
-         ++ map (boxDemand v) (demandedBoxes v)
-         ++ map (untilDemand v) (demandedUntils v)
+demands v = kindwise v (nextDemand v) (boxDemand v) (untilDemand v)
 
 step : Val -> Val -> Bool
 step v w = all (holdsIn w) (demands v)
 
--- A property of every demand, shown kind by kind.
+-- A property of every member, shown kind by kind.
 
 private
   onMap : {Y : Set} (Q : Formula -> Set) (f : Y -> Formula) (ys : List Y)
@@ -67,16 +70,46 @@ private
   onMap Q f ys h X m with ∈-map⁻ f ys m
   ... | y , my , refl = h y my
 
+forKinds : (v : Val) (f g : Formula -> Formula) (h : Formula × Formula -> Formula)
+           (Q : Formula -> Set)
+        -> ∀[ B ∈ nexts ] Q (f B)
+        -> ∀[ A ∈ demandedBoxes v ] Q (g A)
+        -> ∀[ AB ∈ demandedUntils v ] Q (h AB)
+        -> ∀[ X ∈ kindwise v f g h ] Q X
+forKinds v f g h Q hn hb hu X m with ∈-++⁻ (map f nexts) _ m
+... | inl mn = onMap Q f nexts hn X mn
+... | inr mr with ∈-++⁻ (map g (demandedBoxes v)) _ mr
+...   | inl mb = onMap Q g (demandedBoxes v) hb X mb
+...   | inr mu = onMap Q h (demandedUntils v) hu X mu
+
 forDemands : (v : Val) (Q : Formula -> Set)
           -> ∀[ B ∈ nexts ] Q (nextDemand v B)
           -> ∀[ A ∈ demandedBoxes v ] Q (boxDemand v A)
           -> ∀[ AB ∈ demandedUntils v ] Q (untilDemand v AB)
           -> ∀[ X ∈ demands v ] Q X
-forDemands v Q hn hb hu X m with ∈-++⁻ (map (nextDemand v) nexts) _ m
-... | inl mn = onMap Q (nextDemand v) nexts hn X mn
-... | inr mr with ∈-++⁻ (map (boxDemand v) (demandedBoxes v)) _ mr
-...   | inl mb = onMap Q (boxDemand v) (demandedBoxes v) hb X mb
-...   | inr mu = onMap Q (untilDemand v) (demandedUntils v) hu X mu
+forDemands v = forKinds v (nextDemand v) (boxDemand v) (untilDemand v)
+
+------------------------------------------------------------------------
+-- The fact behind each demand: a theorem that, where the formulas pre
+-- have their bits at v, the demand holds at the next instant.  Each is
+-- (T1)-(T5) at one atom (derived in LTL.5-States.StepLemma), and chi v makes
+-- its premises true, so chi v, the facts and (K○) give the step lemma as one
+-- pc node (tautFacts, LTL.5-States.Taut).
+
+factOf : Val -> List Formula -> Formula -> Formula
+factOf v pre X = ⇒List (map (litOf v) pre) (○ X)
+
+nextFact : Val -> Formula -> Formula
+nextFact v B = factOf v (○ B ∷ []) (nextDemand v B)
+
+boxFact : Val -> Formula -> Formula
+boxFact v A = factOf v (□ A ∷ A ∷ []) (boxDemand v A)
+
+untilFact : Val -> Formula × Formula -> Formula
+untilFact v (A , B) = factOf v (A U B ∷ A ∷ B ∷ []) (untilDemand v (A , B))
+
+facts : Val -> List Formula
+facts v = kindwise v (nextFact v) (boxFact v) (untilFact v)
 
 ------------------------------------------------------------------------
 -- Reading a step back.  A demand met fixes the bit at w of the formula it

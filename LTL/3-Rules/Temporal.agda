@@ -11,6 +11,7 @@
 module LTL.3-Rules.Temporal where
 
 open import LTL.3-Rules.Prop public
+open import LTL.2-Syntax.SkelLemmas using (⇒List; kSteps)
 
 -- The formulas the signatures below leave implicit.
 
@@ -37,19 +38,18 @@ linFwd = mp ∧Fst lin
 linBwd : ⊢ ¬ ○ A ⇒ ○ ¬ A
 linBwd = mp ∧Snd lin
 
--- A literal of ○ A is ○ of the literal of A, uniformly in the bit c.
-lit○ : (c : Bool) -> ⊢ C ⇒ lit (○ A) c -> ⊢ C ⇒ ○ (lit A c)
-lit○ true  f = f
-lit○ false f = ⇒Trans f linBwd
-
+-- The parts of (Exp), each one pc node after the axiom.
 □Elim : ⊢ □ A ⇒ A
-□Elim = ⇒Trans exp ∧Fst
+□Elim = mp (pcScheme (_ ∷ _ ∷ _ ∷ _ ∷ []) ((a ⇒ b ∧ c ∧ d) ⇒ a ⇒ b) refl) exp
 
 □○ : ⊢ □ A ⇒ ○ A
-□○ = ⇒Trans exp (⇒Trans ∧Snd ∧Fst)
+□○ = mp (pcScheme (_ ∷ _ ∷ _ ∷ _ ∷ []) ((a ⇒ b ∧ c ∧ d) ⇒ a ⇒ c) refl) exp
 
 □○□ : ⊢ □ A ⇒ ○ □ A
-□○□ = ⇒Trans exp (⇒Trans ∧Snd ∧Snd)
+□○□ = mp (pcScheme (_ ∷ _ ∷ _ ∷ _ ∷ []) ((a ⇒ b ∧ c ∧ d) ⇒ a ⇒ d) refl) exp
+
+□Unfold : ⊢ □ A ⇒ A ∧ ○ □ A
+□Unfold = mp (pcScheme (_ ∷ _ ∷ _ ∷ _ ∷ []) ((a ⇒ b ∧ c ∧ d) ⇒ a ⇒ b ∧ d) refl) exp
 
 ------------------------------------------------------------------------
 -- (D1), (D2), (D3)
@@ -63,12 +63,11 @@ lit○ false f = ⇒Trans f linBwd
 □Mono : ⊢ A ⇒ B -> ⊢ □ A ⇒ □ B
 □Mono e = mp k□ (gen e)
 
-------------------------------------------------------------------------
--- (D4) for conjunction, the direction (D6) needs: ∧Intro under ○, by (K○)
--- twice.
-
-○∧Intro : ⊢ ○ A ⇒ ○ B ⇒ ○ (A ∧ B)
-○∧Intro = ⇒Trans (mp k○ (○Gen ∧Intro)) k○
+-- Each (K○) instance of a chain is an axiom.
+kStepsDerivable : (Ds : List Formula) (C : Formula) -> ∀[ X ∈ kSteps Ds C ] ⊢ X
+kStepsDerivable []       C X ()
+kStepsDerivable (D ∷ Ds) C X here      = k○
+kStepsDerivable (D ∷ Ds) C X (there m) = kStepsDerivable Ds C X m
 
 ------------------------------------------------------------------------
 -- (D5) and (D6)
@@ -79,9 +78,10 @@ indRule e = mp ind (gen e)
 expConv : {A : Formula} -> ⊢ A ∧ ○ □ A ⇒ □ A
 expConv {A} = ⇒Trans (indRule cTo○C) (□Mono ∧Fst)
   where
+    -- A ∧ ○ □ A steps to itself: unfold □ A under ○.
     cTo○C : ⊢ A ∧ ○ □ A ⇒ ○ (A ∧ ○ □ A)
-    cTo○C = combine (⇒Trans ∧Snd (○Mono □Elim)) (⇒Trans ∧Snd (○Mono □○□))
-                    ○∧Intro
+    cTo○C = mp (pcScheme (_ ∷ _ ∷ _ ∷ []) ((b ⇒ c) ⇒ a ∧ b ⇒ c) refl)
+               (○Mono □Unfold)
 
 ------------------------------------------------------------------------
 -- Reasoning under a boxed hypothesis □ C, which holds at every instant.

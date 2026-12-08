@@ -22,8 +22,7 @@
 --     s7 -> s4 -> s0 -> s0 -> ...          (loop at s0)
 --
 -- with a at stage 0, b at stage 1 and everything false from stage 2 on.  Its
--- cycle holds four copies of the loop at s0, one per eventuality plus the
--- loop itself.  lec-fair checks the objection against the fairness set
+-- cycle is the loop at s0 alone, which already meets every fairness set.  lec-fair checks the objection against the fairness set
 -- evPred of LTL.5-States.Eventuality: s7 is outside F_Fb, s0 inside it, and s7 inside
 -- F_Fa.
 
@@ -97,8 +96,7 @@ lec-edges : length (concat (map (λ v -> outs R (Ust R) v) (Ust R))) ≡ 24
 lec-edges = refl
 
 ------------------------------------------------------------------------
--- The decision, and the lasso, read as (start , rest , cycle), where rest is
--- the stem followed by the cycle.
+-- The decision, and the lasso, read as (start , stem , cycle).
 
 lec-notValid : isProof (decide fab) ≡ false
 lec-notValid = refl
@@ -107,9 +105,9 @@ lec-cm : Countermodel fab
 lec-cm = countermodelFrom (decide fab) refl
 
 lo : Val R × List (Val R) × List (Val R)
-lo = Countermodel.start lec-cm , cmRest fab lec-cm , cmCycle fab lec-cm
+lo = Countermodel.start lec-cm , cmStem fab lec-cm , cmCycle fab lec-cm
 
--- Start, stem-and-cycle, cycle: s7, then s4 and the loop at s0.  One equation,
+-- Start, stem, cycle: s7, then s4 and s0, then the loop at s0.  One equation,
 -- because every mention of lo re-runs the countermodel branch.  The file takes
 -- about 11 s to check.
 
@@ -119,7 +117,7 @@ lo = Countermodel.start lec-cm , cmRest fab lec-cm , cmCycle fab lec-cm
 lec-shape : Nat × List Nat × List Nat
 lec-shape = num (fst lo) , map num (fst (snd lo)) , map num (snd (snd lo))
 
-lec-run : lec-shape ≡ (11 , 5 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ [] , 0 ∷ 0 ∷ 0 ∷ 0 ∷ [])
+lec-run : lec-shape ≡ (11 , 5 ∷ 0 ∷ [] , 0 ∷ [])
 lec-run = refl
 
 ------------------------------------------------------------------------

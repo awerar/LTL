@@ -282,8 +282,8 @@ module _ {ws : Subgraph} {r : Node} where
           shift : (∃[ z ∈ cy ] z ∈ˢ g) -> ∃[ z ∈ out ++ bs ] z ∈ˢ g
           shift (z , mz , gz) = z , ∈-++⁺ˡ out bs (∈-++⁺ˡ cy as mz) , gz
 
-  -- The circuit for fs: the loop l0, then one leg for each set, out
-  -- to a witness in C and back.
+  -- The circuit for fs: the loop l0, then one leg for each set the cycle
+  -- does not yet meet, out to a witness in C and back.
 
   makeCircuit : Loop ws r
         -> (C : List Node)
@@ -303,7 +303,15 @@ module _ {ws : Subgraph} {r : Node} where
 
       pick : (∃[ w ∈ C ] w ∈ˢ f)
           -> Circuit (f ∷ fs) ws r
-      pick (w , mw , fw) =
+      -- A cycle that already meets f needs no leg for it.
+      pick (w , mw , fw) with decideAny (test f) (Loop.cycle (Circuit.loop rest))
+      ... | witness z mz fz =
+        circuit (Circuit.loop rest) each
+        where
+          each : ∀[ g ∈ f ∷ fs ] ∃[ y ∈ Loop.cycle (Circuit.loop rest) ] y ∈ˢ g
+          each g here      = z , mz , fz
+          each g (there m) = Circuit.meets rest g m
+      ... | noneTrue _ =
         circuitCons f w fw (to w mw) (from w mw) fs rest
 
 ------------------------------------------------------------------------

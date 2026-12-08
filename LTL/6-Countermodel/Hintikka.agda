@@ -302,4 +302,4 @@ module _ {r : Val} (c : Circuit evPreds Ust r) where
 hintikkaStart : v0 ∈ Ust -> (l : Lasso v0)
              -> ∀[ A ∈ sub P ] holdsIn v0 A ≡ eval l A 0
 hintikkaStart {v0} mv0 l A mA =
-  hintikka (FairLoop.fairCircuit l) A mA (v0 , lassoRest l) (startValid mv0 l)
+  hintikka (FairLoop.fairCircuit l) A mA (v0 , lassoStem l) (startValid mv0 l)
