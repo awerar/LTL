@@ -354,11 +354,20 @@ uConv-trace = refl
 -- LTL.Pretty
 
 -- The printer on a short derivation, the forward half of (Lin) at p, on the
--- connectives and abbreviations, and on a countermodel.
+-- connectives and abbreviations, and on a countermodel.  A pc node with the
+-- modus ponens that discharges its premise is one line, PC 1.
 
 pretty-linFwd : renderDeriv (linFwd {var zero}) ≡
-  "⊢ ○ ¬ p ⇒ ¬ ○ p\n\n1  PC       (○ ¬ p ⇔ ¬ ○ p) ⇒ ○ ¬ p ⇒ ¬ ○ p\n2  Lin      ○ ¬ p ⇔ ¬ ○ p\n3  MP 1, 2  ○ ¬ p ⇒ ¬ ○ p\n"
+  "⊢ ○ ¬ p ⇒ ¬ ○ p\n\n1  Lin   ○ ¬ p ⇔ ¬ ○ p\n2  PC 1  ○ ¬ p ⇒ ¬ ○ p\n"
 pretty-linFwd = refl
+
+-- Ben-Ari's formula is the (T2) fact the step lemma derives for its one
+-- state, so the printed proof stops there: only the lines the conclusion
+-- rests on are printed.
+
+pretty-benAri : prove benAri ≡
+  "⊢ □ p ⇒ ○ □ p\n\n1  Exp   □ p ⇒ p ∧ ○ p ∧ ○ □ p\n2  PC 1  □ p ⇒ ○ □ p\n"
+pretty-benAri = refl
 
 pretty-sugar :
   showFormula (□ var 0 ⇒ var 0 ∧ ○ var 0 ∧ ○ □ var 0)

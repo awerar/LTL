@@ -73,10 +73,13 @@ not stated. The proposal discusses that distinction.
 
 [LTL/Pretty.agda](LTL/Pretty.agda) prints the result of `decide` in a
 readable form. For a valid formula you get a numbered Hilbert proof, where
-each line is an axiom or follows from earlier lines by MP or Gen. For an
-invalid one you get the lasso countermodel: the variables true at each time
-point, and where the loop starts. The abbreviations `⇔` and `◇` are printed
-as such.
+each line is an axiom or follows from earlier lines by MP, Gen, or PC: a
+tautological consequence of the lines it cites, the tautology itself not
+printed. Only the lines the conclusion rests on are shown, and the
+characteristic formula of each state the proof mentions is named once, as
+χ₁, χ₂, …, at the top. For an invalid formula you get the lasso
+countermodel: the variables true at each time point, and where the loop
+starts. The abbreviations `⇔` and `◇` are printed as such.
 
 From a terminal (needs Python 3):
 

@@ -381,7 +381,10 @@ module name). Folder names never equal a module name.
 10. **Readable output** (root) — `Pretty` (`prove`, `proveTree`, `proveLines`:
    decide results as numbered Hilbert proofs, trees, or lasso countermodels,
    rendered to `Agda.Builtin.String`; this is why `Base` takes `Nat` from
-   `Agda.Builtin.Nat`). `tools/show-proof` runs it from the terminal via
+   `Agda.Builtin.Nat`). A numbered proof prints a pc node with the modus
+   ponens that discharge its premises as one line, `PC i, j`; keeps only the
+   lines the conclusion rests on (`keptLines`), renumbered; and names the
+   characteristic formula of each state it mentions χᵢ (`Named`). `tools/show-proof` runs it from the terminal via
    `agda --interaction-json`. Rendering is slow for large certificates.
 
 ## Reviewing
