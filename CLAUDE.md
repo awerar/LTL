@@ -70,7 +70,7 @@ derivation or a certified finite lasso countermodel.
   uses a membership as a test result in a way the reader should see, it goes
   through a named bridge (`inStates-at`). "Set" means `Subset` only: lists
   (`Subgraph`, components, accumulators) are lists, with `∈`, `∈ᵛ`, `⊆`,
-  `∖`, `∩ˡ`, and a list's set is `listSet xs`. A list inside a set is always
+  `∖`, and a list's set is `listSet xs`. A list inside a set is always
   `Inside xs E`, never written out. `evPred` keeps m5's name although it is a
   set.
   Boolean-valued operators carry a superscript naming their domain:
@@ -216,7 +216,7 @@ module name). Folder names never equal a module name.
    all searches recurse on one); `DecEq` (the record `DecEq A` bundling a Boolean
    equality test `_≡ᵛ_` with its soundness and reflexivity; module
    `Membership`: lists decided by the test, `∈ᵛ`, `≢ᵛ`, list difference `∖`,
-   intersection `∩ˡ`, and their lemmas, and the sets `singleton v` and
+   and their lemmas, and the sets `singleton v` and
    `listSet xs`, which is `singleton x ∪ listSet ys` at `x ∷ ys` by computation; `Finite eq Pool`, `Exhaustible`
    with `⟦ x ≢ᵛ_ ⟧` as apartness);
    `Nodes` (parameterised by a
@@ -252,8 +252,8 @@ module name). Folder names never equal a module name.
    of a tautology is one, `instantiate-taut`); `SkelLemmas`
    (how `evalSkel` reads `⋁`, `⋀`, literals and implication chains `⇒List`,
    under any reading ρ; `litsRead`; `kSteps`, the (K○) instances that carry a
-   chain under ○, with `kStepsRead`; `taut⋁Intro`/`taut⋁Elim`/`taut⋀Intro`, the
-   tautologies behind ⋁ introduction, (L5) and ⋀ introduction; the Boolean side of every pc node);
+   chain under ○, with `kStepsRead`; `taut⋁Elim`/`taut⋀Intro`, the
+   tautologies behind (L5) and ⋀ introduction; the Boolean side of every pc node);
    `Deriv` (re-exports `Statement`'s `data ⊢_`: the five temporal axioms and
    the two of Until, (UExp) `uexp` and (UEv) `uev`,
    `mp`, `gen`, and `pc`, the only propositional rule, whose side condition
@@ -262,8 +262,8 @@ module name). Folder names never equal a module name.
    `tautologyHolds` reads back).
 3. **Derived rules (m4 Lemmas 1.1–1.2)** (`3-Rules/`) — `Prop` (the
    propositional rules the proof uses, each one pc node at a scheme over
-   `a b c d` closed by modus ponens: `⇒Trans` (L1), `combine`, `¬Elim` (L7),
-   `dne`, `refute`, `¬Intro`, `modusTollens`, `∧Fst`/`∧Snd`,
+   `a b c d` closed by modus ponens: `⇒Trans` (L1), `combine`,
+   `dne`, `∧Fst`/`∧Snd`,
    `¬⊥`, and `refuteUnder`/`contradictUnder`, refutations under a hypothesis;
    and `mpChain`, modus ponens along an implication chain `⇒List`); `Temporal` (D1–D6 as the proof uses them, the parts of (Exp) `□Elim`/`□○`/`□○□`/`□Unfold`, `kStepsDerivable`,
    `indRule`, `expConv`, and `¬□Persist`, the derivation of (T3); under a

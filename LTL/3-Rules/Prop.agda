@@ -1,8 +1,8 @@
 {-# OPTIONS --safe --without-K --exact-split #-}
 
 -- LTL.3-Rules.Prop -- the propositional rules the procedure uses: (L1)
--- transitivity, (L7) ¬ A ⇒ A ⇒ B, double negation, conjunction, and the
--- rules that close a refutation.
+-- transitivity, double negation, conjunction, the refutations under a
+-- hypothesis that close a removal, and modus ponens along a chain.
 --
 -- Each rule is one pc node at a scheme (pcScheme, LTL.2-Syntax.Deriv),
 -- closed by modus ponens against its premises: the scheme is a small
@@ -46,21 +46,8 @@ combine f g h =
 ------------------------------------------------------------------------
 -- Negation
 
--- (L7): a refuted formula implies anything.
-¬Elim : ⊢ ¬ A ⇒ A ⇒ B
-¬Elim = pcScheme (_ ∷ _ ∷ []) (¬ a ⇒ a ⇒ b) refl
-
 dne : ⊢ ¬ ¬ A ⇒ A
 dne = pcScheme (_ ∷ []) (¬ ¬ a ⇒ a) refl
-
--- A formula that implies both B and ¬ B is refuted.
-refute : ⊢ C ⇒ B -> ⊢ C ⇒ ¬ B -> ⊢ ¬ C
-refute f g =
-  mp (mp (pcScheme (_ ∷ _ ∷ []) ((a ⇒ b) ⇒ (a ⇒ ¬ b) ⇒ ¬ a) refl) f) g
-
--- A formula that implies its own negation is refuted.
-¬Intro : ⊢ A ⇒ ¬ A -> ⊢ ¬ A
-¬Intro f = mp (pcScheme (_ ∷ []) ((a ⇒ ¬ a) ⇒ ¬ a) refl) f
 
 ¬⊥ : ⊢ ¬ ⊥
 ¬⊥ = pcScheme [] (¬ ⊥) refl
@@ -77,11 +64,6 @@ contradictUnder : ⊢ D ⇒ A ⇒ B -> ⊢ B ⇒ C -> ⊢ A ⇒ ¬ C -> ⊢ D �
 contradictUnder f g h =
   mp (mp (mp (pcScheme (_ ∷ _ ∷ _ ∷ _ ∷ [])
                        ((d ⇒ a ⇒ b) ⇒ (b ⇒ c) ⇒ (a ⇒ ¬ c) ⇒ d ⇒ ¬ a) refl) f) g) h
-
--- A refutation passes back along an implication.
-modusTollens : ⊢ A ⇒ B -> ⊢ ¬ B -> ⊢ ¬ A
-modusTollens f g =
-  mp (mp (pcScheme (_ ∷ _ ∷ []) ((a ⇒ b) ⇒ ¬ b ⇒ ¬ a) refl) f) g
 
 ------------------------------------------------------------------------
 -- Conjunction

@@ -6,7 +6,7 @@
 -- searches, Inside xs Pool.  That invariant is the bridge between the lists a
 -- search walks and the set its pool is, and it gets the algebra (Inside-⊆,
 -- Inside-∩, Inside-apart, Inside-∖) that LTL.1-Lib.Subsets gives ⊆ˢ.  Lists on
--- their own (∈ᵛ, ∖, ∩ˡ) are Membership's, in LTL.1-Lib.DecEq.
+-- their own (∈ᵛ, ∖) are Membership's, in LTL.1-Lib.DecEq.
 --
 -- The graph layer (LTL.1-Lib.Graph, LTL.1-Lib.FairGraph) uses it at any node
 -- type; LTL.5-States.Valuation instantiates it at Val, and that instance is

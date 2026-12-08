@@ -155,6 +155,26 @@ def read_lines(path):
     return lines
 
 
+def _words(toks):
+    """The tokens of a line that are neither whitespace nor comment."""
+    return [t for t in toks if t.text.strip() and "Comment" not in t.cls]
+
+
+def _continuation(lines, lineno, indent):
+    """The words of the lines after line lineno (1-based) that are indented
+    more than indent: the rest of a declaration split over lines."""
+    more = []
+    for toks in lines[lineno:]:
+        words = _words(toks)
+        if not words:
+            continue
+        raw = "".join(t.text for t in toks)
+        if len(raw) - len(raw.lstrip(" ")) <= indent:
+            break
+        more += words
+    return more
+
+
 # ---------------------------------------------------------------------------
 # The definition graph
 
@@ -203,15 +223,21 @@ class Graph:
     def add_module(self, module, path):
         cur, cur_indent = None, -1            # owner of the current lines
         group = []                            # the definitions they go to
-        for lineno, toks in enumerate(read_lines(path), 1):
-            words = [t for t in toks if t.text.strip() and "Comment" not in t.cls]
+        lines = read_lines(path)
+        for lineno, toks in enumerate(lines, 1):
+            words = _words(toks)
             if not words:
                 continue
             raw = "".join(t.text for t in toks)
             indent = len(raw) - len(raw.lstrip(" "))
             first = words[0]
             if cur is None or indent <= cur_indent:
-                cur = self._start(module, words, cur, lineno)
+                head = words
+                if ("Keyword" in first.cls and first.text == "module"
+                        and words[-1].text == "="):
+                    # `module X =` with the applied module on the next lines
+                    head = words + _continuation(lines, lineno, indent)
+                cur = self._start(module, head, cur, lineno)
                 cur_indent = indent
                 group = self.cosig.pop(cur, [cur])
             if cur in (None, "skip"):

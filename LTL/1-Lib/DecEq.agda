@@ -7,7 +7,7 @@
 -- argument for it; LTL.2-Syntax.Skel's rowEq is the instance at rows (so at
 -- valuations), and LTL.9-Tests.GraphExamples has one at Nat.  Membership eq
 -- opens the record and adds membership ∈ᵛ, inequality ≢ᵛ, list difference
--- ∖, list intersection ∩ˡ, and the sets listSet xs and singleton v
+-- ∖, and the sets listSet xs and singleton v
 -- (LTL.1-Lib.Subsets).  It is a module rather than definitions inside the
 -- record, so each lemma stays a definition of its own.
 -- Finite eq Pool is exhaustibility (LTL.1-Lib.Exhaustible) with ≢ᵛ as the
@@ -95,24 +95,6 @@ module Membership {A : Set} (eq : DecEq A) where
   ∖-antitone ws {C} {D} s z m =
     ∈-∖⁺ C (∖-⊆ ws D z m)
          (∉ᵛ-intro C z (λ mc -> ∈ᵛ-false D z (∈-∖⁻ ws D m) (s z mc)))
-
-  -- List intersection.  C ∩ˡ D keeps the members of C that are in D; the
-  -- superscript tells it from ∩, the intersection of sets.
-
-  infixl 7 _∩ˡ_
-
-  _∩ˡ_ : List A -> List A -> List A
-  C ∩ˡ D = filter (_∈ᵛ D) C
-
-  ∩ˡ-fst : (C D : List A) -> C ∩ˡ D ⊆ C
-  ∩ˡ-fst C D z m = ∈-filter⁻ (_∈ᵛ D) C m
-
-  ∩ˡ-snd : (C D : List A) -> C ∩ˡ D ⊆ D
-  ∩ˡ-snd C D z m = ∈ᵛ-sound D z (filter-prop (_∈ᵛ D) C z m)
-
-  ∈-∩ˡ⁺ : {C : List A} {z : A} (D : List A)
-       -> z ∈ C -> z ∈ D -> z ∈ C ∩ˡ D
-  ∈-∩ˡ⁺ {C} {z} D mc md = ∈-filter⁺ (_∈ᵛ D) C mc (∈ᵛ-complete D z md)
 
 ------------------------------------------------------------------------
 -- Inductive finiteness

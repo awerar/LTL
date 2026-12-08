@@ -8,9 +8,8 @@
 -- fixing ρ (the module block below) and reasoning with these lemmas.
 -- Nothing here mentions states; the facts about chi and beta built on them
 -- are LTL.5-States.Taut.
--- taut⋁Intro, taut⋁Elim and taut⋀Intro, the tautologies behind ⋁
--- introduction, (L5) and ⋀ introduction, are the complete pc side
--- conditions here.
+-- taut⋁Elim and taut⋀Intro, the tautologies behind (L5) and ⋀
+-- introduction, are the complete pc side conditions here.
 
 module LTL.2-Syntax.SkelLemmas where
 
@@ -171,12 +170,6 @@ taut⋁Elim Cs C ρ =
   ⇒Chain ρ (map (λ D -> D ⇒ C) Cs) (⋁ Cs ⇒ C) λ g ->
     ⇒ᵇ-intro (evalSkel ρ (⋁ Cs)) (evalSkel ρ C)
              (⋁ElimTrue ρ Cs C (λ mD -> g (∈-map⁺ (λ D -> D ⇒ C) mD)))
-
--- ⋁ introduction as one pc node: a disjunct implies the disjunction.
-
-taut⋁Intro : (Cs : List Formula) {C : Formula} -> C ∈ Cs -> Tautology (C ⇒ ⋁ Cs)
-taut⋁Intro Cs {C} m ρ =
-  ⇒ᵇ-intro (evalSkel ρ C) (evalSkel ρ (⋁ Cs)) (⋁True ρ Cs m)
 
 -- ⋀ introduction as one pc node: the conjuncts, as a chain, imply the
 -- conjunction.
