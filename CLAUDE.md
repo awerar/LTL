@@ -91,7 +91,7 @@ derivation or a certified finite lasso countermodel.
   `Edges` (`Node -> Node -> Bool`), `Subgraph`
   (`List Node`: a vertex list, read as the subgraph of the edge test it
   induces; the type of every argument a graph notion is taken inside, such
-  as `ws` in `outs ws x`, `Reaches ws`, `Cert fs ws`, `Refuted ws`, and of
+  as `ws` in `outs ws x`, `Reaches ws`, `Cert fs ws`, `Removed ws`, and of
   `Ust`, while visited lists, components and accumulators stay `List Node`),
   `xs ⊆ ys`, `Closed[ G ▷ ws ] C`, `None f C`, `HoldsOutside R ws`,
   `Inside xs Pool`, `Finiteᵛ Pool` (all `LTL/1-Lib/Nodes.agda`; list
@@ -231,8 +231,8 @@ module name). Folder names never equal a module name.
    `cRemove` removes a `TerminalIn` with its `Reason`, `sink` or `unfair`;
    `decideTerminal`, one step of the search, gives a `FairIn` or a `Reason`;
    the search `fairOrCert`, the record `FairLoop` (a fair circuit with a stem), and
-   `certBlocks`, the induction a `Cert` supplies, whose answer is the removed
-   components each with a property `S` (`Blocks`); largest module).
+   `certFold`, the induction a `Cert` supplies, a fold carrying a property
+   `S ws` past each removed component; largest module).
    The P-module `StateGraph` applies both at `G = step` and re-exports them, so
    inside the P-modules their names read `Reaches ws`, `Cert fs ws`, and
    outside they take P first, `Cert (¬ Q) fs ws`.
@@ -260,9 +260,11 @@ module name). Folder names never equal a module name.
 3. **Derived rules (m4 Lemmas 1.1–1.2)** (`3-Rules/`) — `Prop` (the
    propositional rules the proof uses, each one pc node at a scheme over
    `a b c d` closed by modus ponens: `⇒Trans` (L1), `combine`, `¬Elim` (L7),
-   `dne`, `refute`, `¬Intro`, `modusTollens`, `∧Fst`/`∧Snd`/`∧Intro`, `liftP`;
+   `dne`, `refute`, `¬Intro`, `modusTollens`, `∧Fst`/`∧Snd`/`∧Intro`, `liftP`,
+   `¬⊥`, and `refuteUnder`/`contradictUnder`, refutations under a hypothesis;
    and `mpChain`, modus ponens along an implication chain `⇒List`); `Temporal` (D1–D6 as the proof uses them, `lit○`, `○∧Intro`,
-   `indRule`, `expConv`, and `¬□Persist`, the derivation of (T3); for Until
+   `indRule`, `expConv`, and `¬□Persist`, the derivation of (T3); under a
+   boxed hypothesis `□Twice`, `stepUnder`, `indUnder`, and `¬○⊥`; for Until
    the halves `uexpFwd`/`uexpBwd` of (UExp), the state instances `uNow`,
    `uLocal`, and `uPersist`/`¬uPersist`, the derivations of (T4)/(T5)).
 4. **Semantics on lassos** (`4-Semantics/`) — `Orbit` (positions `(s , rest)`,
@@ -309,10 +311,11 @@ module name). Folder names never equal a module name.
    and `evMiss` (outside: pending and unfulfilled, for the block case));
    `Taut` (Boolean facts about chi/beta under any reading ρ, the side conditions
    of the pc nodes: `skelRow`, `stepSkel` (skelRow meets the demands ρ
-   meets, so it is a successor), `chiReads`, `tautProj`, `tautStep`, `tautClose`);
-   `CompletePC` (`betaElimPC` (L5), `betaIntro`, `¬Beta`, and `closePC`:
-   refuted blocks covering `Ust` refute P, state completeness relativised to
-   `Ust`); `StepLemma` (`chiProj` and `chiLit`, Lemmas 2.7–2.8,
+   meets, so it is a successor), `chiReads`, `tautProj`, `tautStep`,
+   `tautSucc`/`tautJoin` (refuted lists combined by a covering, `Covers`),
+   `tautClose`);
+   `CompletePC` (`betaElimPC` (L5) and `closePC`: a refutation of beta of a
+   list holding `Ust` refutes P, state completeness relativised to `Ust`); `StepLemma` (`chiProj` and `chiLit`, Lemmas 2.7–2.8,
    `stepLemma : ⊢ chi v ⇒ ○ (beta (outs allStates v))`: the pc node
    `tautStep` under ○, its premises (the demands and state instances)
    discharged by (K○), so its size grows with `sub P`, not with the states).
@@ -337,11 +340,13 @@ module name). Folder names never equal a module name.
    where B comes, resp. along the finite scan, with (T4) and (T5)).
 7. **SCC certificates** (`7-SCC/`, m5, P-modules applying `FairGraph`'s
    theorem to the state graph): `SccExtract` (`certRefutesP`: a certificate
-   refutes P, by `certBlocks` with the hypothesis `Refuted ws` and each removed
-   component refuted once as a whole (`BlockRef`), then `closePC`; its two cases
-   `extractR1`/`sinkBlock`, a sink, and `extractBlock`, a block where every
-   state implies some X and ¬ □ X: X = A for ¬ □ A, X = ¬ B for A U B by
-   (UEv)).
+   refutes P, by `certFold` carrying the record `Removed ws` (the states of
+   `Ust` outside ws, listed as `done`, with one derivation of
+   `□ ¬ beta done`), then `closePC`; each removal refutes its component
+   under that hypothesis and joins it to `done` (`removeBy`), so every
+   derivation is used once; its two cases `sinkStep`, a sink, and
+   `blockStep`/`blockRef`, a block where every state implies some X and
+   ¬ □ X: X = A for ¬ □ A, X = ¬ B for A U B by (UEv)).
 8. **Decision procedure** (`8-Procedures/`) — `Answer`
    (`Countermodel`, the procedure's own countermodel, kept apart from
    `Statement`'s `LassoCountermodel`; `isProof` with `proofFrom` and `countermodelFrom`:
@@ -406,7 +411,7 @@ rest mirrors □:
 - `A U B` is a second kind of eventuality (`evU`), pending where it holds and
   fulfilled where B does, with fairness set `¬ (A U B) ∨ B`. (T4) is its
   persistence, as (T3) is for ¬ □ A.
-- A block where it stays pending is refuted by the same `extractBlock` as
+- A block where it stays pending is refuted by the same `blockRef` as
   for □, with X = ¬ B: the invariant implies □ ¬ B by (Ind), and A U B
   implies ¬ □ ¬ B by (UEv).
 - On a lasso, `evalAt (A U B)` scans the orbit in order; `evalU-unfold` is

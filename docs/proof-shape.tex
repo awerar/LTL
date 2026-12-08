@@ -493,29 +493,26 @@ one in $W$ (\agda{fairInMono}); a certificate there extends by
 
 \paragraph{What a certificate is for.}
 Read as data, $\Cert$ is an order of removal.  Read as a proof, it is an
-induction principle.  Write \agda{HoldsOutside}\,$R\,W$ for ``$R$ holds at every
-node not in $W$''.
+induction principle: a fold along that order.
 
-\begin{lemma}[\agda{certBlocks}]
-Let $R$ be a property of nodes and $S$ one of lists of nodes, with $S(C)$
-giving $R$ throughout $C$, and suppose
+\begin{lemma}[\agda{certFold}]
+Let $S$ be a property of subgraphs, and suppose
 \begin{itemize}
-\item[(sink)] for every $W$ and $x\in W$ with no successor in $W$: if $R$ holds
-  outside $W$ then $S([x])$;
-\item[(block)] for every $W$, every $C$ closed under successors inside $W$ and
-  every $f\in\mathit{fs}$ with no member in $C$: if $R$ holds outside $W$ then
-  $S(C)$.
+\item[(sink)] for every $W$, every $x\in W$ with no successor in $W$ and every
+  $C$ all of whose members are $x$: $S(W)$ gives $S(W\setminus C)$;
+\item[(block)] for every $W$, every $C\subseteq W$ closed under successors
+  inside $W$ and every $f\in\mathit{fs}$ with no member in $C$: $S(W)$ gives
+  $S(W\setminus C)$.
 \end{itemize}
-Then from $\Cert\,\mathit{fs}\,W$ and $R$ outside $W$ follow lists
-$C_1,\dots,C_k$ covering $W$, each with $S(C_i)$ (\agda{Blocks}).
+Then from $\Cert\,\mathit{fs}\,W$ and $S(W)$ follows $S([\,])$.
 \end{lemma}
 \begin{proof}
-Induction on the certificate.  At \agda{cNil} nothing is left to cover.  At
-\agda{cRemove}\,$t$, the reason gives a block containing the removed component
-(\agda{removedBlock}: $[r]$ by (sink), since a sink's component is $r$ alone,
-or the component by (block)), hence $R$ on the component, and then $R$ holds
-outside $W\setminus\scc_W(r)$ (\agda{dropOutside}), which is the hypothesis for
-the rest of the certificate.
+Induction on the certificate.  At \agda{cNil} there is nothing to do.  At
+\agda{cRemove}\,$t$ the removed component is $\scc_W(r)$; a sink's component
+is $r$ alone (\agda{sinkAlone}), and an unfair one lies in $W$
+(\agda{componentIn}) and is closed there (\agda{componentClosed}).  The
+matching hypothesis gives $S(W\setminus\scc_W(r))$, the start for the rest of
+the certificate.
 \end{proof}
 
 The two hypotheses ask only for what the refutations of
@@ -526,7 +523,7 @@ They mention no component.
 The textbook SCC argument says that an infinite path in a finite graph
 eventually stays inside one component.  Nothing of the kind is used here.  The
 negative answer is never stated as ``there is no fair path''; it is a finite
-object, and the only thing done with it is the induction of \agda{certBlocks}.
+object, and the only thing done with it is the fold of \agda{certFold}.
 That the two answers exclude each other is not proved in the graph layer at
 all: it follows, for the instance that matters, from soundness
 (\agda{cmUnderivable}, Section~\ref{sec:correct}).
@@ -585,10 +582,14 @@ about $\chi$ and $\beta$ are tautologies proved under an arbitrary reading
 (\texttt{5-States/Taut}), each discharged by modus ponens
 (\texttt{5-States/CompletePC}):
 
-\begin{lemma}[(L5) for $\beta$: \agda{betaElimPC}, \agda{betaIntro}, \agda{¬Beta}]
-If $\proves\chi_w\to C$ for every $w\in U$ then $\proves\beta_U\to C$;
-$\proves\chi_w\to\beta_U$ for $w\in U$; and if $\proves\neg\chi_w$ for every
-$w\in U$ then $\proves\neg\beta_U$.
+\begin{lemma}[(L5) for $\beta$: \agda{betaElimPC}]
+If $\proves\chi_w\to C$ for every $w\in U$ then $\proves\beta_U\to C$.
+\end{lemma}
+
+\begin{lemma}[Covering: \agda{tautSucc}, \agda{tautJoin}]
+If every member of $Y$ is in $X$ or in $Z$ (\agda{Covers}), then
+$\beta_Y\to\neg\beta_X\to\beta_Z$ and
+$\neg\beta_X\to\neg\beta_Z\to\neg\beta_Y$ are tautologies.
 \end{lemma}
 
 \subsection*{The step lemma}
@@ -626,57 +627,75 @@ derives it, and (T4), (T5) because (UExp) does.
 
 \subsection*{The induction}
 
-The properties established by \agda{certBlocks} are
+The property carried along the certificate by \agda{certFold} is the record
+\agda{Removed}\,$W$:
 \[
-  \agda{UstRef}\,u \;:=\; u\in\Ust\ \Rightarrow\ \proves\neg\chi_u ,
-  \qquad
-  \agda{BlockRef}\,C \;:=\; \proves\neg\beta_{C\cap\Ust} ,
-  \qquad
-  \agda{Refuted}\,W := \agda{HoldsOutside}\;\agda{UstRef}\;W ,
+  W\subseteq\Ust,\qquad
+  \text{a list } \mathit{done} \text{ holding every state of } \Ust
+  \text{ outside } W,\qquad
+  \proves\Always\neg\beta_{\mathit{done}} .
 \]
-relativised to $\Ust$ because \agda{HoldsOutside} ranges over every valuation;
-a refuted block refutes each of its states in $\Ust$ (\agda{fromBlock}).
-The induction starts from $\agda{Refuted}\,\Ust$, which holds vacuously
-(\agda{ustRefuted}).
+It holds at the start with $\mathit{done}=[\,]$, since $\beta_{[\,]}=\bot$
+(\agda{noneRemoved}: (Gen) of $\neg\bot$).  Each removal of $C$ refutes $C$
+\emph{under the hypothesis} $H:=\Always\neg\beta_{\mathit{done}}$, without
+using its derivation, and then joins $C$ to $\mathit{done}$:
 
-\begin{lemma}[Sink case, \at{extractR1}{7-SCC/SccExtract}]
-If $u\in\Ust$ has no successor in $W$ and $\agda{Refuted}\,W$, then
-$\proves\neg\chi_u$.
+\begin{lemma}[\at{removeBy}{7-SCC/SccExtract}]
+If $\proves H\to\neg\beta_Z$ for a list $Z$ holding the states of $C$ in
+$\Ust$, then \agda{Removed}\,$(W\setminus C)$, with
+$\mathit{done}':=Z\mathbin{+\!\!+}\mathit{done}$.
 \end{lemma}
 \begin{proof}
-Every state-successor $w$ of $u$ is in $\Ust$ (\agda{ustClosed}) and not in $W$
-($u$ is a sink there), so $\proves\neg\chi_w$ by hypothesis.  Hence
-$\proves\neg\beta_{\outs(u)}$ (\agda{¬Beta}), then
-$\proves\Next\neg\beta_{\outs(u)}$ (D1) and $\proves\neg\Next\beta_{\outs(u)}$
-(Lin), which contradicts the step lemma.  When $u$ has no state-successor at
-all, $\beta_{\outs(u)}=\bot$ and the argument is the same.
-\agda{sinkBlock} turns this into $\agda{BlockRef}\,[u]$.
+$H\to\neg\beta_{\mathit{done}}$ by (Exp), so $H\to\neg\beta_{\mathit{done}'}$
+by \agda{tautJoin}.  Modus ponens with the derivation of $H$ gives
+$\proves\neg\beta_{\mathit{done}'}$, and (Gen) boxes it.
 \end{proof}
 
-\begin{lemma}[Block case, \agda{extractBlock}]
-Let $C$ be closed under successors inside $W$, let $D=C\cap\Ust$, let $X$ be
-a formula, and suppose that $\proves\chi_z\to X$ and
-$\proves\chi_z\to\neg\Always X$ for every $z\in D$.  If
-$\agda{Refuted}\,W$, then $\proves\neg\beta_D$.
+The derivation of $H$ is used once, here, so the derivation grows linearly
+with the certificate: each removal adds one refutation of its component, and
+no refutation is copied into a later one.  The hypothesis is boxed so that it
+holds at the next instant, $H\to\Next\neg\beta_{\mathit{done}}$, and also
+under (Ind), since $H\to\Always H$ (\agda{□Twice}).  A state whose successors
+lie in $\mathit{done}$ or in $Z$ steps into $Z$: the step lemma and
+\agda{tautSucc} give
+$\proves\chi_w\to\Next(\neg\beta_{\mathit{done}}\to\beta_Z)$
+(\agda{stepInto}), and (K$\Next$) with $H$ gives
+$\proves H\to\chi_w\to\Next\beta_Z$ (\agda{stepUnder}).  Every successor of a
+state of $W$ is in $\Ust$ (\agda{ustClosed}).
+
+\begin{lemma}[Sink case, \at{sinkStep}{7-SCC/SccExtract}]
+If $x\in W$ has no successor in $W$, then $\proves H\to\neg\chi_x$.
 \end{lemma}
 \begin{proof}
-Take the invariant $B:=\beta_D$.
+Every successor of $x$ is in $\Ust$ and not in $W$, so in $\mathit{done}$:
+$x$ steps into $Z=[\,]$, so $H\to\chi_x\to\Next\bot$, and
+$\proves\neg\Next\bot$ by (D1) and (Lin) (\agda{¬○⊥}).  With $Z=[x]$,
+\agda{removeBy} removes the sink's component.
+\end{proof}
+
+\begin{lemma}[Block case, \agda{blockRef}]
+Let $C\subseteq W$ be closed under successors inside $W$, let $X$ be a
+formula, and suppose that $\proves\chi_z\to X$ and
+$\proves\chi_z\to\neg\Always X$ for every $z\in C$.  Then
+$\proves H\to\neg\beta_C$.
+\end{lemma}
+\begin{proof}
+Take the invariant $B:=\beta_C$.
 \begin{itemize}
 \item[(i)] $\proves B\to X$: \agda{betaElimPC}.
-\item[(ii)] $\proves B\to\Next B$: for $z\in D$, the step lemma gives
-  $\chi_z\to\Next\beta_{\outs(z)}$.  A successor $w$ outside $W$ is refuted by
-  hypothesis (it is in $\Ust$ by \agda{ustClosed}); one inside $W$ is in $C$
-  by closure and in $\Ust$ by \agda{ustClosed}, so in $D$, and
-  $\chi_w\to B$.  Hence $\beta_{\outs(z)}\to B$, and under $\Next$
-  (D2).
-\item[(iii)] $\proves B\to\Always X$: (Ind) through (D5) (\agda{indRule}) gives
-  $B\to\Always B$, and (D3) with (i) gives $\Always B\to\Always X$.
+\item[(ii)] $\proves H\to B\to\Next B$: each $z\in C$ steps into $C$, since a
+  successor inside $W$ is in $C$ by closure and one outside $W$ is in
+  $\mathit{done}$; then \agda{betaElimPC} over $C$.
+\item[(iii)] $\proves H\to B\to\Always B$: (Ind) with $H$ standing under its
+  $\Always$ (\agda{indUnder}); and (D3) with (i) gives $\Always B\to\Always X$.
 \end{itemize}
-And $\proves B\to\neg\Always X$ by \agda{betaElimPC}.
+And $\proves B\to\neg\Always X$ by \agda{betaElimPC}, so
+$\proves H\to\neg B$ (\agda{contradictUnder}).
 \end{proof}
 
 One use of (Ind) refutes the whole block, once.  \agda{blockStep}
-adapts the lemma to \agda{certBlocks}'s (block) hypothesis: the missed fairness
+adapts the lemma to \agda{certFold}'s (block) hypothesis, and \agda{removeBy}
+joins $C$ itself to $\mathit{done}$.  The missed fairness
 set is read back as some $\agda{evPred}\,e$ (\agda{∈-evPreds⁻}); missing it
 gives, at each $z$, that the eventuality is pending and not fulfilled
 (\agda{evMiss}), and \agda{chiLit} turns both bits into implications from
@@ -688,23 +707,23 @@ promise is cashed in, as $\neg\Always A$ is for $\Always$.
 \subsection*{Closing: \agda{certRefutesP} and \agda{provableSCC}}
 
 \begin{lemma}[\at{closePC}{5-States/CompletePC}]
-If $C_1,\dots,C_k$ cover $\Ust$ and $\proves\neg\beta_{C_i\cap\Ust}$ for each
-$i$, then $\proves\neg P$.
+If a list $U$ holds every state of $\Ust$ and $\proves\neg\beta_U$, then
+$\proves\neg P$.
 \end{lemma}
 \begin{proof}
-The formula $\Sigma\to
-\neg\beta_{C_1\cap\Ust}\to\cdots\to\neg\beta_{C_k\cap\Ust}\to\neg P$ is a
-tautology (\agda{tautClose}): a reading $\rho$ satisfying $\Sigma$
-is a state (\agda{skelRow}); if it made $P$ true, that state would contain
-$P$, so lie in $\Ust$ (\agda{ustSeed}), so in some $C_i$, whose $\beta$ it
-makes true.  $\Sigma$ is discharged by \agda{stateConditionDerivable}, and
-each block by its refutation.
+The formula $\Sigma\to\neg\beta_U\to\neg P$ is a tautology (\agda{tautClose}):
+a reading $\rho$ satisfying $\Sigma$ is a state (\agda{skelRow}); if it made $P$
+true, that state would contain $P$, so lie in $\Ust$ (\agda{ustSeed}), so in
+$U$, whose $\beta$ it makes true.  $\Sigma$ is discharged by
+\agda{stateConditionDerivable}, and $\neg\beta_U$ by its refutation.
 \end{proof}
 
 This is state completeness relativised to $\Ust$: no state outside $\Ust$
-appears in the derivation.  \agda{certRefutesP} applies it to the blocks of
-\agda{certBlocks}, and at $P=\neg Q$, \agda{provableSCC} concludes $\proves Q$
-by double negation.  This branch never mentions a lasso.
+appears in the derivation.  \agda{certRefutesP} folds the certificate from
+$W=\Ust$ to $W=[\,]$, where $\mathit{done}$ holds all of $\Ust$, reads
+$\neg\beta_{\mathit{done}}$ off its box (Exp) and applies \agda{closePC}; at
+$P=\neg Q$, \agda{provableSCC} concludes $\proves Q$ by double negation.  This
+branch never mentions a lasso.
 
 \section{The countermodel branch: a fair circuit gives a lasso}\label{sec:lasso}
 
@@ -824,6 +843,13 @@ checked.
   rounds and pigeonhole in \S5, and \texttt{m5}'s trap lemma and comparison
   section are not formalised.  The SCC search replaces the elimination; the
   certificate's (sink) and (block) cases are what (R1) and (R2) become.
+\item \emph{Removed components are refuted under a hypothesis.}
+  \texttt{m5} refutes each removed component outright, from refutations of the
+  states removed before it.  A Hilbert derivation is a tree, so each such use
+  would copy an earlier refutation, and the copies multiply along the removal
+  order.  Here one derivation of $\Always\neg\beta_{\mathit{done}}$ is carried
+  instead, each component is refuted under it, and each derivation is used
+  once (\agda{removeBy}).
 \item \emph{$\Ust$ instead of $\St$.}  The search runs on the states reachable
   from a state containing $\neg Q$, and so do the derivations: the states
   outside are handled inside one tautology, by \agda{ustSeed}.
@@ -864,7 +890,7 @@ Growing search, reachability & \agda{closure}, \agda{reachable} & \texttt{1-Lib/
 Terminal component & \agda{TerminalIn}, \agda{findTerminal} & \texttt{1-Lib/FairGraph}\\
 Fair circuit / certificate & \agda{Circuit}, \agda{FairIn}, \agda{Cert} & \texttt{1-Lib/FairGraph}\\
 The graph theorem & \agda{fairOrCert} & \texttt{1-Lib/FairGraph}\\
-Certificate induction & \agda{certBlocks} & \texttt{1-Lib/FairGraph}\\
+Certificate induction & \agda{certFold} & \texttt{1-Lib/FairGraph}\\
 Tautology test for (PC), schemes & \agda{isTaut}, \agda{instantiate} & \texttt{2-Syntax/Skel}\\
 Propositional rules & \agda{⇒Trans}, \agda{refute}, \dots & \texttt{3-Rules/Prop}\\
 Derived rules (D1)--(D6), Until's & \agda{○Gen}, \agda{indRule}, \agda{expConv}, \agda{¬□Persist}, \agda{uPersist}, \dots & \texttt{3-Rules/Temporal}\\
@@ -880,7 +906,7 @@ Tautologies about $\chi$, $\beta$ & \agda{tautStep}, \agda{tautClose} & \texttt{
 Step lemma & \agda{stepLemma}, \agda{chiProj} & \texttt{5-States/StepLemma}\\
 Lassos & \agda{Lasso}, \agda{circuitFair} & \texttt{6-Countermodel/Lasso}\\
 Hintikka's lemma & \agda{globalFulfil}, \agda{hintikka} & \texttt{6-Countermodel/Hintikka}\\
-Refutation by certificate & \agda{extractR1}, \agda{extractBlock}, \agda{certRefutesP} & \texttt{7-SCC/SccExtract}\\
+Refutation by certificate & \agda{sinkStep}, \agda{blockRef}, \agda{certRefutesP} & \texttt{7-SCC/SccExtract}\\
 
 The procedure & \agda{provableSCC}, \agda{decide} & \texttt{8-Procedures/Decide}\\
 Bridge to \agda{Statement} & \agda{⊢-valid}, \agda{toCountermodel} & \texttt{8-Procedures/Correct}\\

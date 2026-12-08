@@ -67,6 +67,22 @@ refute f g =
 ¬Intro : ⊢ A ⇒ ¬ A -> ⊢ ¬ A
 ¬Intro f = mp (pcScheme (_ ∷ []) ((a ⇒ ¬ a) ⇒ ¬ a) refl) f
 
+¬⊥ : ⊢ ¬ ⊥
+¬⊥ = pcScheme [] (¬ ⊥) refl
+
+-- Refutations under a hypothesis D.  A formula that, under D, implies a
+-- refuted one is refuted under D.
+refuteUnder : ⊢ D ⇒ A ⇒ B -> ⊢ ¬ B -> ⊢ D ⇒ ¬ A
+refuteUnder f g =
+  mp (mp (pcScheme (_ ∷ _ ∷ _ ∷ []) ((c ⇒ a ⇒ b) ⇒ ¬ b ⇒ c ⇒ ¬ a) refl) f) g
+
+-- A formula that, under D, implies B, where B implies C and the formula
+-- implies ¬ C, is refuted under D.
+contradictUnder : ⊢ D ⇒ A ⇒ B -> ⊢ B ⇒ C -> ⊢ A ⇒ ¬ C -> ⊢ D ⇒ ¬ A
+contradictUnder f g h =
+  mp (mp (mp (pcScheme (_ ∷ _ ∷ _ ∷ _ ∷ [])
+                       ((d ⇒ a ⇒ b) ⇒ (b ⇒ c) ⇒ (a ⇒ ¬ c) ⇒ d ⇒ ¬ a) refl) f) g) h
+
 -- A refutation passes back along an implication.
 modusTollens : ⊢ A ⇒ B -> ⊢ ¬ B -> ⊢ ¬ A
 modusTollens f g =

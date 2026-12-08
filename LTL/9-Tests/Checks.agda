@@ -139,9 +139,9 @@ Ust-¬Bnb = refl
 -- LTL.8-Procedures.Decide: the graph search
 
 -- The certificates, as removal orders.  For Ben-Ari's formula Ust has one
--- state, a sink, so only extractR1 runs.  For  □ p ⇒ □ ○ p  one state is a
+-- state, a sink, so only sinkStep runs.  For  □ p ⇒ □ ○ p  one state is a
 -- sink and leaves first; what remains is a block whose eventuality is
--- unfulfillable, refuted by extractBlock with one use of (Ind).
+-- unfulfillable, refuted by blockRef with one invariant.
 
 shape-benAri : sccShape benAri ≡ removedSink ∷ emptied ∷ []
 shape-benAri = refl
@@ -159,8 +159,8 @@ scc-◇P = refl
 -- LTL.8-Procedures.Decide
 
 -- Ben-Ari's formula and  □ p ⇒ □ ○ p  are valid: the answer is a derivation.
--- Both derivations are produced, so the search, certBlocks, extractR1 and
--- extractBlock all run.
+-- Both derivations are produced, so the search, certFold, sinkStep and
+-- blockStep all run.
 
 decide-benAri : isProof (decide benAri) ≡ true
 decide-benAri = refl
@@ -176,12 +176,13 @@ bnbProof = proofFrom (decide bnb) refl
 
 -- The certificates are short.  For (S),  □ p ⇒ p , Ust (¬ (□ p ⇒ p)) is
 -- empty, so the derivation is the closing pc node (closePC) with the state
--- condition discharged (its own pc node, with its one instance by □Elim),
--- then double negation: 11 constructors, 5 of them pc nodes.
+-- condition discharged (its own pc node, with its one instance by □Elim)
+-- and the empty refutation □ ¬ ⊥ read back by □Elim, then double negation:
+-- 20 constructors, 8 of them pc nodes.
 
 axT-size : derivSize (proofFrom (decide (□ var zero ⇒ var zero)) refl)
            ∷ derivPC (proofFrom (decide (□ var zero ⇒ var zero)) refl)
-           ∷ [] ≡ 11 ∷ 5 ∷ []
+           ∷ [] ≡ 20 ∷ 8 ∷ []
 axT-size = refl
 
 -- ◇ p is not valid, and the answer is a lasso.  The procedure runs on

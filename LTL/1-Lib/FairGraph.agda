@@ -9,7 +9,7 @@
 --         component at a time, each a sink or missing some set (Cert).
 --
 -- A fair circuit with a stem into it from a vertex v is a FairLoop, what a
--- lasso is; certBlocks is the induction principle a Cert supplies.  The
+-- lasso is; certFold is the induction principle a Cert supplies.  The
 -- module is parameterised like LTL.1-Lib.Graph, whose trails and reachable
 -- vertices it uses; the fairness sets are fs : List (Subset Node).
 --
@@ -130,6 +130,9 @@ record TerminalIn (ws : Subgraph) : Set where
   rInComponent : r ∈ component
   rInComponent = sccOf-self r rIn
 
+  componentIn : component ⊆ ws
+  componentIn y my = reachIn ws r (sccReach ws r y my)
+
   componentClosed : Closed[ G ▷ ws ] component
   componentClosed = terminalClosed ws r terminal
 
@@ -144,7 +147,7 @@ record TerminalIn (ws : Subgraph) : Set where
   sinkAlone : Sink ws r -> ∀[ y ∈ component ] y ≡ r
   sinkAlone e y my = sinkOnly ws r e (sccReach ws r y my)
 
-open TerminalIn using (component; rInComponent; componentClosed;
+open TerminalIn using (component; rInComponent; componentIn; componentClosed;
                      repReaches; reachesRep; sinkAlone)
 
 ------------------------------------------------------------------------
@@ -394,65 +397,24 @@ record FairLoop (fs : List (Subset Node)) (vs : Subgraph)
     fairCircuit : Circuit fs vs r
 
 ------------------------------------------------------------------------
--- What a certificate is for: an induction over the removal order.  R is the
--- property to establish of every vertex and S of a removed component as a
--- whole (for LTL.7-SCC.SccExtract, refutability of chi and of beta);
--- fromS reads R off S on the component's vertices.  The hypothesis carried
--- is "R holds outside ws".  The sink and block cases are the two
--- hypotheses of certBlocks; they ask only for what each refutation uses, a
--- sink and a closed block, not for a component.  The answer is the removed
--- components with S, covering ws (Blocks), so a user can take S once per
--- component.
+-- What a certificate is for: a fold over the removal order.  S ws is what is
+-- known while ws is left; each step carries it past one removed component C,
+-- a sink's (all of it the representative x) or one missing a fairness set.
+-- The steps ask only for what a refutation uses, and the fold ends at S [].
 
-module _ (fs : List (Subset Node)) (R : Node -> Set) (S : List Node -> Set)
-         (fromS     : (C : List Node) -> S C -> ∀[ z ∈ C ] R z)
-         (sinkCase  : (ws : Subgraph) (x : Node) -> Sink ws x
-                   -> HoldsOutside R ws -> S (x ∷ []))
-         (blockCase : (ws : Subgraph) (C : List Node) (f : Subset Node) -> f ∈ fs
-                   -> Closed[ G ▷ ws ] C -> None f C
-                   -> HoldsOutside R ws -> S C)
+module _ (fs : List (Subset Node)) (S : Subgraph -> Set)
+         (sinkStep  : (ws : Subgraph) (C : List Node) (x : Node) -> x ∈ ws
+                   -> Sink ws x -> (∀[ y ∈ C ] y ≡ x) -> S ws -> S (ws ∖ C))
+         (blockStep : (ws : Subgraph) (C : List Node) (f : Subset Node) -> f ∈ fs
+                   -> C ⊆ ws -> Closed[ G ▷ ws ] C -> None f C
+                   -> S ws -> S (ws ∖ C))
          where
 
-  Blocks : Subgraph -> Set
-  Blocks ws = Σ[ bs ∈ List (Σ (List Node) S) ] (∀[ z ∈ ws ] ∃[ b ∈ bs ] z ∈ fst b)
-
-  -- One removal step: R holds outside ws ∖ C once it holds outside ws and
-  -- on C.
-
-  dropOutside : (ws : Subgraph) (C : List Node)
-             -> HoldsOutside R ws -> (∀[ y ∈ C ] R y)
-             -> HoldsOutside R (ws ∖ C)
-  dropOutside ws C ih onC y eo with y ∈ᵛ C in ec
-  ... | true  = onC y (∈ᵛ-sound C y ec)
-  ... | false =
-    ih y (∉ᵛ-intro ws y λ my -> ∈ᵛ-false (ws ∖ C) y eo (∈-∖⁺ C my ec))
-
-  -- A component removed for a reason, as a block with S: a sink's
-  -- component is its representative alone, so it goes as the block [ r ];
-  -- an unfair one goes whole.
-
-  removedBlock : (t : TerminalIn ws) -> Reason fs t -> HoldsOutside R ws
-              -> Σ[ b ∈ Σ (List Node) S ] component t ⊆ fst b
-  removedBlock {ws} t (sink e) ih =
-    (r ∷ [] , sinkCase ws r e ih) ,
-    λ y my -> subst (λ x -> x ∈ r ∷ []) (sym (sinkAlone t e y my)) here
-    where open TerminalIn t using (r)
-  removedBlock {ws} t (unfair f mf mis) ih =
-    (component t , blockCase ws (component t) f mf (componentClosed t) mis ih) ,
-    λ y my -> my
-
-  certBlocks : Cert fs ws -> HoldsOutside R ws -> Blocks ws
-  certBlocks       cNil              ih = [] , λ z ()
-  certBlocks {ws} (cRemove t why c) ih with removedBlock t why ih
-  ... | b , inB = b ∷ fst rest , cover
-    where
-      onC : ∀[ y ∈ component t ] R y
-      onC y my = fromS (fst b) (snd b) y (inB y my)
-
-      rest : Blocks (ws ∖ component t)
-      rest = certBlocks c (dropOutside ws (component t) ih onC)
-
-      cover : ∀[ z ∈ ws ] ∃[ b' ∈ b ∷ fst rest ] z ∈ fst b'
-      cover z mz with z ∈ᵛ component t in ec
-      ... | true  = b , here , inB z (∈ᵛ-sound (component t) z ec)
-      ... | false = there-∃ (snd rest z (∈-∖⁺ (component t) mz ec))
+  certFold : Cert fs ws -> S ws -> S []
+  certFold       cNil                           s = s
+  certFold {ws} (cRemove t (sink e) c)          s =
+    certFold c (sinkStep ws (component t) r rIn e (sinkAlone t e) s)
+    where open TerminalIn t using (r; rIn)
+  certFold {ws} (cRemove t (unfair f mf mis) c) s =
+    certFold c (blockStep ws (component t) f mf (componentIn t) (componentClosed t)
+                          mis s)

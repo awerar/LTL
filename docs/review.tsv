@@ -359,6 +359,7 @@ LTL.4-Semantics.Orbit.∈-stretchStates⁻	8b45a6cb23ff	2026-11-23
 LTL.4-Semantics.Orbit.∈orbit-iter	a39f3a6a6bb5	2026-12-04	
 LTL.4-Semantics.Orbit.∈orbitN-iter	30ce9da44df3	2026-11-23	
 LTL.4-Semantics.OrbitEval.evalAt	073d2cf57300	2026-12-03	
+LTL.4-Semantics.OrbitEval.evalU-intro	98265015cab0	2026-12-04	
 LTL.4-Semantics.OrbitEval.evalU-unfold	069a2ca7b97d	2026-12-03	
 LTL.4-Semantics.OrbitEval.evalU-witness	94e76ed64a31	2026-12-04	
 LTL.4-Semantics.OrbitEval.eval∧-intro	187d2055a17b	2026-12-03	

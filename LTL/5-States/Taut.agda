@@ -13,8 +13,9 @@
 -- (□ A ⇒ A, B ⇒ A U B, A U B ⇒ A ∨ B) as true.  No valuation is enumerated:
 -- the reading IS the state.  If ρ also meets what a step from v demands,
 -- skelRow is a successor of v (tautStep, the step lemma); if ρ makes P true,
--- skelRow is in Ust, so it is in a refuted block (tautClose, the end of the
--- derivation).
+-- skelRow is in Ust, so among the refuted states (tautClose, the end of the
+-- derivation).  Refuted lists are combined by a covering (tautSucc,
+-- tautJoin).
 -- Conversely, a reading that makes chi v true reads every subformula of P
 -- as v does (chiReads), so chi v implies the literal of any subformula
 -- (tautProj).
@@ -24,7 +25,7 @@ open import LTL.2-Syntax.Formula using (Formula)
 module LTL.5-States.Taut (P : Formula) where
 
 open import LTL.5-States.Common
-open import LTL.5-States.Valuation P using (Val; holdsIn; _∩ˡ_; ∈-∩ˡ⁺)
+open import LTL.5-States.Valuation P using (Val; holdsIn)
 open import LTL.5-States.State P
 open import LTL.5-States.Step P
 open import LTL.5-States.StateGraph P using (outs; ∈-outs⁺)
@@ -143,33 +144,68 @@ tautStep v ρ =
         (chiTrue ρ)
 
 ------------------------------------------------------------------------
--- The closing tautology: given lists Cs covering Ust, the state condition
--- and the refutations of beta of each C (cut down to Ust) imply ¬ P.  A
--- reading making P true gives a state containing P, which lies in Ust
--- (ustSeed), so in some C, whose beta it makes true.
+-- Covering: every member of Ys is in Xs or in Zs.  A reading that makes
+-- beta Ys true and beta Xs false then makes beta Zs true, since the true
+-- disjunct of beta Ys is a disjunct of one of the two.
 
-closeFormula : List (List Val) -> Formula
-closeFormula Cs =
-  stateCondition ⇒ ⇒List (map (λ C -> ¬ beta (C ∩ˡ Ust)) Cs) (¬ P)
+Covers : List Val -> List Val -> List Val -> Set
+Covers Ys Xs Zs = ∀[ y ∈ Ys ] (y ∈ Xs ⊎ y ∈ Zs)
 
-tautClose : (Cs : List (List Val)) -> (∀[ z ∈ Ust ] ∃[ C ∈ Cs ] z ∈ C)
-         -> Tautology (closeFormula Cs)
-tautClose Cs cover ρ =
-  assumingState ρ (⇒List (map (λ C -> ¬ beta (C ∩ˡ Ust)) Cs) (¬ P)) λ rs ->
-  ⇒Chain ρ (map (λ C -> ¬ beta (C ∩ˡ Ust)) Cs) (¬ P) λ hc ->
-  cong ¬ᵇ_ (refuteTrue (evalSkel ρ P) λ eP ->
-    inBlock hc (skelRow ρ)
-            (ustSeed (skelRow∈allStates ρ rs)
-                     (trans (reads ρ P (sub-self P)) eP))
-            (chiTrue ρ))
+coverRead : (ρ : Formula -> Bool) (Ys Xs Zs : List Val) -> Covers Ys Xs Zs
+         -> evalSkel ρ (beta Ys) ≡ true -> evalSkel ρ (beta Xs) ≡ false
+         -> evalSkel ρ (beta Zs) ≡ true
+coverRead ρ Ys Xs Zs cov eY eX =
+  [ (λ e -> emptyElim (true≢false (trans (sym e) eX))) , (λ e -> e) ]
+    (∨ᵇ-true _ _ (⋁ElimTrue ρ (map chi Ys) (beta Xs ∨ beta Zs) each eY))
   where
-    inBlock : (∀ⁱ[ X ∈ map (λ C -> ¬ beta (C ∩ˡ Ust)) Cs ] evalSkel ρ X ≡ true)
-           -> (z : Val) -> z ∈ Ust -> evalSkel ρ (chi z) ≡ true -> Empty
-    inBlock hc z mz ez with cover z mz
-    ... | C , mC , zC =
-      true≢false
-        (trans (sym (⋁True ρ (map chi (C ∩ˡ Ust)) (∈-map⁺ chi (∈-∩ˡ⁺ Ust zC mz)) ez))
-               (¬ᵇ-true _ (hc (∈-map⁺ (λ C -> ¬ beta (C ∩ˡ Ust)) mC))))
+    each : ∀ⁱ[ D ∈ map chi Ys ] evalSkel ρ (D ⇒ beta Xs ∨ beta Zs) ≡ true
+    each m with ∈-map⁻ chi Ys m
+    ... | y , my , refl =
+      ⇒ᵇ-intro (evalSkel ρ (chi y)) _ λ e ->
+        [ (λ mx -> ∨ᵇ-introˡ _ _ (⋁True ρ (map chi Xs) (∈-map⁺ chi mx) e))
+        , (λ mz -> ∨ᵇ-introʳ _ _ (⋁True ρ (map chi Zs) (∈-map⁺ chi mz) e)) ]
+          (cov y my)
+
+-- The two tautologies a covering gives: stepping, where the successors Ys
+-- of a state lie in the refuted Xs or in Zs, and joining, where the
+-- refutations of Xs and Zs refute Ys.
+
+tautSucc : (Ys Xs Zs : List Val) -> Covers Ys Xs Zs
+        -> Tautology (beta Ys ⇒ ¬ beta Xs ⇒ beta Zs)
+tautSucc Ys Xs Zs cov ρ =
+  ⇒ᵇ-intro _ _ λ eY -> ⇒ᵇ-intro _ _ λ eX ->
+    coverRead ρ Ys Xs Zs cov eY (¬ᵇ-true _ eX)
+
+tautJoin : (Ys Xs Zs : List Val) -> Covers Ys Xs Zs
+        -> Tautology (¬ beta Xs ⇒ ¬ beta Zs ⇒ ¬ beta Ys)
+tautJoin Ys Xs Zs cov ρ =
+  ⇒ᵇ-intro _ _ λ eX -> ⇒ᵇ-intro _ _ λ eZ ->
+    cong ¬ᵇ_ (refuteTrue _ λ eY ->
+      true≢false (trans (sym (coverRead ρ Ys Xs Zs cov eY (¬ᵇ-true _ eX)))
+                        (¬ᵇ-true _ eZ)))
+
+------------------------------------------------------------------------
+-- The closing tautology: given a list Xs holding Ust, the state condition
+-- and the refutation of beta Xs imply ¬ P.  A reading making P true gives
+-- a state containing P, which lies in Ust (ustSeed), so in Xs, whose beta
+-- it makes true.
+
+closeFormula : List Val -> Formula
+closeFormula Xs = stateCondition ⇒ ¬ beta Xs ⇒ ¬ P
+
+tautClose : (Xs : List Val) -> (∀[ z ∈ Ust ] z ∈ Xs)
+         -> Tautology (closeFormula Xs)
+tautClose Xs cover ρ =
+  assumingState ρ (¬ beta Xs ⇒ ¬ P) λ rs ->
+  ⇒ᵇ-intro _ _ λ eX ->
+  cong ¬ᵇ_ (refuteTrue (evalSkel ρ P) λ eP ->
+    true≢false
+      (trans (sym (⋁True ρ (map chi Xs)
+                     (∈-map⁺ chi (cover (skelRow ρ)
+                                        (ustSeed (skelRow∈allStates ρ rs)
+                                                 (trans (reads ρ P (sub-self P)) eP))))
+                     (chiTrue ρ)))
+             (¬ᵇ-true _ eX)))
 
 ------------------------------------------------------------------------
 -- Projecting chi, as one node.  chi v has a literal per atom only, but

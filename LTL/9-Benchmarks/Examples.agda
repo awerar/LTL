@@ -248,7 +248,7 @@ axM2-input = refl
 --
 -- so there are 256 rows, 59 of them states, and the closure of those
 -- containing the negation has 9 members.  The certificate removes them in four
--- blocks and no sinks, so every step of the refutation is extractBlock.
+-- blocks and no sinks, so every step of the refutation is blockStep.
 
 axK5fwd : Formula
 axK5fwd = □ ◇ (pv ∨ qv) ⇒ □ ◇ pv ∨ □ ◇ qv

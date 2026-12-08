@@ -31,9 +31,9 @@ cmCycle Q c = stretchStates (¬ Q) (lassoLoop (¬ Q) (Countermodel.lasso c))
 
 ------------------------------------------------------------------------
 -- Looking at a derivation.  One pass over the tree counts the nodes, and how
--- many are modus ponens, generalisation, (Ind) and (PC).  (Ind) only enters
--- through extractBlock, so its count says whether a certificate needed a loop
--- invariant at all.
+-- many are modus ponens, generalisation, (Ind) and (PC).  (Ind) enters through
+-- the block case (blockRef: the invariant, and □ □ of the boxed hypothesis)
+-- and through (T3) (expConv).
 
 record DerivCounts : Set where
   constructor counts

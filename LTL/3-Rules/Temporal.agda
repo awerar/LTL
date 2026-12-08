@@ -83,6 +83,29 @@ expConv {A} = ⇒Trans (indRule cTo○C) (□Mono ∧Fst)
     cTo○C = combine (⇒Trans ∧Snd (○Mono □Elim)) (⇒Trans ∧Snd (○Mono □○□))
                     ○∧Intro
 
+------------------------------------------------------------------------
+-- Reasoning under a boxed hypothesis □ C, which holds at every instant.
+-- stepUnder discharges a premise C under ○ by □ C; indUnder is (Ind) with
+-- such a step, □ C standing under (Ind)'s □ because it gives □ □ C.
+
+□Twice : ⊢ □ A ⇒ □ □ A
+□Twice = indRule □○□
+
+stepUnder : ⊢ A ⇒ ○ (C ⇒ B) -> ⊢ □ C ⇒ A ⇒ ○ B
+stepUnder f =
+  mp (mp (mp (pcScheme (_ ∷ _ ∷ _ ∷ _ ∷ _ ∷ [])
+                       ((a ⇒ b) ⇒ (b ⇒ c ⇒ d) ⇒ (e ⇒ c) ⇒ e ⇒ a ⇒ d) refl) f)
+         k○)
+     □○
+
+indUnder : ⊢ A ⇒ ○ (C ⇒ A) -> ⊢ □ C ⇒ A ⇒ □ A
+indUnder f = ⇒Trans (⇒Trans □Twice (□Mono (stepUnder f))) ind
+
+-- ○ ⊥ is refuted: ¬ ⊥ holds next, and (Lin) brings the negation out.
+¬○⊥ : ⊢ ¬ ○ ⊥
+¬○⊥ = mp linFwd (○Gen ¬⊥)
+
+------------------------------------------------------------------------
 -- (D6) contraposed: where □ A fails and A holds, □ A fails at the next
 -- instant.  It is the derivation of (T3).
 ¬□Persist : ⊢ ¬ □ A ⇒ A ⇒ ○ ¬ □ A
