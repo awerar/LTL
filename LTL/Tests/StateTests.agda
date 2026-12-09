@@ -1,14 +1,14 @@
 {-# OPTIONS --safe --without-K --exact-split #-}
 
--- LTL.9-Tests.StateTests -- the state space the procedure builds, checked
+-- LTL.Tests.StateTests -- the state space the procedure builds, checked
 -- by refl on small formulas: subformulas, atoms, rows, states, successors
 -- and the explored states Ust.  One section per module, in dependency
 -- order.  Each check is named for its formula, then what it shows.
 
-module LTL.9-Tests.StateTests where
+module LTL.Tests.StateTests where
 
 open import LTL.8-Procedures.Everything
-open import LTL.9-Tests.Formulas
+open import LTL.Tests.Formulas
 
 ------------------------------------------------------------------------
 -- LTL.2-Syntax.Formula (subformulas)
@@ -106,7 +106,7 @@ benAri-boxes = refl
 -- bnb =  □ p ⇒ □ ○ p .  The closure of the states containing ¬ bnb has two
 -- members, differing only at ○ p.  The one with ○ p false has no successor;
 -- the other loops to itself, and the eventuality ¬ □ ○ p pending there is
--- fulfilled nowhere (bnb-certificate in LTL.9-Tests.DecideTests).
+-- fulfilled nowhere (bnb-certificate in LTL.Tests.DecideTests).
 
 ¬bnb-explored : length (Ust (¬ bnb)) ≡ 2
 ¬bnb-explored = refl
@@ -134,7 +134,7 @@ uEv-states = refl
 -- axK2 =  □ (p ∨ q) ⇒ □ p ∨ □ q : sub of its negation repeats subformulas,
 -- but there are only five atoms,  [ □ (p ∨ q) , p , q , □ p , □ q ] , so 32
 -- rows, 17 of them states; 8 are explored.  Its countermodel is in
--- LTL.9-Tests.DecideTests.
+-- LTL.Tests.DecideTests.
 
 ¬axK2-sizes : length (sub (¬ axK2)) ∷ length (atoms (¬ axK2))
               ∷ length (rows (atoms (¬ axK2))) ∷ length (allStates (¬ axK2))

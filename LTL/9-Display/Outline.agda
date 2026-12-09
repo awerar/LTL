@@ -1,13 +1,13 @@
 {-# OPTIONS --safe --without-K --exact-split #-}
 
--- LTL.8-Procedures.Outline -- a derivation of Q, cut into the parts a
+-- LTL.9-Display.Outline -- a derivation of Q, cut into the parts a
 -- reader follows: the state condition, the transitions, one part per
 -- removal of the certificate (its step lemmas, aimed where the removal needs
 -- them, and its refutation), and the conclusion.  Each part lists the
 -- derivations it proves, with a note in words on what each is.  A
 -- derivation that applies one of the proof's recurring derived rules (Rule)
--- is listed with that rule and its premises, so LTL.Pretty can print it as
--- one line and derive the rule once, in an appendix.
+-- is listed with that rule and its premises, so LTL.9-Display.Pretty can
+-- print it as one line and derive the rule once, in an appendix.
 --
 -- Off the proof path: nothing here is used by decideCorrect.  The pieces
 -- are the very derivations decide Q is built from (the same certificate,
@@ -16,9 +16,10 @@
 -- only in the appendix, is left unmerged there, so it cites the premises
 -- its rule names.
 
-module LTL.8-Procedures.Outline where
+module LTL.9-Display.Outline where
 
 open import LTL.8-Procedures.Everything
+open import LTL.9-Display.Trace
 open import Agda.Builtin.String using (String)
 
 ------------------------------------------------------------------------

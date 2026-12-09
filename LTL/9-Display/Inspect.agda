@@ -1,14 +1,14 @@
 {-# OPTIONS --safe --without-K --exact-split #-}
 
--- LTL.8-Procedures.Inspect -- looking inside an answer of the decision
+-- LTL.9-Display.Inspect -- looking inside an answer of the decision
 -- procedure: the shape of a lasso countermodel, the truth values of a formula
 -- along its run, and the size of a derivation.
 --
--- None of this is on the proof of decideCorrect; LTL.Pretty, the tests and
--- the benchmarks use it.  Names starting with cm (cmStem, cmTrace, ...) are
+-- None of this is on the proof of decideCorrect; LTL.9-Display.Pretty, the
+-- tests and the benchmarks use it.  Names starting with cm (cmStem, cmTrace, ...) are
 -- about countermodels.
 
-module LTL.8-Procedures.Inspect where
+module LTL.9-Display.Inspect where
 
 open import LTL.8-Procedures.Answer
 open import LTL.5-States.Valuation using (Val; stretchStates)

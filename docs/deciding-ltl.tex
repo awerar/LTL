@@ -644,7 +644,7 @@ $\{p\}$ it returns a certificate whose removal order is (R2), (R1),
 \agda{cNil}: the component $\{q,s\}$, which is terminal and misses $\{p\}$,
 goes first, and only then is $p$ a sink.  This is the backwards induction in
 miniature: $p$ is removed \emph{because} its successors already were.
-(\texttt{9-Tests/GraphTests} checks this and similar examples at
+(\texttt{Tests/GraphTests} checks this and similar examples at
 $\mathrm{Node}=\mathbb{N}$.)
 \end{example}
 
@@ -1070,16 +1070,18 @@ derivation only to consume one.
 
 \paragraph{The procedure runs.}
 The development computes: \texttt{tools/show-proof} decides a formula and
-prints the result, a numbered Hilbert derivation or a lasso countermodel; the
+prints the result, a numbered Hilbert derivation or a lasso countermodel.
+The printing lives in its own layer (\texttt{9-Display}), which nothing on
+the proof path imports.  The
 README and \texttt{docs/examples.md} show its output.
 
-\paragraph{A benchmark} (\texttt{9-Benchmarks/KnownVerdicts}).
+\paragraph{A benchmark} (\texttt{Benchmarks/KnownVerdicts}).
 Figure~11 of Schmitt and Goubault-Larrecq~\cite{sgl} lists forty-six modal and
 temporal statements, twenty-two of them marked valid.  \agda{decide} returns a
 derivation for exactly those twenty-two and a countermodel for the other
 twenty-four; each answer is checked by computation inside Agda.
 
-\paragraph{A worked example and a correction} (\texttt{9-Benchmarks/WorkedExample}).
+\paragraph{A worked example and a correction} (\texttt{Benchmarks/WorkedExample}).
 Course lecture notes~\cite{lec} analyse
 $\Event a\wedge\Event b\to\Event(a\wedge b)$ by hand: they list the locally
 consistent states with $\Event(a\wedge b)$ false, their edges, and a
@@ -1178,6 +1180,8 @@ Refutation by certificate & \agda{sinkStep}, \agda{blockRef}, \agda{removeBy}, \
 The procedure & \agda{provableSCC}, \agda{decide} & \texttt{8-Procedures/Decide}\\
 Bridge to \agda{Statement} & \agda{⊢-valid}, \agda{toCountermodel} & \texttt{8-Procedures/Correct}\\
 The obligations & \agda{statement} & \texttt{Main}\\
+\midrule
+Printing (off the proof path) & \agda{certTraced}, \agda{outline}, \agda{prove} & \texttt{9-Display/Trace}, \texttt{9-Display/Outline}, \texttt{9-Display/Pretty}\\
 \bottomrule
 \end{tabular}}
 

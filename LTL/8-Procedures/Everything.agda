@@ -5,8 +5,8 @@
 -- The P-modules are parameterised by the formula P, and Decide by the input
 -- Q.  This module opens all of them unapplied and re-exports them, so every
 -- name takes its formula first: allStates P, Lasso P v0, Cert P fs ws, decide Q.
--- LTL.8-Procedures.Correct, LTL.Pretty, the tests and the benchmarks import
--- this module.
+-- LTL.8-Procedures.Correct, the display modules (LTL/9-Display), the tests
+-- and the benchmarks import this module.  Nothing for display is here.
 
 module LTL.8-Procedures.Everything where
 
@@ -25,5 +25,4 @@ open import LTL.6-Countermodel.Hintikka   public
 open import LTL.7-SCC.SccExtract          public
 
 open import LTL.8-Procedures.Answer       public
-open import LTL.8-Procedures.Inspect      public
 open import LTL.8-Procedures.Decide       public

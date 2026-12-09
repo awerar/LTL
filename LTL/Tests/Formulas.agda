@@ -1,15 +1,15 @@
 {-# OPTIONS --safe --without-K --exact-split #-}
 
--- LTL.9-Tests.Formulas -- every named example formula, for the tests, the
+-- LTL.Tests.Formulas -- every named example formula, for the tests, the
 -- benchmarks and tools/show-proof (which opens this module, so a name here
 -- can be typed in place of a formula: tools/show-proof axG).
 --
 -- Definitions only, so this module checks at once.  The variables are pv,
 -- qv, rv (var 0, 1, 2, printed p, q, r).  First the small examples the tests
 -- run, then the forty-six statements of a published list, which
--- LTL.9-Benchmarks.KnownVerdicts decides.
+-- LTL.Benchmarks.KnownVerdicts decides.
 
-module LTL.9-Tests.Formulas where
+module LTL.Tests.Formulas where
 
 open import LTL.1-Lib.Base
 open import LTL.2-Syntax.Formula
@@ -63,7 +63,7 @@ uConv : Formula
 uConv = ◇ qv ⇒ pv U qv
 
 -- Not valid: p and q may each hold, at different instants.  A course's
--- lecture notes analyse it by hand; LTL.9-Benchmarks.WorkedExample compares.
+-- lecture notes analyse it by hand; LTL.Benchmarks.WorkedExample compares.
 eventuallyTogether : Formula
 eventuallyTogether = ◇ pv ∧ ◇ qv ⇒ ◇ (pv ∧ qv)
 

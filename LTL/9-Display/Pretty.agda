@@ -1,6 +1,6 @@
 {-# OPTIONS --safe --without-K --exact-split #-}
 
--- LTL.Pretty -- the procedure's answers as readable text.
+-- LTL.9-Display.Pretty -- the procedure's answers as readable text.
 --
 --   renderDeriv d    a numbered Hilbert-style proof: each line an axiom
 --                    instance, or obtained from earlier lines cited by
@@ -15,7 +15,7 @@
 --   prove Q          renders decide Q.  A proof opens with a sketch (the
 --                    states as a table, where each steps, why each removal
 --                    goes), then lays out the parts of
---                    LTL.8-Procedures.Outline under headings.  A use of one
+--                    LTL.9-Display.Outline under headings.  A use of one
 --                    of the proof's recurring derived rules (a longer
 --                    transition, a step lemma, a refutation, a join) is
 --                    one line citing its premises; each rule is derived
@@ -41,10 +41,12 @@
 -- tools/show-proof does the same from a terminal.  Nothing else in the
 -- development depends on this module.
 
-module LTL.Pretty where
+module LTL.9-Display.Pretty where
 
 open import LTL.8-Procedures.Everything public
-open import LTL.8-Procedures.Outline
+open import LTL.9-Display.Inspect public
+open import LTL.9-Display.Trace
+open import LTL.9-Display.Outline
 open import Agda.Builtin.String public using (String)
 open import Agda.Builtin.String
   using (primStringAppend; primShowNat; primStringToList; primStringFromList;
@@ -1033,7 +1035,7 @@ renderDeriv : {A : Formula} -> ⊢ A -> String
 renderDeriv d = unlines (proofLines d)
 
 ------------------------------------------------------------------------
--- The organised print: the parts of an outline (LTL.8-Procedures.Outline)
+-- The organised print: the parts of an outline (LTL.9-Display.Outline)
 -- in order, each under its heading, after a sketch of the argument in
 -- terms of states.  A derivation that applies a derived rule is one line,
 -- citing the rule's premises; so is a transition whose derivation has more

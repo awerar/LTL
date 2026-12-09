@@ -199,9 +199,9 @@ tools/show-proof --html proof.html 'F G p -> G F p'    # a page whose parts fold
 tools/show-proof --tree 6 'G p -> p'                   # a proof tree, to depth 6
 ```
 
-`LTL/9-Benchmarks/KnownVerdicts.agda` decides the 46 formulas of Figure 11
+`LTL/Benchmarks/KnownVerdicts.agda` decides the 46 formulas of Figure 11
 of Schmitt and Goubault-Larrecq inside Agda, and
-`LTL/9-Benchmarks/WorkedExample.agda` works through `F a & F b -> F (a & b)`
+`LTL/Benchmarks/WorkedExample.agda` works through `F a & F b -> F (a & b)`
 as a course's lecture notes do by hand. The formulas have names in
-`LTL/9-Tests/Formulas.agda`, which `show-proof` accepts:
+`LTL/Tests/Formulas.agda`, which `show-proof` accepts:
 `tools/show-proof axG`, `tools/show-proof uConv`.

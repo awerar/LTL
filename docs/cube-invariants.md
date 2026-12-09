@@ -244,5 +244,5 @@ settled too: relative cubes are needed for every multi-state block.
    ¬ □ X, not only C. Should those states join `done` early, or should the
    certificate stay as `fairOrCert` built it? Keeping the certificate is
    simpler.
-4. **Benchmarks.** May the `9-Benchmarks` modules be typechecked to time
+4. **Benchmarks.** May the `Benchmarks` modules be typechecked to time
    the change?

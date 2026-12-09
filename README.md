@@ -70,16 +70,16 @@ interfaces go to `_build/`):
 
 ```sh
 agda LTL/Main.agda
-agda LTL/Pretty.agda
-agda LTL/9-Tests/All.agda
-agda LTL/9-Benchmarks/KnownVerdicts.agda
-agda LTL/9-Benchmarks/WorkedExample.agda
+agda LTL/9-Display/Pretty.agda
+agda LTL/Tests/All.agda
+agda LTL/Benchmarks/KnownVerdicts.agda
+agda LTL/Benchmarks/WorkedExample.agda
 ```
 
-`Main` is the result. `9-Tests/All` checks every fast test: the graph
+`Main` is the result. `Tests/All` checks every fast test: the graph
 search (`GraphTests`), the state space (`StateTests`), `decide`'s answers
 (`DecideTests`) and the printer's exact output (`PrettyTests`), on the
-formulas named in `9-Tests/Formulas`. The two benchmarks take longer.
+formulas named in `Tests/Formulas`. The two benchmarks take longer.
 `KnownVerdicts` runs `decide` on the 46 formulas of Figure 11 of Schmitt and
 Goubault-Larrecq and checks that it proves exactly the 22 marked valid
 there: a check of the specification against verdicts settled independently.
@@ -87,7 +87,7 @@ there: a check of the specification against verdicts settled independently.
 (and finds its countermodel unfair). Timings quoted in the source comments
 depend on the machine.
 
-Then try the procedure (needs Python 3; the first run checks `LTL.Pretty`):
+Then try the procedure (needs Python 3; the first run checks `LTL.9-Display.Pretty`):
 
 ```sh
 tools/show-proof 'G p -> G G p'             # valid: a derivation
@@ -108,7 +108,7 @@ then repeating forever:
 
 ## Viewing proofs
 
-[LTL/Pretty.agda](LTL/Pretty.agda) prints the result of `decide` in a
+[LTL/9-Display/Pretty.agda](LTL/9-Display/Pretty.agda) prints the result of `decide` in a
 readable form. For a valid formula you get a numbered Hilbert proof, where
 each line is an axiom or follows from earlier lines by MP, Gen, or PC: a
 tautological consequence of the lines it cites, the tautology itself not
@@ -167,14 +167,14 @@ The variables `p q r s t` and `x0`, `x1`, … are `var 0` to `var 4` and `var N`
 In the output, `var 0` to `var 4` are printed `p` to `t`, and later variables `x5`, `x6`, ….
 Precedence is Agda's: prefix operators bind tightest, then `U`, `∧`, `∨`, `⇒`
 (right associative), `⇔`. The
-formula is evaluated with `LTL.Pretty` and `LTL.9-Tests.Formulas` open, so `pv`, `qv`,
+formula is evaluated with `LTL.9-Display.Pretty` and `LTL.Tests.Formulas` open, so `pv`, `qv`,
 the example formulas (`bnb`, `uConv`, …) and those of Figure 11 (`axT`, `axG`, …)
 can also be used. `tools/show-proof --help` lists all of this. Set
 `AGDA` to choose the Agda binary. Quote the formula: unquoted, the shell reads
 the `>` in `->` as a redirection. The first run after an edit rechecks the
-modules `LTL.Pretty` depends on, which can take a minute.
+modules `LTL.9-Display.Pretty` depends on, which can take a minute.
 
-In an editor, load `LTL/Pretty.agda`, then:
+In an editor, load `LTL/9-Display/Pretty.agda`, then:
 
 - Emacs: `C-u C-u C-c C-n prove (□ pv ⇒ pv)` prints the text with real line
   breaks. Plain `C-c C-n` shows a quoted string with `\n` escapes.
@@ -205,7 +205,7 @@ part of the argument they formalise; the last column gives the section of
 
 | Folder | Modules | What it is | Note |
 |---|---|---|---|
-| `LTL/` | `Statement`, `Main`, `Pretty` | the specification (semantics, the proof system `⊢`, the obligations) and the few lines stating they are met, the two files to trust; readable output | §2 |
+| `LTL/` | `Statement`, `Main` | the specification (semantics, the proof system `⊢`, the obligations) and the few lines stating they are met, the two files to trust | §2 |
 | `LTL/1-Lib/` | `Base`, `Prelude`, `ListTests`, `Subsets`, `Exhaustible`, `DecEq`, `Nodes`, `Graph`, `FairGraph` | foundations without the standard library; Boolean tests over lists; sets with Boolean membership; inductively finite sets; decidable equality and membership; graph search and the generic fair-graph certificate theorem | §5, §6 |
 | `LTL/2-Syntax/` | `Formula`, `Skel`, `SkelLemmas`, `Deriv` | syntax and deductive rules (`⊢ A`: A is derivable) | §2 |
 | `LTL/3-Rules/` | `Prop`, `Temporal` | derived rules (each propositional rule one (PC) node at a scheme) | §3 |
@@ -213,9 +213,10 @@ part of the argument they formalise; the last column gives the section of
 | `LTL/5-States/` | `Valuation`, `Common`, `State`, `Step`, `StateGraph`, `Eventuality`, `Taut`, `CompletePC`, `StepLemma`, `Closure` | states, the transition relation and its graph, eventualities, the (PC) nodes about beta and the step lemma, and the explored state space | §5, §7, §8 |
 | `LTL/6-Countermodel/` | `Lasso`, `Hintikka` | finite lasso countermodels and their correctness | §9 |
 | `LTL/7-SCC/` | `SccExtract` | graph certificates turned into derivations | §8 |
-| `LTL/8-Procedures/` | `Answer`, `Inspect`, `Outline`, `Decide`, `Everything`, `Correct` | the decision procedure and its answer type; functions that look inside an answer, and the sections of a printed proof; the proof that the Boolean evaluation is the specification's semantics, so the procedure is a `DecisionProcedure` and derivability and countermodels match validity | §4, §10 |
-| `LTL/9-Tests/` | `Formulas`, `Readouts`, `GraphTests`, `StateTests`, `DecideTests`, `PrettyTests`, `All` | fast checks by `refl`: the named example formulas, results read as plain data, and one module per subject; `All` imports them all | §6, §11 |
-| `LTL/9-Benchmarks/` | `KnownVerdicts`, `WorkedExample` | slow: `decide` against published verdicts, and against a hand analysis | §11 |
+| `LTL/8-Procedures/` | `Answer`, `Decide`, `Everything`, `Correct` | the decision procedure and its answer type; the proof that the Boolean evaluation is the specification's semantics, so the procedure is a `DecisionProcedure` and derivability and countermodels match validity | §4, §10 |
+| `LTL/9-Display/` | `Inspect`, `Trace`, `Outline`, `Pretty` | off the proof path: looking inside an answer, the certificate's removals one by one, the sections of a printed proof, and the readable output | §11 |
+| `LTL/Tests/` | `Formulas`, `Readouts`, `GraphTests`, `StateTests`, `DecideTests`, `PrettyTests`, `All` | fast checks by `refl`: the named example formulas, results read as plain data, and one module per subject; `All` imports them all | §6, §11 |
+| `LTL/Benchmarks/` | `KnownVerdicts`, `WorkedExample` | slow: `decide` against published verdicts, and against a hand analysis | §11 |
 
 The modules that work over one fixed formula P (most of `5-States/`,
 and all of `6-Countermodel/` and `7-SCC/`) take it as a module parameter,

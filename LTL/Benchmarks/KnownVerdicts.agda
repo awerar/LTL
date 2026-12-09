@@ -1,9 +1,9 @@
 {-# OPTIONS --safe --without-K --exact-split #-}
 
--- LTL.9-Benchmarks.KnownVerdicts -- decide against verdicts settled
+-- LTL.Benchmarks.KnownVerdicts -- decide against verdicts settled
 -- independently: the forty-six statements of Figure 11 of Schmitt and
 -- Goubault-Larrecq, "Linear Temporal Logic" (page 14), in the box/diamond
--- fragment, defined in LTL.9-Tests.Formulas under the figure's names.
+-- fragment, defined in LTL.Tests.Formulas under the figure's names.
 --
 -- The proof says decide is correct against Statement; this checks Statement
 -- against the literature.  Each verdict states the branch decide takes:
@@ -18,11 +18,12 @@
 -- formula for a procedure written in ML, while these run in Agda's
 -- evaluator with no extraction.
 
-module LTL.9-Benchmarks.KnownVerdicts where
+module LTL.Benchmarks.KnownVerdicts where
 
 open import LTL.8-Procedures.Everything
-open import LTL.9-Tests.Formulas
-open import LTL.9-Tests.Readouts
+open import LTL.9-Display.Inspect
+open import LTL.Tests.Formulas
+open import LTL.Tests.Readouts
 
 ------------------------------------------------------------------------
 -- The verdicts, in the figure's order

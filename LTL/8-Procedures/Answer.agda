@@ -11,7 +11,7 @@
 --
 -- Also which branch an answer is, as the Boolean LTL.8-Procedures.Correct
 -- needs.  This module holds only what decideCorrect depends on; the functions
--- for looking inside an answer are in LTL.8-Procedures.Inspect.
+-- for looking inside an answer are in LTL.9-Display.Inspect.
 
 module LTL.8-Procedures.Answer where
 

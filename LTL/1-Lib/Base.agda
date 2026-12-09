@@ -4,10 +4,10 @@
 -- shareEq, which names a value once so that the evaluator computes it once.
 --
 -- No standard library: Nat, Bool and ≡ are Agda's builtins.  They have to be,
--- since Agda.Builtin.String (used by LTL.Pretty) binds the NATURAL and EQUALITY
--- builtins to them, and LTL.Statement uses the same Bool.  Empty and Unit are
--- LTL.Statement's own, the meanings of the formulas ⊥ and ⊤, so the semantics
--- of ¬ is literally a function into Empty.  They keep these names because ⊥
+-- since Agda.Builtin.String (used by LTL.9-Display.Pretty) binds the
+-- NATURAL and EQUALITY builtins to them, and LTL.Statement uses the same
+-- Bool.  Empty and Unit are LTL.Statement's own, the meanings of the formulas
+-- ⊥ and ⊤, so the semantics of ¬ is literally a function into Empty.  They keep these names because ⊥
 -- and ⊤ are the formulas.
 
 module LTL.1-Lib.Base where

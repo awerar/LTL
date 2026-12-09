@@ -1,6 +1,6 @@
 {-# OPTIONS --safe --without-K --exact-split #-}
 
--- LTL.9-Benchmarks.WorkedExample -- one formula run through decide and
+-- LTL.Benchmarks.WorkedExample -- one formula run through decide and
 -- compared, state by state, with a hand analysis: the worked example of a
 -- course's lecture 15 notes (not in the repository),
 --
@@ -28,13 +28,14 @@
 -- of LTL.5-States.Eventuality: s7 is outside F_Fb, s0 inside it, and s7
 -- inside F_Fa.
 
-module LTL.9-Benchmarks.WorkedExample where
+module LTL.Benchmarks.WorkedExample where
 
 open import LTL.8-Procedures.Everything
-open import LTL.9-Tests.Formulas
+open import LTL.9-Display.Inspect
+open import LTL.Tests.Formulas
 
 ------------------------------------------------------------------------
--- The formula is eventuallyTogether of LTL.9-Tests.Formulas, with the
+-- The formula is eventuallyTogether of LTL.Tests.Formulas, with the
 -- lecture's a and b as pv and qv.  The procedure runs on its negation R.
 
 R : Formula

@@ -41,7 +41,7 @@ open import LTL.8-Procedures.Answer using (Countermodel; countermodel)
 -- double negation gives Q, in the closing pc node itself.  mergePC folds
 -- the pc nodes with no premises into the ones using them.  provableKnown
 -- concludes from what the certificate's fold knows at its end, for a
--- printer that has the fold already (certTraced).
+-- printer that has the fold already (LTL.9-Display.Trace's certTraced).
 
 provableKnown : Known [] -> ⊢ Q
 provableKnown k = mergePC (closeKnown Q (dneTaut {Q}) k)

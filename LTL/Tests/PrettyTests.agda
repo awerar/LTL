@@ -1,16 +1,16 @@
 {-# OPTIONS --safe --without-K --exact-split #-}
 
--- LTL.9-Tests.PrettyTests -- the exact text LTL.Pretty prints, checked by
--- refl: a short derivation, a proof with its sketch, the flat print, a
--- one-axiom proof, the notes on transitions, formulas with their
+-- LTL.Tests.PrettyTests -- the exact text LTL.9-Display.Pretty prints,
+-- checked by refl: a short derivation, a proof with its sketch, the flat
+-- print, a one-axiom proof, the notes on transitions, formulas with their
 -- abbreviations, and a countermodel.  These checks change whenever the
 -- printer's wording does, which is why they are kept apart from the others.
 
-module LTL.9-Tests.PrettyTests where
+module LTL.Tests.PrettyTests where
 
-open import LTL.Pretty
-open import LTL.8-Procedures.Outline using (transitionWords; aboutNext; boxHeld; boxFailed; untilHeld; untilFailed)
-open import LTL.9-Tests.Formulas
+open import LTL.9-Display.Pretty
+open import LTL.9-Display.Outline using (transitionWords; aboutNext; boxHeld; boxFailed; untilHeld; untilFailed)
+open import LTL.Tests.Formulas
 
 ------------------------------------------------------------------------
 -- The printer on a short derivation, the forward half of (Lin) at p, on the

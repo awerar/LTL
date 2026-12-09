@@ -26,7 +26,7 @@ derivation or a certified finite lasso countermodel.
   modules are fine (`Base` re-exports `Agda.Builtin.Nat`).
 - Typecheck with e.g. `agda LTL/Main.agda`; `LTL.agda-lib` at the root
   supplies the include path, and interfaces go to `_build/` (see README for
-  the full list). The modules in `LTL/9-Benchmarks/`
+  the full list). The modules in `LTL/Benchmarks/`
   (`KnownVerdicts`, `WorkedExample`) are slow; the core proof
   modules should stay fast.
 - Language: `var n`, `⊤`, `⊥`, `¬ A`, `A ⇒ B`, `A ∧ B`, `A ∨ B`, `○ A`
@@ -137,7 +137,7 @@ derivation or a certified finite lasso countermodel.
   Agda cannot infer it there.
 - P-modules: the modules that work over one formula P — `Valuation`, `State`, `Step`,
   `StateGraph`, `Eventuality`, `Taut`, `CompletePC`, `StepLemma`, `Closure`,
-  `Lasso`, `Hintikka`, `SccExtract` — take it as a module parameter,
+  `Lasso`, `Hintikka`, `SccExtract`, `Trace` — take it as a module parameter,
   `module LTL.5-States.Step (P : Formula) where` (with `Formula` imported above
   the header), so P is never written at a call site inside them. A P-module
   opens `LTL.5-States.Common`, `LTL.5-States.Valuation P` and each P-module it uses at P
@@ -150,10 +150,12 @@ derivation or a certified finite lasso countermodel.
   module (`Common`, or below layer 5), or an importer opening the
   P-module unapplied would see a spurious P argument. `Decide` works the same
   way one level up: its parameter is the input Q, and it opens the P-modules
-  at `¬ Q`. Everywhere else (`Answer`, `Inspect`, `Correct`, `Pretty`, the tests) these
-  modules are opened unapplied, so every name takes its formula first
-  (`allStates benAri`, `Lasso (¬ Q) v0`, `decide Q`). `LTL.8-Procedures.Everything`
-  re-exports all of them unapplied, and those importers import it.
+  at `¬ Q`. Everywhere else (`Answer`, `Correct`, the other display modules,
+  the tests) these modules are opened unapplied, so every name takes its
+  formula first (`allStates benAri`, `Lasso (¬ Q) v0`, `decide Q`).
+  `LTL.8-Procedures.Everything` re-exports all of them but `Trace` unapplied,
+  and those importers import it; `Trace`, display only, is imported by the
+  display modules that read it.
 - An unparameterised module that has a P-module in scope unapplied must not
   also open one applied, since the two copies of each name clash. A
   parameterised module opens the unparameterised ones it needs, never
@@ -173,7 +175,7 @@ derivation or a certified finite lasso countermodel.
   rules and conditions — (L0)–(L7), (D1)–(D6),
   (T1)–(T5), (R1), (Ind), (Lin), (Exp), (UExp), (UEv), (PC) — are the code's own
   vocabulary and stay.
-- Computational `refl` checks go in `LTL/9-Tests/`, not in the proof modules:
+- Computational `refl` checks go in `LTL/Tests/`, not in the proof modules:
   `StateTests` (the state space), `DecideTests` (answers and countermodels),
   `PrettyTests` (printed text) or `GraphTests` (the graph layer at `Nat`),
   one section per module tested. A check is named for its formula, then what
@@ -210,9 +212,12 @@ derivation or a certified finite lasso countermodel.
 
 Each layer lives in its own folder, and a module's name follows its path
 (`LTL/2-Syntax/Formula.agda` is `LTL.2-Syntax.Formula`). The `LTL/` root holds
-only `Statement` and `Main`, what a reviewer must trust, and `Pretty`. A folder's numeric prefix is its
-layer below, so folders sort in dependency order (the prefix is part of the
-module name). Folder names never equal a module name.
+only `Statement` and `Main`, what a reviewer must trust. A folder's numeric
+prefix is its layer below, so folders sort in dependency order (the prefix is
+part of the module name). Layers 1–8 are the procedure and its proof; layer 9,
+`9-Display/`, is everything that only shows an answer, and nothing in layers
+1–8 or `Main` imports it. `Tests/` and `Benchmarks/`, which only use the
+rest, are unnumbered and sort last. Folder names never equal a module name.
 
 0. **Specification** (root) — `Statement` (read-only, see above).
 1. **Foundations** (`1-Lib/`) — `Base` (Nat and Bool from `Agda.Builtin`, `Statement`'s Empty and Unit,
@@ -394,18 +399,34 @@ module name). Folder names never equal a module name.
    ⊎ Fresh ws`), and the first removal is always refuted outright
    (`firstSink`, `firstBlock`), and `closeKnown` concludes from what is known
    at the end; `sccGraph` is the search on Ust, through `sccGraphOn`, which
-   names Ust once; `certTrace`, off the proof path,
-   lists each removal's states, reason, the states removed before it, its
-   step lemmas, whether it was refuted outright, the pieces of a block's
-   refutation (X, and each state's X and ¬ □ X) and the refutation itself,
-   as `RemovalNote`s, for `Outline`; `certTraced` is the same fold with what
-   is known at its end, so a printer takes notes and conclusion from one fold).
+   names Ust once; a `Removal` keeps its step lemmas and refutation, which
+   the proof does not read again, so that `Trace` (layer 9) can print the
+   very derivations the proof uses).
 8. **Decision procedure** (`8-Procedures/`) — `Answer`
    (`Countermodel`, the procedure's own countermodel, kept apart from
    `Statement`'s `LassoCountermodel`; `isProof` with `proofFrom` and `countermodelFrom`:
-   only what `decideCorrect` uses); `Inspect` (off the proof path, for
-   `Pretty`, tests and benchmarks: `cmStem`, `cmCycle`, `cmTrace`, `cmShape`,
-   `derivCounts`); `Outline` (off the proof path, for `Pretty`: a
+   only what `decideCorrect` uses);
+   `Decide` (parameterised by the input Q: `provableSCC`, `certRefutesP` at
+   Q by `dneTaut`, merged by `mergePC`, through `provableKnown`, which
+   concludes from a fold's end, and `decide`); `Everything` (re-exports
+   all of the above unapplied, for importers; nothing for display); `Correct` (imports
+   `Everything`; the bridge: on a `Statement` lasso that starts at `pos0` and
+   loops back to `loop` (the record `ReadsAs L loop pos0`), `evalAt` is `Statement`'s `⊨` (`evalAt-holds`,
+   `holds-evalAt`); `⊢-valid`, `toCountermodel`, `cmUnderivable`,
+   `decideCorrect`, and the corollaries `deriveComplete` and
+   `countermodelComplete`). At the root: `Main` (`statement :
+   Statement.Statement`, the obligations met; `--safe` is coinfective, so
+   checking it checks everything).
+9. **Display** (`9-Display/`, off the proof path: nothing in layers 1–8
+   or `Main` imports it) — `Inspect` (for `Pretty`, tests and benchmarks:
+   `cmStem`, `cmCycle`, `cmTrace`, `cmShape`, `derivCounts`); `Trace` (a
+   P-module: `certTraced` runs `SccExtract`'s fold with the same removals
+   (`sinkStep`, `blockStep`, `firstSink`, `firstBlock`) and notes each as a
+   `RemovalNote`: its states, reason (`Why`), the states removed before it,
+   its step lemmas, whether it was refuted outright, the pieces of a block's
+   refutation (X, and each state's X and ¬ □ X) and the refutation itself;
+   with what is known at its end, so a printer takes notes and conclusion
+   from one fold; `certTrace` is the notes alone); `Outline` (for `Pretty`: a
    certificate's derivation cut into sections, the state condition, the
    transitions (`transitionNotes`, `StepLemma`'s transitions with their
    `TransitionKind`, what each is about, from the public
@@ -418,35 +439,8 @@ module name). Folder names never equal a module name.
    `mergePC` as `decide`'s derivation is; an item that applies one of the
    recurring derived rules (`Rule`: step, sink, block and join, each plain
    or under the hypothesis □ ¬ D) carries the rule, its premises and the
-   letters its appendix entry uses; it imports
-   `Everything`, so `Everything` does not re-export it);
-   `Decide` (parameterised by the input Q: `provableSCC`, `certRefutesP` at
-   Q by `dneTaut`, merged by `mergePC`, through `provableKnown`, which
-   concludes from a fold's end, and `decide`); `Everything` (re-exports
-   all of the above unapplied, for importers); `Correct` (imports
-   `Everything`; the bridge: on a `Statement` lasso that starts at `pos0` and
-   loops back to `loop` (the record `ReadsAs L loop pos0`), `evalAt` is `Statement`'s `⊨` (`evalAt-holds`,
-   `holds-evalAt`); `⊢-valid`, `toCountermodel`, `cmUnderivable`,
-   `decideCorrect`, and the corollaries `deriveComplete` and
-   `countermodelComplete`). At the root: `Main` (`statement :
-   Statement.Statement`, the obligations met; `--safe` is coinfective, so
-   checking it checks everything).
-9. **Tests and benchmarks** — in `9-Tests/` (fast): `Formulas` (every named
-   example formula, definitions only, opened by `tools/show-proof`: the
-   small examples `benAri`, `◇p`, `bnb`, the Until targets `uEv`, `uMono`,
-   `uUnfold`, `uConv`, `eventuallyTogether`, and the 46 of Schmitt &
-   Goubault-Larrecq Fig. 11, `axT` … `axK5`); `Readouts` (results as plain
-   data for `refl`: `certShape`, `sccShape`, `cmLasso`); `GraphTests`
-   (`Graph`'s and `FairGraph`'s checks, at `Node = Nat`); `StateTests`
-   (sub, atoms, rows, states, successors, `Ust`); `DecideTests`
-   (certificates, verdicts, derivation sizes, exact lassos and traces,
-   `decideCorrect`'s answers); `PrettyTests` (the printer's exact text);
-   `All` (imports the four test modules). In `9-Benchmarks/` (slow):
-   `KnownVerdicts` (`decide` on the 46 Fig. 11 formulas against the
-   figure's verdicts, two countermodels read off, and `axK5fwd`);
-   `WorkedExample` (`eventuallyTogether`, `F a ∧ F b → F(a∧b)`, against a
-   course's hand analysis).
-10. **Readable output** (root) — `Pretty` (`prove`, `proveFlat`, `proveTree`,
+   letters its appendix entry uses);
+   `Pretty` (`prove`, `proveFlat`, `proveTree`,
    `proveLines`: decide results as numbered Hilbert proofs, trees, or lasso
    countermodels, rendered to `Agda.Builtin.String`; this is why `Base` takes
    `Nat` from `Agda.Builtin.Nat`). A numbered proof prints a pc node with the
@@ -468,6 +462,22 @@ module name). Folder names never equal a module name.
    `tools/show-proof` runs it from the terminal via `agda --interaction-json`;
    `--html FILE` also writes a page whose parts and rule derivations fold,
    with each citation a link.
+
+Unnumbered, after the layers: **tests and benchmarks** — in `Tests/` (fast):
+   `Formulas` (every named example formula, definitions only, opened by `tools/show-proof`: the
+   small examples `benAri`, `◇p`, `bnb`, the Until targets `uEv`, `uMono`,
+   `uUnfold`, `uConv`, `eventuallyTogether`, and the 46 of Schmitt &
+   Goubault-Larrecq Fig. 11, `axT` … `axK5`); `Readouts` (results as plain
+   data for `refl`: `certShape`, `sccShape`, `cmLasso`); `GraphTests`
+   (`Graph`'s and `FairGraph`'s checks, at `Node = Nat`); `StateTests`
+   (sub, atoms, rows, states, successors, `Ust`); `DecideTests`
+   (certificates, verdicts, derivation sizes, exact lassos and traces,
+   `decideCorrect`'s answers); `PrettyTests` (the printer's exact text);
+   `All` (imports the four test modules). In `Benchmarks/` (slow):
+   `KnownVerdicts` (`decide` on the 46 Fig. 11 formulas against the
+   figure's verdicts, two countermodels read off, and `axK5fwd`);
+   `WorkedExample` (`eventuallyTogether`, `F a ∧ F b → F(a∧b)`, against a
+   course's hand analysis).
 
 ## Reviewing
 

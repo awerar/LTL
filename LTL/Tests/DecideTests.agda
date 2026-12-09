@@ -1,17 +1,18 @@
 {-# OPTIONS --safe --without-K --exact-split #-}
 
--- LTL.9-Tests.DecideTests -- what decide answers on small formulas, checked
+-- LTL.Tests.DecideTests -- what decide answers on small formulas, checked
 -- by refl: the certificates of the search, the verdicts, the size of a
 -- derivation, the exact lassos of countermodels and the values of formulas
 -- along them, and the Boolean answer of decideCorrect.  Each check is named
 -- for its formula, then what it shows.
 
-module LTL.9-Tests.DecideTests where
+module LTL.Tests.DecideTests where
 
 open import LTL.8-Procedures.Everything
+open import LTL.9-Display.Inspect
 open import LTL.8-Procedures.Correct
-open import LTL.9-Tests.Formulas
-open import LTL.9-Tests.Readouts
+open import LTL.Tests.Formulas
+open import LTL.Tests.Readouts
 import LTL.Statement as S
 
 ------------------------------------------------------------------------
@@ -104,7 +105,7 @@ axT-size = refl
 ◇p-underivable = cmUnderivable ◇p ◇p-countermodel
 
 -- axK2 =  □ (p ∨ q) ⇒ □ p ∨ □ q  is not valid (its state space is checked
--- in LTL.9-Tests.StateTests, ¬axK2-sizes).
+-- in LTL.Tests.StateTests, ¬axK2-sizes).
 --
 -- Writing a state as the pair (p , q) (the other bits are determined), the
 -- run is

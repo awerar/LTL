@@ -18,19 +18,20 @@ can be mixed.  ASCII words and operators are translated as follows:
     true  false        ⊤  ⊥
 
 and the variables p q r s t and x0, x1, ... become var 0 .. var 4 and
-var N; LTL.Pretty prints var 0 .. var 4 as p .. t and later ones as x5, x6,
-...  Until is U in both.
+var N; LTL.9-Display.Pretty prints var 0 .. var 4 as p .. t and later ones
+as x5, x6, ...  Until is U in both.
 Precedence is Agda's: the prefix operators bind tightest, then U, ∧, ∨, ⇒
 (right associative), ⇔.
 Any other name is passed to Agda unchanged.  The formula is evaluated in a
-module that opens LTL.Pretty and LTL.9-Tests.Formulas, so pv, qv, the small
-examples (benAri, bnb, uConv, ...) and Figure 11's (axT, axG, ...) can be used
-as well.
-The rendering is done by LTL.Pretty; this script only runs
+module that opens LTL.9-Display.Pretty and LTL.Tests.Formulas, so pv, qv,
+the small examples (benAri, bnb, uConv, ...) and Figure 11's (axT, axG, ...)
+can be used as well.
+The rendering is done by LTL.9-Display.Pretty; this script only runs
 `agda --interaction-json`, asks it to normalise the expression, and prints the
 resulting string without quotes and escapes.  Set AGDA to choose the binary.
-After an edit to the development, Agda first rechecks the modules LTL.Pretty
-depends on, which can take a minute; the script says so on stderr.
+After an edit to the development, Agda first rechecks the modules
+LTL.9-Display.Pretty depends on, which can take a minute; the script says so
+on stderr.
 """
 
 import argparse
@@ -45,8 +46,8 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 SCRATCH = """{-# OPTIONS --safe --without-K --exact-split #-}
 module ShowProofScratch where
-open import LTL.Pretty
-open import LTL.9-Tests.Formulas
+open import LTL.9-Display.Pretty
+open import LTL.Tests.Formulas
 """
 
 
@@ -261,7 +262,7 @@ if (location.hash) openTo(location.hash.slice(1));
 
 def main():
     ap = argparse.ArgumentParser(
-        description="Readable LTL proofs and countermodels (via LTL.Pretty).",
+        description="Readable LTL proofs and countermodels (via LTL.9-Display.Pretty).",
         epilog=__doc__.split("\n\n", 1)[1],
         formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("formula", nargs="?",
