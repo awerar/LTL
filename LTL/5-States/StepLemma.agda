@@ -56,11 +56,8 @@ record FactNote : Set where
 -- The facts, and the step lemma.
 
 private
-  a b c d : Formula
+  a : Formula
   a = var 0
-  b = var 1
-  c = var 2
-  d = var 3
 
 module _ (v : Val) where
 

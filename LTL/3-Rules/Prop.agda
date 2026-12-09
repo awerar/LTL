@@ -47,12 +47,9 @@ combine f g h =
 ------------------------------------------------------------------------
 -- Negation
 
--- dne's side condition, by itself, for a pc node that ends in it.
+-- Double negation as a side condition, for a pc node that ends in it.
 dneTaut : Tautology (¬ ¬ A ⇒ A)
 dneTaut {A} = instantiate-taut (A ∷ []) (¬ ¬ a ⇒ a) (isTaut-sound (¬ ¬ a ⇒ a) refl)
-
-dne : ⊢ ¬ ¬ A ⇒ A
-dne {A} = pc (dneTaut {A})
 
 ¬⊥ : ⊢ ¬ ⊥
 ¬⊥ = pcScheme [] (¬ ⊥) refl

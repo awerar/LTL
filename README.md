@@ -143,7 +143,7 @@ tools/show-proof --html proof.html 'F G p -> G F p'   # also a page with foldabl
 tools/show-proof --tree 6 'G p -> p'        # proof tree, to depth 6
 tools/show-proof 'F p & F q -> F (p & q)'   # countermodel
 tools/show-proof --raw 'F p'                # formula without abbreviations
-tools/show-proof --expr 'renderDeriv (dne {pv})'   # any String expression
+tools/show-proof --expr 'renderDeriv ¬⊥'    # any String expression
 ```
 
 The formula can be written in ASCII or in Agda syntax, or a mix of both. The

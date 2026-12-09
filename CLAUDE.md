@@ -41,7 +41,7 @@ derivation or a certified finite lasso countermodel.
   `_,_`; `fst`/`snd`; `Statement`'s `σ , n ⊨ A` parses beside it), `x ∷ xs`,
   `xs ++ ys`, `x ∈ xs` (`here`/`there`), `xs ⊆ ys`, `m + n`, `m ∸ n`,
   `if b then x else y` (a branch with an infix operator parenthesised,
-  `if p x then (x ∷ xs) else xs`), and list helpers `filter any all null concat concatMap`
+  `if p x then (x ∷ xs) else xs`), and list helpers `filter any all null concatMap`
   (and `mapIn`, a map with each member's membership at hand).
   Quantifiers bounded by a list: `∀[ x ∈ xs ] B` for `(x : _) -> x ∈ xs -> B`,
   `∀ⁱ[ x ∈ xs ] B` for `{x : _} -> x ∈ xs -> B` (x read off the membership
@@ -273,7 +273,7 @@ module name). Folder names never equal a module name.
 3. **Derived rules** (`3-Rules/`) — `Prop` (the
    propositional rules the proof uses, each one pc node at a scheme over
    `a b c d` closed by modus ponens: `⇒Trans` (L1), `combine`,
-   `dne`, `∧Fst`/`∧Snd`,
+   `∧Fst`/`∧Snd`,
    `¬⊥`, `refute` and `modusTollens`, and `refuteUnder`/`contradictUnder`,
    refutations under a hypothesis;
    and `mpChain`, modus ponens along an implication chain `⇒List`; and

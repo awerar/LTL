@@ -283,10 +283,6 @@ null : List A -> Bool
 null []       = true
 null (x ∷ xs) = false
 
-concat : List (List A) -> List A
-concat []         = []
-concat (xs ∷ xss) = xs ++ concat xss
-
 concatMap : (A -> List B) -> List A -> List B
 concatMap f []       = []
 concatMap f (x ∷ xs) = f x ++ concatMap f xs

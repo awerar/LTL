@@ -46,14 +46,14 @@ R : Formula
 R = ¬ fab
 
 ------------------------------------------------------------------------
--- The state space: 21 positions of sub, but only 5 atoms (a, b and the boxes
+-- The state space: 17 positions of sub, but only 5 atoms (a, b and the boxes
 -- behind the three F's), so 32 rows and 17 states.  The closure is 8.
 
 lec-sizes : length (sub R) ∷ length (atoms R)
              ∷ length (rows (atoms R))
              ∷ length (allStates R) ∷ length (Ust R)
              ∷ length (boxes R) ∷ [] ≡
-               21 ∷ 5 ∷ 32 ∷ 17 ∷ 8 ∷ 3 ∷ []
+               17 ∷ 5 ∷ 32 ∷ 17 ∷ 8 ∷ 3 ∷ []
 lec-sizes = refl
 
 ------------------------------------------------------------------------
@@ -92,7 +92,7 @@ lec-outdeg : map (λ v -> length (outs R (Ust R) v)) (Ust R) ≡
              1 ∷ 3 ∷ 2 ∷ 3 ∷ 2 ∷ 5 ∷ 5 ∷ 3 ∷ []
 lec-outdeg = refl
 
-lec-edges : length (concat (map (λ v -> outs R (Ust R) v) (Ust R))) ≡ 24
+lec-edges : length (concatMap (λ v -> outs R (Ust R) v) (Ust R)) ≡ 24
 lec-edges = refl
 
 ------------------------------------------------------------------------
