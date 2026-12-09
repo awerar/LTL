@@ -370,17 +370,17 @@ pretty-linFwd = refl
 -- the state and gives the plan; the flat one is the bare derivation.
 
 pretty-benAri : prove benAri ≡
-  "⊢ □ p ⇒ ○ □ p\n\nSuppose some model satisfies ¬ (□ p ⇒ ○ □ p).  Each of its instants\nsatisfies this state, the one reachable from a state containing it:\n\n  χ₁, which contains □ p, p, ¬ ○ □ p\n\nEach state steps only to its successors:\n  χ₁   →  nothing\n\nNone of them can start a model.  In the order the proof removes them:\n  1. χ₁ has no successor, so it cannot start a model\n\nSo no model satisfies ¬ (□ p ⇒ ○ □ p), and □ p ⇒ ○ □ p is valid.\nThe derivation below proves each step; χᵢ names the state of row i.\n\nTransition facts: what each state demands of the next\n1  PC Exp  □ p ⇒ ○ □ p    -- □ p carries over to the next state\n"
+  "⊢ □ p ⇒ ○ □ p\n\nSize: 1 line.\n\nSuppose some model satisfies ¬ (□ p ⇒ ○ □ p).  Its first instant\nsatisfies a state containing it, and each later instant a successor of\nthe state before; so every instant satisfies this state:\n\n  χ₁, which contains □ p, p, ¬ ○ □ p\n\nWhere each state can go at the next instant (its successors):\n  χ₁   →  nothing\n\nNone of them can start a model.  In the order the proof removes them:\n  1. χ₁ has no successor, so it cannot start a model\n\nSo no model satisfies ¬ (□ p ⇒ ○ □ p), and □ p ⇒ ○ □ p is valid.\nThe derivation below proves each step; χᵢ names the state of row i.\n\nTransition facts: what each state demands of the next\n1  PC Exp  □ p ⇒ ○ □ p    -- □ p carries over to the next state\n"
 pretty-benAri = refl
 
 pretty-benAri-flat : proveFlat benAri ≡
-  "⊢ □ p ⇒ ○ □ p\n\n1  PC Exp  □ p ⇒ ○ □ p\n"
+  "⊢ □ p ⇒ ○ □ p\n\nSize: 1 line.\n\n1  PC Exp  □ p ⇒ ○ □ p\n"
 pretty-benAri-flat = refl
 
--- A block refuted by (UEv) alone: the sketch names the promise.
+-- A formula whose proof is one axiom instance, (UEv): no sketch or headings.
 
 pretty-until : prove (var 0 U var 1 ⇒ ◇ var 1) ≡
-  "⊢ p U q ⇒ ◇ q\n\nSuppose some model satisfies ¬ (p U q ⇒ ◇ q).  Each of its instants\nsatisfies this state, the one reachable from a state containing it:\n\n  χ₁, which contains p U q, p, ¬ q, □ ¬ q\n\nEach state steps only to its successors:\n  χ₁   →  χ₁\n\nNone of them can start a model.  In the order the proof removes them:\n  1. χ₁ steps only to itself, and ¬ q holds in it; yet it promises p U q, which needs q at some point\n\nSo no model satisfies ¬ (p U q ⇒ ◇ q), and p U q ⇒ ◇ q is valid.\nThe derivation below proves each step; χᵢ names the state of row i.\n\nRemoval 1: χ₁, a block where ¬ q always holds\n1  UEv  p U q ⇒ ◇ q    -- no state contains ¬ (p U q ⇒ ◇ q): each was removed\n"
+  "⊢ p U q ⇒ ◇ q\n\nSize: 1 line.\n\nIt is an instance of the axiom UEv, so its proof is that line.\n\n1  UEv  p U q ⇒ ◇ q\n"
 pretty-until = refl
 
 -- A transition fact is noted by what it says, not by its rule.

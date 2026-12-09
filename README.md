@@ -90,10 +90,11 @@ before), and the conclusion. Each transition fact is noted in words, as
 "¬ □ p carries over while p holds". The proof applies a few derived rules
 over and over (a longer transition fact, the step from a state's facts to
 where it can go, the refutation of a sink or a block, the join); each use is
-one line citing its premises, as `block 14–16`, and each rule is derived
+one line citing its premises, as `[block] 14–16` (the rule's name in brackets), and each rule is derived
 once, in an appendix, at one of its uses, with letters for the formulas that
 change from use to use. `--flat` prints the same derivation as one list in
-the order it was built, with no sketch, parts or appendix. For an invalid formula you get the lasso
+the order it was built, with no sketch, parts or appendix. Both open with
+the proof's size: its numbered lines, and those of the appendix. For an invalid formula you get the lasso
 countermodel: the variables true at each time point, and where the loop
 starts. The abbreviations `⇔` and `◇` are printed as such.
 

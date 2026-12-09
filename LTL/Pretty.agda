@@ -24,7 +24,8 @@
 --   proveFlat Q      the same derivation as one list, in derivation order.
 --   proveLines Q     prove Q as one String per line.
 --
--- Both name the characteristic formula of each state χᵢ and each set of
+-- Both open with the proof's size: its numbered lines, and those of the
+-- appendix.  Both name the characteristic formula of each state χᵢ and each set of
 -- states (a disjunction of them) βⱼ, and print an axiom instance that one
 -- line cites inside that line, as  PC 4, K○, Exp .
 --   proveTree n Q    the tree view of decide Q.
@@ -606,6 +607,10 @@ mutual
 citesText : List Cite -> String
 citesText cs = commaSep (runs cs)
 
+-- A derived rule's name, set apart from PC, MP and Gen: [block-D].
+ruleLabel : String -> String
+ruleLabel r = "[" <> r <> "]"
+
 justifText : (Nat -> Cite) -> Justification -> String
 justifText c (byAx s)                    = s
 justifText c (byMP i j)                  = "MP " <> commaSep (runs (c i ∷ [])) <> ", "
@@ -614,8 +619,8 @@ justifText c (byGen i)                   = "Gen " <> citesText (c i ∷ [])
 justifText c (byPC [])                   = "PC"
 justifText c (byPC (i ∷ is))             = "PC " <> citesText (map c (i ∷ is))
 justifText c byPremise                   = "premise"
-justifText c (byRule r [] d ps ls t)       = r
-justifText c (byRule r (i ∷ is) d ps ls t) = r <> " " <> citesText (map c (i ∷ is))
+justifText c (byRule r [] d ps ls t)       = ruleLabel r
+justifText c (byRule r (i ∷ is) d ps ls t) = ruleLabel r <> " " <> citesText (map c (i ∷ is))
 
 -- one printed line of a proof
 record Printed : Set where
@@ -726,6 +731,12 @@ usedBetas cands ((_ , proofLine A _ _ _) ∷ ols) acc =
 pieceText : Letters -> List Formula -> List Formula -> Piece -> String
 pieceText ls ns bs (txt s) = s
 pieceText ls ns bs (fml A) = showLettered ls ns bs A
+pieceText ls ns bs (thatIsNotAlways X) =
+  thatIs (showLettered ls ns bs (¬ □ X)) ("¬ □ " <> Named.fm ls ns bs 30 X)
+  where
+    -- the formula as printed, and as written with ¬ □
+    thatIs : String -> String -> String
+    thatIs a b = if primStringEquality a b then "" else (", that is, " <> b)
 
 noteText : Letters -> List Formula -> List Formula -> Note -> String
 noteText ls ns bs []       = ""
@@ -902,31 +913,79 @@ appendixIntro =
   ∷ "are what the rule is applied to, proved where the rule is used."
   ∷ []
 
+-- An entry: the number of its numbered lines, and its text.
+Entry : Set
+Entry = Nat × List String
+
 appendixEntry : List Formula -> List Formula -> List (Nat × ProofLine) -> Nat
-             -> Justification -> List String
+             -> Justification -> List Entry
 appendixEntry ns bs shown o (byRule r is d ps ls t) =
-  "" ∷ ("Rule " <> r <> ":  " <> noteText ls ns bs t)
-  ∷ ("Shown at its use in line " <> showNat (newNumber o 1 shown) <> whereText ls <> ":")
-  ∷ bodyLines ls ns bs (λ _ -> "") (bodyOf (linearise d (seeded ps (proofState zero [] zero))))
+  entryOf (bodyOf (linearise d (seeded ps (proofState zero [] zero)))) ∷ []
   where
     whereText : Letters -> String
     whereText []       = ""
     whereText (q ∷ qs) =
       ", where " <> commaSep (map (λ l -> snd l <> " is " <> showFormulaNamed ns bs (fst l)) (q ∷ qs))
+
+    entryOf : Body -> Entry
+    entryOf b =
+      length (Body.shown b)
+      , "" ∷ ("Rule " <> ruleLabel r <> ":  " <> noteText ls ns bs t)
+        ∷ ("Shown at its use in line " <> showNat (newNumber o 1 shown) <> whereText ls <> ":")
+        ∷ bodyLines ls ns bs (λ _ -> "") b
 appendixEntry ns bs shown o (byAx _)    = []
 appendixEntry ns bs shown o (byMP _ _)  = []
 appendixEntry ns bs shown o (byGen _)   = []
 appendixEntry ns bs shown o (byPC _)    = []
 appendixEntry ns bs shown o byPremise   = []
 
-appendixLines : List Formula -> List Formula -> List (Nat × ProofLine) -> List String
-appendixLines ns bs shown = withUses (firstUses [] shown)
+-- The appendix's entries, one per rule the shown lines apply.
+appendixEntries : List Formula -> List Formula -> List (Nat × ProofLine) -> List Entry
+appendixEntries ns bs shown =
+  concatMap (λ q -> appendixEntry ns bs shown (fst q) (ProofLine.justif (snd q)))
+            (firstUses [] shown)
+
+appendixLines : List Entry -> List String
+appendixLines []       = []
+appendixLines (e ∷ es) =
+  "" ∷ "Appendix: derived rules" ∷ appendixIntro ++ concatMap snd (e ∷ es)
+
+-- n things, as "1 line" or "3 lines"
+plural : Nat -> String -> String
+plural n w = showNat n <> " " <> w <> (if n ≡ⁿ 1 then "" else "s")
+
+total : List Nat -> Nat
+total []       = 0
+total (n ∷ ns) = n + total ns
+
+-- How long a proof is: its numbered lines, and those of its appendix.
+sizeLine : Nat -> List Entry -> String
+sizeLine n []       = "Size: " <> plural n "line" <> "."
+sizeLine n (e ∷ es) =
+  "Size: " <> plural n "line" <> " in the proof, and " <> plural m "line"
+  <> " in the appendix deriving its " <> plural (length (e ∷ es)) "rule"
+  <> " (" <> showNat (n + m) <> " in all)."
   where
-    withUses : List (Nat × ProofLine) -> List String
-    withUses []       = []
-    withUses (u ∷ us) =
-      "" ∷ "Appendix: derived rules" ∷ appendixIntro
-      ++ concatMap (λ q -> appendixEntry ns bs shown (fst q) (ProofLine.justif (snd q))) (u ∷ us)
+    m : Nat
+    m = total (map fst (e ∷ es))
+
+-- The name of the axiom, when the lines are one axiom instance.
+soleAxiom : List (Nat × ProofLine) -> List String
+soleAxiom []           = []
+soleAxiom (q ∷ [])     = axiomOf (ProofLine.justif (snd q))
+  where
+    axiomOf : Justification -> List String
+    axiomOf (byAx s)               = s ∷ []
+    axiomOf (byMP _ _)             = []
+    axiomOf (byGen _)              = []
+    axiomOf (byPC _)               = []
+    axiomOf byPremise              = []
+    axiomOf (byRule _ _ _ _ _ _)   = []
+soleAxiom (q ∷ r ∷ qs) = []
+
+unnoted : Body -> Body
+unnoted (body shown fs) =
+  body (map (λ q -> fst q , record (snd q) { note = [] }) shown) fs
 
 ------------------------------------------------------------------------
 -- A whole printed proof of A: the sketch, the names, the body under its
@@ -934,30 +993,41 @@ appendixLines ns bs shown = withUses (firstUses [] shown)
 -- extra those named first, in order (the states of the sketch); roles say
 -- what sets of states are; top and hd are given the names.
 
-proofText : List Formula -> List Formula -> Bool -> List (Formula × Note)
+proofText : Bool -> List Formula -> List Formula -> Bool -> List (Formula × Note)
          -> (List Formula -> List Formula -> List String)
          -> (List Formula -> List Formula -> Nat -> String)
          -> Formula -> ProofState × Nat -> List String
-proofText cands extra showChis roles top hd A laid = withBody (bodyOf laid)
+proofText sized cands extra showChis roles top hd A laid = withBody (bodyOf laid)
   where
+    withEntries : Body -> List Formula -> List Formula -> List Entry -> List String
+    withEntries b chis bs es =
+      ("⊢ " <> showFormula A) ∷ ""
+      ∷ (if sized then (sizeLine (length (Body.shown b)) es ∷ "" ∷ []) else [])
+      ++ bySole (if sized then soleAxiom (Body.shown b) else [])
+      where
+        -- an axiom instance needs no sketch, headings or notes
+        bySole : List String -> List String
+        bySole []      = top chis bs ++ namesBlock showChis roles chis bs
+                         ++ bodyLines [] chis bs (hd chis bs) b
+                         ++ appendixLines es
+        bySole (s ∷ _) = ("It is an instance of the axiom " <> s <> ", so its proof is that line.")
+                         ∷ "" ∷ bodyLines [] chis bs (λ _ -> "") (unnoted b)
+
     withNames : Body -> List Formula -> List Formula -> List String
-    withNames b chis bs =
-      ("⊢ " <> showFormula A) ∷ "" ∷ top chis bs ++ namesBlock showChis roles chis bs
-      ++ bodyLines [] chis bs (hd chis bs) b
-      ++ appendixLines chis bs (Body.shown b)
+    withNames b chis bs = withEntries b chis bs (appendixEntries chis bs (Body.shown b))
 
     withBody : Body -> List String
     withBody b = withNames b (usedChis cands (Body.shown b) extra)
                              (usedBetas cands (Body.shown b) [])
 
 -- The flat print: the derivation in its own order, one part, no headings.
-flatLines : List Formula -> {A : Formula} -> ⊢ A -> List String
-flatLines cands {A} d =
-  proofText cands [] true [] (λ _ _ -> []) (λ _ _ _ -> "") A
+flatLines : Bool -> List Formula -> {A : Formula} -> ⊢ A -> List String
+flatLines sized cands {A} d =
+  proofText sized cands [] true [] (λ _ _ -> []) (λ _ _ _ -> "") A
             (linearise d (proofState zero [] zero))
 
 proofLines : {A : Formula} -> ⊢ A -> List String
-proofLines d = flatLines [] d
+proofLines d = flatLines false [] d
 
 renderDeriv : {A : Formula} -> ⊢ A -> String
 renderDeriv d = unlines (proofLines d)
@@ -1063,8 +1133,8 @@ module _ (P : Formula) where
   negF (A U B) = ¬ (A U B)
 
   -- Why a removal goes, in words.
-  sentence : RemovalNote P -> Note
-  sentence n = byWhy why
+  sentence : List (Val P) -> RemovalNote P -> Note
+  sentence us n = byWhy why
     where
       open RemovalNote n
 
@@ -1084,29 +1154,30 @@ module _ (P : Formula) where
 
       byWhy : Why P -> Note
       byWhy isSink       =
-        if outright then (statesNote P states ++ txt " has no successor, so it cannot start a model" ∷ [])
-        else (txt "every successor of " ∷ statesNote P states
+        if outright then (statesNote P (inOrder P us states) ++ txt " has no successor, so it cannot start a model" ∷ [])
+        else (txt "every successor of " ∷ statesNote P (inOrder P us states)
               ++ txt " has been removed, so it cannot start a model" ∷ [])
       byWhy (promises e) =
-        statesNote P states ++ txt moves ∷ txt ", and " ∷ fml holds
+        statesNote P (inOrder P us states) ++ txt moves ∷ txt ", and " ∷ fml holds
         ∷ txt (if one then " holds in it; yet it promises " else " holds in each; yet they promise ")
         ∷ promise e ++ txt ", which needs " ∷ fml (negF holds) ∷ txt " at some point" ∷ []
 
   -- The same, short, for a heading.
-  headline : RemovalNote P -> Note
-  headline n = byWhy (RemovalNote.why n)
+  headline : List (Val P) -> RemovalNote P -> Note
+  headline us n = byWhy (RemovalNote.why n)
     where
       byWhy : Why P -> Note
-      byWhy isSink       = statesNote P (RemovalNote.states n) ++ txt ", a sink" ∷ []
+      byWhy isSink       = statesNote P (inOrder P us (RemovalNote.states n)) ++ txt ", a sink" ∷ []
       byWhy (promises e) =
-        statesNote P (RemovalNote.states n) ++ txt ", a block where " ∷ fml (RemovalNote.holds n)
+        statesNote P (inOrder P us (RemovalNote.states n)) ++ txt ", a block where " ∷ fml (RemovalNote.holds n)
         ∷ txt " always holds" ∷ []
 
-  headingText : List Formula -> List Formula -> Heading P -> String
-  headingText ns bs stateConditionH = "The state condition: what every state satisfies"
-  headingText ns bs factsH          = "Transition facts: what each state demands of the next"
-  headingText ns bs (removalH k n)  = "Removal " <> showNat k <> ": " <> noteText [] ns bs (headline n)
-  headingText ns bs conclusionH     = "Conclusion"
+  headingText : List (Val P) -> List Formula -> List Formula -> Heading P -> String
+  headingText us ns bs stateConditionH = "The state condition: what every state satisfies"
+  headingText us ns bs factsH          = "Transition facts: what each state demands of the next"
+  headingText us ns bs (removalH k n)  =
+    "Removal " <> showNat k <> ": " <> noteText [] ns bs (headline us n)
+  headingText us ns bs conclusionH     = "Conclusion"
 
   -- What the sets of states are: the successors of a state, the states of
   -- a removal, and those removed so far.
@@ -1155,10 +1226,11 @@ module _ (P : Formula) where
       succText []       = "nothing"
       succText (w ∷ ws) = noteText [] ns [] (statesNote P (w ∷ ws))
 
-  sentenceLines : List Formula -> List Formula -> Nat -> List (RemovalNote P) -> List String
-  sentenceLines ns bs k []       = []
-  sentenceLines ns bs k (n ∷ rs) =
-    ("  " <> showNat k <> ". " <> noteText [] ns bs (sentence n)) ∷ sentenceLines ns bs (suc k) rs
+  sentenceLines : List (Val P) -> List Formula -> List Formula -> Nat -> List (RemovalNote P)
+               -> List String
+  sentenceLines us ns bs k []       = []
+  sentenceLines us ns bs k (n ∷ rs) =
+    ("  " <> showNat k <> ". " <> noteText [] ns bs (sentence us n)) ∷ sentenceLines us ns bs (suc k) rs
 
   sketch : List (Val P) -> List (RemovalNote P) -> List Formula -> List Formula -> List String
   sketch []         rs ns bs =
@@ -1166,17 +1238,18 @@ module _ (P : Formula) where
     ∷ "the propositional facts every state satisfies.  So the derivation below is"
     ∷ "propositional: the state condition, and its consequence." ∷ "" ∷ []
   sketch (v ∷ us) rs ns bs =
-    ("Suppose some model satisfies " <> showFormula P <> ".  Each of its instants")
-    ∷ ("satisfies " <> (if length (v ∷ us) ≡ⁿ 1 then "this state, the one" else "one of these states, the ones")
-       <> " reachable from a state containing it:")
+    ("Suppose some model satisfies " <> showFormula P <> ".  Its first instant")
+    ∷ "satisfies a state containing it, and each later instant a successor of"
+    ∷ ("the state before; so every instant satisfies "
+       <> (if length (v ∷ us) ≡ⁿ 1 then "this state:" else "one of these states:"))
     ∷ ""
     ∷ table cols
     ++ ""
-    ∷ "Each state steps only to its successors:"
+    ∷ "Where each state can go at the next instant (its successors):"
     ∷ stepLines ns (v ∷ us)
     ++ ""
     ∷ "None of them can start a model.  In the order the proof removes them:"
-    ∷ sentenceLines ns bs 1 rs
+    ∷ sentenceLines (v ∷ us) ns bs 1 rs
     ++ ""
     ∷ ("So no model satisfies " <> showFormula P <> ", and " <> showFormula (negF P) <> " is valid.")
     ∷ "The derivation below proves each step; χᵢ names the state of row i."
@@ -1208,9 +1281,9 @@ organisedLines Q c = withTrace (Ust (¬ Q)) (certTrace (¬ Q) c)
     withLaid : List (Val (¬ Q)) -> List (RemovalNote (¬ Q)) -> List (Section (¬ Q))
             -> ProofState -> List String
     withLaid us rs secs laid =
-      proofText (map (chi (¬ Q)) us) (map (chi (¬ Q)) us) false (roles (¬ Q) us rs)
+      proofText true (map (chi (¬ Q)) us) (map (chi (¬ Q)) us) false (roles (¬ Q) us rs)
                 (sketch (¬ Q) us rs)
-                (λ ns bs k -> headingText (¬ Q) ns bs
+                (λ ns bs k -> headingText (¬ Q) us ns bs
                                 (nth (map Section.heading secs) (k ∸ 1) conclusionH))
                 Q (laid , rootOf Q laid)
 
@@ -1310,12 +1383,12 @@ resultLines Q (inl d) = viaCert (sccGraph (¬ Q))
     viaCert : FairIn (¬ Q) (evPreds (¬ Q)) (Ust (¬ Q)) ⊎ Cert (¬ Q) (evPreds (¬ Q)) (Ust (¬ Q))
            -> List String
     viaCert (inr c) = organisedLines Q c
-    viaCert (inl f) = flatLines (map (chi (¬ Q)) (Ust (¬ Q))) d
+    viaCert (inl f) = flatLines true (map (chi (¬ Q)) (Ust (¬ Q))) d
 resultLines Q (inr c) = cmLines Q c
 
 -- The flat print: the derivation in its own order, still with names.
 flatResultLines : (Q : Formula) -> ⊢ Q ⊎ Countermodel Q -> List String
-flatResultLines Q (inl d) = flatLines (map (chi (¬ Q)) (Ust (¬ Q))) d
+flatResultLines Q (inl d) = flatLines true (map (chi (¬ Q)) (Ust (¬ Q))) d
 flatResultLines Q (inr c) = cmLines Q c
 
 -- one String per line: what plain C-c C-n displays best

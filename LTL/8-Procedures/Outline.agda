@@ -25,8 +25,10 @@ open import Agda.Builtin.String using (String)
 -- Notes: words and formulas in turn, as "¬ □ p carries over while p holds".
 
 data Piece : Set where
-  txt : String -> Piece
-  fml : Formula -> Piece
+  txt     : String -> Piece
+  fml     : Formula -> Piece
+  -- ", that is, ¬ □ X", where ¬ □ X is printed otherwise (◇ □ ¬ p for X = ◇ p)
+  thatIsNotAlways : Formula -> Piece
 
 Note : Set
 Note = List Piece
@@ -82,6 +84,30 @@ factWords (untilHeld A B)   =
 factWords (untilFailed A B) =
   fml (¬ (A U B)) ∷ txt " carries over while " ∷ fml A ∷ txt " holds" ∷ []
 
+-- A fact A ⇒ A: true whatever the next state, so not printed.
+trivialFact : Formula -> Bool
+trivialFact (var n) = false
+trivialFact ⊤       = false
+trivialFact ⊥       = false
+trivialFact (¬ A)   = false
+trivialFact (A ⇒ B) = A ≡ᶠ B
+trivialFact (A ∧ B) = false
+trivialFact (A ∨ B) = false
+trivialFact (○ A)   = false
+trivialFact (□ A)   = false
+trivialFact (A U B) = false
+
+-- The words at the fact F itself: a fact about ○ B is ○ B ⇒ ○ B where ○ B
+-- holds, and says something only where it fails, as ¬ ○ B ⇒ ○ ¬ B.
+factWordsAt : FactKind -> Formula -> Note
+factWordsAt (aboutNext B) F =
+  if trivialFact F then factWords (aboutNext B)
+  else (txt "what " ∷ fml (¬ ○ B) ∷ txt " says of the next state" ∷ [])
+factWordsAt (boxHeld A)       F = factWords (boxHeld A)
+factWordsAt (boxFailed A)     F = factWords (boxFailed A)
+factWordsAt (untilHeld A B)   F = factWords (untilHeld A B)
+factWordsAt (untilFailed A B) F = factWords (untilFailed A B)
+
 -- The letters of a fact's appendix entry.
 factLetters : FactKind -> Letters
 factLetters (aboutNext B)     = (B , "A") ∷ []
@@ -94,6 +120,10 @@ factLetters (untilFailed A B) = (A , "A") ∷ (B , "B") ∷ []
 -- The items of one removal.
 
 module _ (P : Formula) where
+
+  -- The states vs in the order of us, the order of their names χᵢ.
+  inOrder : List (Val P) -> List (Val P) -> List (Val P)
+  inOrder us vs = filter (λ u -> _∈ᵛ_ P u vs) us
 
   -- χ₁, χ₂, ... as one note
   statesNote : List (Val P) -> Note
@@ -112,7 +142,8 @@ module _ (P : Formula) where
 
     -- the premises of a state's step lemma: its facts and the state condition
     factClaims : Val P -> List Formula
-    factClaims v = map FactNote.fact (factNotes P v) ++ stateCondition P ∷ []
+    factClaims v =
+      filter (λ F -> ¬ᵇ trivialFact F) (map FactNote.fact (factNotes P v)) ++ stateCondition P ∷ []
 
     stepItem : StepNote P -> Item
     stepItem (stepNote w T d) =
@@ -122,7 +153,7 @@ module _ (P : Formula) where
     plainItem : Val P × Σ[ F ∈ Formula ] ⊢ F -> Item
     plainItem (w , F , d) = item plain [] F (mergePC d)
 
-  module _ (n : RemovalNote P) where
+  module _ (us : List (Val P)) (n : RemovalNote P) where
     open RemovalNote n
 
     private
@@ -141,11 +172,11 @@ module _ (P : Formula) where
       afterItem : Item
       afterItem =
         if first
-          then item plain (txt "removed so far: " ∷ statesNote states) after (mergePC refutes)
+          then item plain (txt "removed so far: " ∷ statesNote (inOrder us states)) after (mergePC refutes)
           else item (rule (if outright then joinRule else joinUnderRule)
                           (fst refutation ∷ □ ¬ D ∷ [])
                           ((D , "D") ∷ (C , "C") ∷ (E , "E") ∷ []))
-                    (txt "removed so far: " ∷ statesNote (states ++ before)) after
+                    (txt "removed so far: " ∷ statesNote (inOrder us (states ++ before))) after
                     (mergePC refutes)
 
       steps' : List Item
@@ -172,7 +203,7 @@ module _ (P : Formula) where
                                else (txt "each state of the block steps only into it, or into removed states" ∷ []))
           steps'
         ++ noteFirst (fml holds ∷ txt " holds throughout the block" ∷ []) (map plainItem keeps)
-        ++ noteFirst (txt "yet each of its states promises " ∷ fml (¬ □ holds) ∷ [])
+        ++ noteFirst (txt "yet each of its states promises " ∷ fml (¬ □ holds) ∷ thatIsNotAlways holds ∷ [])
                      (map plainItem promised)
         ++ item (rule (if outright then blockRule else blockUnderRule)
                       (stepClaims ++ claims keeps ++ claims promised)
@@ -189,12 +220,13 @@ module _ (P : Formula) where
     removalItems = itemsBy why
 
   private
-    removals : Nat -> List (RemovalNote P) -> List (Section P)
-    removals k []       = []
-    removals k (n ∷ ns) = section (removalH k n) (removalItems n) ∷ removals (suc k) ns
+    removals : List (Val P) -> Nat -> List (RemovalNote P) -> List (Section P)
+    removals us k []       = []
+    removals us k (n ∷ ns) = section (removalH k n) (removalItems us n) ∷ removals us (suc k) ns
 
-    factItem : FactNote P -> Item
-    factItem (factNote k F d) = item (fact k) (factWords k) F (mergePC d)
+    factItems : FactNote P -> List Item
+    factItems (factNote k F d) =
+      if trivialFact F then [] else (item (fact k) (factWordsAt k F) F (mergePC d) ∷ [])
 
   -- The parts, for the states us of Ust and the certificate's removals,
   -- concluding Q by d.
@@ -203,8 +235,8 @@ module _ (P : Formula) where
     section stateConditionH
       (item plain (txt "what every state satisfies" ∷ []) _
             (mergePC (stateConditionDerivable P)) ∷ [])
-    ∷ section factsH (concatMap (λ v -> map factItem (factNotes P v)) us)
-    ∷ removals 1 rs
+    ∷ section factsH (concatMap (λ v -> concatMap factItems (factNotes P v)) us)
+    ∷ removals us 1 rs
     ++ section conclusionH
          (item plain (txt "no state contains " ∷ fml P ∷ txt ": each was removed" ∷ []) _ d ∷ [])
     ∷ []

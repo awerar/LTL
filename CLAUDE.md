@@ -398,7 +398,8 @@ module name). Folder names never equal a module name.
    `derivCounts`); `Outline` (off the proof path, for `Pretty`: a
    certificate's derivation cut into sections, the state condition, the
    transition facts (`factNotes`, `StepLemma`'s facts with their `FactKind`,
-   noted in words by `factWords`), one section per removal
+   noted in words by `factWordsAt`; a fact A ⇒ A, `trivialFact`, is left
+   out), one section per removal
    (`certTrace`: its step lemmas, the block's pieces, its refutation and the
    join to the states removed before), and the conclusion, each merged by
    `mergePC` as `decide`'s derivation is; an item that applies one of the
@@ -432,12 +433,13 @@ module name). Folder names never equal a module name.
    only the lines the conclusion rests on (`keptLines`), renumbered; folds an
    axiom instance cited once into the citing line (`PC 4, K○, Exp`); and
    names the characteristic formula of each state χᵢ and each disjunction
-   of them, a set of states, βⱼ (`Named`), with what each set is. `prove`
-   opens with a sketch (the states as a table of the atoms that tell them
+   of them, a set of states, βⱼ (`Named`), with what each set is. Both
+   prints open with the proof's size (`sizeLine`). `prove` continues with a
+   sketch (the states as a table of the atoms that tell them
    apart, where each steps, why each removal goes), then lays out
    `Outline`'s sections under headings; a use of a derived rule, or of a
    transition fact with a longer derivation, is one line citing its
-   premises (`step 8, 9, 7`), and each rule is derived once, in an
+   premises (`[step] 8, 9, 7`, the name bracketed; styled by `tools/show-proof` on a terminal and in `--html`), and each rule is derived once, in an
    appendix, at one of its uses, with letters (χ, C, D, X) for what changes
    from use to use; `proveFlat` prints the same derivation as one list.
    Values used twice are passed as arguments, not bound in a `where`

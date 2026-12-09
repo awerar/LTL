@@ -147,6 +147,7 @@ def run(expr):
 _SECTION = re.compile(r"^(The state condition|Transition facts|Step lemmas|Removal \d+|Conclusion)")
 _LINE = re.compile(r"^(\s*)(\d+)(  )(\S.*?)(  +)(.*)$")
 _CITE = re.compile(r"(\d+)(?:–(\d+))?")
+_RULE = re.compile(r"\[([^\]\n]+)\]")   # a derived rule's name, as [block-D]
 
 
 def _esc(t):
@@ -167,12 +168,13 @@ def _proof_line(line, scope, rules=()):
             out += '–<a href="#{s}-{n}">{n}</a>'.format(s=scope, n=b)
         return out
     head, _, tail = just.partition(" ")
-    for r in sorted(rules, key=len, reverse=True):
-        if just == r or just.startswith(r + " "):
-            head, tail = r, just[len(r):].lstrip(" ")
-            break
-    if head in rules:
-        head_html = '<a href="#rule-{0}">{1}</a>'.format(rules.index(head), _esc(head))
+    rm = _RULE.match(just)
+    if rm:
+        head, tail = rm.group(1), just[rm.end():].lstrip(" ")
+    if rm and head in rules:
+        head_html = '<a class="rname" href="#rule-{0}">{1}</a>'.format(rules.index(head), _esc(head))
+    elif rm:
+        head_html = '<span class="rname">{}</span>'.format(_esc(head))
     else:
         head_html = _esc(head)
     just_html = head_html + (" " + _CITE.sub(link, _esc(tail)) if tail else "")
@@ -196,7 +198,7 @@ def to_html(text):
         i += 1
     out.append("<h1>{}</h1>".format(_esc(title)))
     out.append("<pre class=\"sketch\">{}</pre>".format(_esc("\n".join(top).strip("\n"))))
-    rules = [l[len("Rule "):].split(":", 1)[0] for l in lines if l.startswith("Rule ")]
+    rules = [_RULE.match(l[len("Rule "):]).group(1) for l in lines if l.startswith("Rule ")]
     rule = 0
     while i < len(lines):
         line = lines[i]
@@ -215,8 +217,9 @@ def to_html(text):
             body = "\n".join(_proof_line(l, scope, rules) for l in block).strip("\n")
             cls = "rule" if line.startswith("Rule ") else "part"
             ident = (' id="rule-{}"'.format(rule - 1)) if line.startswith("Rule ") else ""
+            head = _RULE.sub(r'<span class="rname">\1</span>', _esc(line), count=1)
             out.append('<details class="{c}"{i}><summary>{h}</summary><pre>{b}</pre></details>'
-                       .format(c=cls, i=ident, h=_esc(line), b=body))
+                       .format(c=cls, i=ident, h=head, b=body))
         else:
             out.append("<pre>{}</pre>".format(_esc(line)))
             i += 1
@@ -230,6 +233,8 @@ h1 {{ font-family: "DejaVu Sans Mono", monospace; font-size: 1.2rem; }}
 summary {{ cursor: pointer; font-weight: 600; margin-top: 0.4rem; }}
 details.rule {{ margin-left: 1.5rem; }}
 .just {{ color: #555; }}
+.rname {{ font-style: italic; font-weight: 600; color: #7a3e9d; background: #f3ebf8;
+          border-radius: 3px; padding: 0 0.25em; }}
 .note {{ color: #2a6f2a; }}
 .ln:target {{ background: #ffe9a8; }}
 a {{ color: #1a55a6; text-decoration: none; }}
@@ -304,6 +309,8 @@ def main():
             f.write(to_html(out))
         sys.stderr.write("wrote " + args.html + "\n")
     else:
+        if sys.stdout.isatty():   # derived rules' names in bold magenta
+            out = _RULE.sub("\033[1;35m[\\1]\033[0m", out)
         sys.stdout.write(out if out.endswith("\n") else out + "\n")
     sys.exit(code)
 
