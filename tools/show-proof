@@ -23,8 +23,9 @@ var N; LTL.Pretty prints var 0 .. var 4 as p .. t and later ones as x5, x6,
 Precedence is Agda's: the prefix operators bind tightest, then U, ∧, ∨, ⇒
 (right associative), ⇔.
 Any other name is passed to Agda unchanged.  The formula is evaluated in a
-module that opens LTL.Pretty and LTL.9-Tests.Figure11, so pv, qv, axT, ... can be
-used as well.
+module that opens LTL.Pretty and LTL.9-Tests.Formulas, so pv, qv, the small
+examples (benAri, bnb, uConv, ...) and Figure 11's (axT, axG, ...) can be used
+as well.
 The rendering is done by LTL.Pretty; this script only runs
 `agda --interaction-json`, asks it to normalise the expression, and prints the
 resulting string without quotes and escapes.  Set AGDA to choose the binary.
@@ -45,7 +46,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRATCH = """{-# OPTIONS --safe --without-K --exact-split #-}
 module ShowProofScratch where
 open import LTL.Pretty
-open import LTL.9-Tests.Figure11
+open import LTL.9-Tests.Formulas
 """
 
 

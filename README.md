@@ -71,19 +71,21 @@ interfaces go to `_build/`):
 ```sh
 agda LTL/Main.agda
 agda LTL/Pretty.agda
-agda LTL/9-Tests/Checks.agda
-agda LTL/9-Tests/GraphExamples.agda
-agda LTL/9-Tests/Figure11.agda
-agda LTL/9-Benchmarks/Examples.agda
-agda LTL/9-Benchmarks/Lecture.agda
+agda LTL/9-Tests/All.agda
+agda LTL/9-Benchmarks/KnownVerdicts.agda
+agda LTL/9-Benchmarks/WorkedExample.agda
 ```
 
-`Main` is the result. `Checks` and `GraphExamples` hold the computational
-checks of the core modules. `Examples` runs `decide` on the 46 formulas of
-Figure 11 of Schmitt and Goubault-Larrecq and checks that it proves exactly
-the 22 marked valid there. `Lecture` works through a course's worked example
-(and finds its countermodel unfair). The two benchmark modules take longer
-than the rest; timings quoted in the source comments depend on the machine.
+`Main` is the result. `9-Tests/All` checks every fast test: the graph
+search (`GraphTests`), the state space (`StateTests`), `decide`'s answers
+(`DecideTests`) and the printer's exact output (`PrettyTests`), on the
+formulas named in `9-Tests/Formulas`. The two benchmarks take longer.
+`KnownVerdicts` runs `decide` on the 46 formulas of Figure 11 of Schmitt and
+Goubault-Larrecq and checks that it proves exactly the 22 marked valid
+there: a check of the specification against verdicts settled independently.
+`WorkedExample` compares one formula's run with a course's hand analysis
+(and finds its countermodel unfair). Timings quoted in the source comments
+depend on the machine.
 
 Then try the procedure (needs Python 3; the first run checks `LTL.Pretty`):
 
@@ -165,8 +167,9 @@ The variables `p q r s t` and `x0`, `x1`, … are `var 0` to `var 4` and `var N`
 In the output, `var 0` to `var 4` are printed `p` to `t`, and later variables `x5`, `x6`, ….
 Precedence is Agda's: prefix operators bind tightest, then `U`, `∧`, `∨`, `⇒`
 (right associative), `⇔`. The
-formula is evaluated with `LTL.Pretty` and `LTL.9-Tests.Figure11` open, so `pv`, `qv`,
-`axT`, … can also be used. `tools/show-proof --help` lists all of this. Set
+formula is evaluated with `LTL.Pretty` and `LTL.9-Tests.Formulas` open, so `pv`, `qv`,
+the example formulas (`bnb`, `uConv`, …) and those of Figure 11 (`axT`, `axG`, …)
+can also be used. `tools/show-proof --help` lists all of this. Set
 `AGDA` to choose the Agda binary. Quote the formula: unquoted, the shell reads
 the `>` in `->` as a redirection. The first run after an edit rechecks the
 modules `LTL.Pretty` depends on, which can take a minute.
@@ -211,8 +214,8 @@ part of the argument they formalise; the last column gives the section of
 | `LTL/6-Countermodel/` | `Lasso`, `Hintikka` | finite lasso countermodels and their correctness | §9 |
 | `LTL/7-SCC/` | `SccExtract` | graph certificates turned into derivations | §8 |
 | `LTL/8-Procedures/` | `Answer`, `Inspect`, `Outline`, `Decide`, `Everything`, `Correct` | the decision procedure and its answer type; functions that look inside an answer, and the sections of a printed proof; the proof that the Boolean evaluation is the specification's semantics, so the procedure is a `DecisionProcedure` and derivability and countermodels match validity | §4, §10 |
-| `LTL/9-Tests/` | `Checks`, `GraphExamples`, `CertShape`, `Figure11` | computational checks of the core modules; the shape of a certificate, for the checks; the formulas of the benchmark, without running it | §6, §11 |
-| `LTL/9-Benchmarks/` | `Examples`, `Lecture` | slow benchmarks | §11 |
+| `LTL/9-Tests/` | `Formulas`, `Readouts`, `GraphTests`, `StateTests`, `DecideTests`, `PrettyTests`, `All` | fast checks by `refl`: the named example formulas, results read as plain data, and one module per subject; `All` imports them all | §6, §11 |
+| `LTL/9-Benchmarks/` | `KnownVerdicts`, `WorkedExample` | slow: `decide` against published verdicts, and against a hand analysis | §11 |
 
 The modules that work over one fixed formula P (most of `5-States/`,
 and all of `6-Countermodel/` and `7-SCC/`) take it as a module parameter,

@@ -8,7 +8,7 @@
 -- changes; it imports only the generic set layer.  A graph is a vertex list
 -- ws with the edges of G.  LTL.1-Lib.FairGraph proves the fair-graph
 -- certificate theorem on top of it.  LTL.5-States.StateGraph instantiates both
--- at Val with G = step P; LTL.9-Tests.GraphExamples at Nat.
+-- at Val with G = step P; LTL.9-Tests.GraphTests at Nat.
 --
 -- The reachable vertices come from a GROWING search (closure) that stops
 -- when a round adds nothing; completeness comes from the stopping condition,

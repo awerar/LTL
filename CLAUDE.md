@@ -27,7 +27,7 @@ derivation or a certified finite lasso countermodel.
 - Typecheck with e.g. `agda LTL/Main.agda`; `LTL.agda-lib` at the root
   supplies the include path, and interfaces go to `_build/` (see README for
   the full list). The modules in `LTL/9-Benchmarks/`
-  (`Examples`, `Lecture`) are slow; the core proof
+  (`KnownVerdicts`, `WorkedExample`) are slow; the core proof
   modules should stay fast.
 - Language: `var n`, `⊤`, `⊥`, `¬ A`, `A ⇒ B`, `A ∧ B`, `A ∨ B`, `○ A`
   (next), `□ A` (always), `A U B` (until, `infixr 25`). `A ⇔ B` and `◇ A`
@@ -173,8 +173,13 @@ derivation or a certified finite lasso countermodel.
   rules and conditions — (L0)–(L7), (D1)–(D6),
   (T1)–(T5), (R1), (Ind), (Lin), (Exp), (UExp), (UEv), (PC) — are the code's own
   vocabulary and stay.
-- Computational `refl` checks go in `LTL/9-Tests/Checks.agda` (one section per module)
-  or `LTL/9-Tests/GraphExamples.agda`, not in the proof modules.
+- Computational `refl` checks go in `LTL/9-Tests/`, not in the proof modules:
+  `StateTests` (the state space), `DecideTests` (answers and countermodels),
+  `PrettyTests` (printed text) or `GraphTests` (the graph layer at `Nat`),
+  one section per module tested. A check is named for its formula, then what
+  it shows (`bnb-certificate`, `◇p-lasso`, `axG-verdict`); a formula used by
+  name is defined in `Formulas`, over `pv qv rv`. `All` imports every test
+  module; add a new one there.
 - Evaluation cost: Agda's evaluator shares a function's arguments, but not
   repeated subterms or top-level definitions (`allStates`, `Ust`, `atoms P`
   are recomputed wherever they are mentioned). So an expensive term that a
@@ -421,14 +426,21 @@ module name). Folder names never equal a module name.
    `countermodelComplete`). At the root: `Main` (`statement :
    Statement.Statement`, the obligations met; `--safe` is coinfective, so
    checking it checks everything).
-9. **Examples and benchmarks** — in `9-Tests/` (fast): `Checks` (the core
-   modules' `refl` checks and example formulas: `benAri`, `◇P`, `bnb`, `c5`,
-   …); `GraphExamples` (`Graph`'s and `FairGraph`'s computational checks, at `Node = Nat`);
-   `CertShape` (`certShape`, `sccShape`: a certificate's steps in removal
-   order, off the proof path, read by the tests and `Examples`);
-   `Figure11` (the 46 formulas of Schmitt & Goubault-Larrecq Fig. 11, definitions
-   only, opened by `tools/show-proof`). In
-   `9-Benchmarks/` (slow): `Examples` (`decide` on the `Figure11` formulas); `Lecture` (`F a ∧ F b → F(a∧b)`).
+9. **Tests and benchmarks** — in `9-Tests/` (fast): `Formulas` (every named
+   example formula, definitions only, opened by `tools/show-proof`: the
+   small examples `benAri`, `◇p`, `bnb`, the Until targets `uEv`, `uMono`,
+   `uUnfold`, `uConv`, `eventuallyTogether`, and the 46 of Schmitt &
+   Goubault-Larrecq Fig. 11, `axT` … `axK5`); `Readouts` (results as plain
+   data for `refl`: `certShape`, `sccShape`, `cmLasso`); `GraphTests`
+   (`Graph`'s and `FairGraph`'s checks, at `Node = Nat`); `StateTests`
+   (sub, atoms, rows, states, successors, `Ust`); `DecideTests`
+   (certificates, verdicts, derivation sizes, exact lassos and traces,
+   `decideCorrect`'s answers); `PrettyTests` (the printer's exact text);
+   `All` (imports the four test modules). In `9-Benchmarks/` (slow):
+   `KnownVerdicts` (`decide` on the 46 Fig. 11 formulas against the
+   figure's verdicts, two countermodels read off, and `axK5fwd`);
+   `WorkedExample` (`eventuallyTogether`, `F a ∧ F b → F(a∧b)`, against a
+   course's hand analysis).
 10. **Readable output** (root) — `Pretty` (`prove`, `proveFlat`, `proveTree`,
    `proveLines`: decide results as numbered Hilbert proofs, trees, or lasso
    countermodels, rendered to `Agda.Builtin.String`; this is why `Base` takes

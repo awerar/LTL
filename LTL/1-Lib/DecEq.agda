@@ -5,7 +5,7 @@
 --
 -- DecEq A bundles the test with its two lemmas, so the graph layer takes one
 -- argument for it; LTL.2-Syntax.Skel's rowEq is the instance at rows (so at
--- valuations), and LTL.9-Tests.GraphExamples has one at Nat.  Membership eq
+-- valuations), and LTL.9-Tests.GraphTests has one at Nat.  Membership eq
 -- opens the record and adds membership ∈ᵛ, inequality ≢ᵛ, list difference
 -- ∖, and the sets listSet xs and singleton v
 -- (LTL.1-Lib.Subsets).  It is a module rather than definitions inside the

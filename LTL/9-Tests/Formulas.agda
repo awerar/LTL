@@ -1,23 +1,21 @@
 {-# OPTIONS --safe --without-K --exact-split #-}
 
--- LTL.9-Tests.Figure11 -- the forty-six statements of Figure 11 of Schmitt
--- and Goubault-Larrecq, "Linear Temporal Logic" (page 14), as formulas.
+-- LTL.9-Tests.Formulas -- every named example formula, for the tests, the
+-- benchmarks and tools/show-proof (which opens this module, so a name here
+-- can be typed in place of a formula: tools/show-proof axG).
 --
--- Only the definitions: LTL.9-Benchmarks.Examples runs decide on them, which
--- is slow.  Kept apart so that tools/show-proof can offer these names without
--- checking the benchmarks.  Names are the figure's with the prefix ax
--- (ax4, axHplus for H+, axLplusplus for L++), which makes every name an
--- Agda identifier and keeps the one-letter ones clear of other definitions;
--- pb2, pb5 and lin1 keep the figure's names, and dumL, dumLb and dumR are
--- the parts the Dum statements share.
+-- Definitions only, so this module checks at once.  The variables are pv,
+-- qv, rv (var 0, 1, 2, printed p, q, r).  First the small examples the tests
+-- run, then the forty-six statements of a published list, which
+-- LTL.9-Benchmarks.KnownVerdicts decides.
 
-module LTL.9-Tests.Figure11 where
+module LTL.9-Tests.Formulas where
 
 open import LTL.1-Lib.Base
 open import LTL.2-Syntax.Formula
 
 ------------------------------------------------------------------------
--- The two variables
+-- The variables
 
 pv : Formula
 pv = var zero
@@ -25,8 +23,57 @@ pv = var zero
 qv : Formula
 qv = var (suc zero)
 
+rv : Formula
+rv = var (suc (suc zero))
+
 ------------------------------------------------------------------------
--- The statements, in the figure's order
+-- Small examples
+
+-- Ben-Ari's example of the loop invariant in his completeness proof; here
+-- the contradiction is local, a state with no successor.
+benAri : Formula
+benAri = □ pv ⇒ ○ □ pv
+
+-- Satisfiable and not valid: the smallest countermodel, p false forever.
+◇p : Formula
+◇p = ◇ pv
+
+-- Valid, and its certificate uses both reasons: a sink, then a block whose
+-- eventuality is never fulfilled.
+bnb : Formula
+bnb = □ pv ⇒ □ ○ pv
+
+-- Until: three valid formulas and an invalid one, the targets of the
+-- project proposal.
+
+-- p U q promises q: an instance of (UEv), decided like any formula.
+uEv : Formula
+uEv = pv U qv ⇒ ◇ qv
+
+-- U is monotone in its first argument.
+uMono : Formula
+uMono = □ (pv ⇒ rv) ⇒ pv U qv ⇒ rv U qv
+
+-- The unfolding law (UExp).
+uUnfold : Formula
+uUnfold = pv U qv ⇔ qv ∨ pv ∧ ○ (pv U qv)
+
+-- The converse of uEv, not valid: q may come without p before it.
+uConv : Formula
+uConv = ◇ qv ⇒ pv U qv
+
+-- Not valid: p and q may each hold, at different instants.  A course's
+-- lecture notes analyse it by hand; LTL.9-Benchmarks.WorkedExample compares.
+eventuallyTogether : Formula
+eventuallyTogether = ◇ pv ∧ ◇ qv ⇒ ◇ (pv ∧ qv)
+
+------------------------------------------------------------------------
+-- The forty-six statements of Figure 11 of Schmitt and Goubault-Larrecq,
+-- "Linear Temporal Logic" (page 14), in the figure's order.  Names are the
+-- figure's with the prefix ax (ax4, axHplus for H+, axLplusplus for L++),
+-- which makes every name an Agda identifier and keeps the one-letter ones
+-- clear of other definitions; pb2, pb5 and lin1 keep the figure's names, and
+-- dumL, dumLb and dumR are the parts the Dum statements share.
 
 axT : Formula
 axT = □ pv ⇒ pv

@@ -1,6 +1,6 @@
 {-# OPTIONS --safe --without-K --exact-split #-}
 
--- LTL.9-Tests.GraphExamples -- the computational checks of LTL.1-Lib.Graph and
+-- LTL.9-Tests.GraphTests -- the computational checks of LTL.1-Lib.Graph and
 -- LTL.1-Lib.FairGraph, at Node = Nat with _≡ⁿ_.
 --
 -- Both are parameterised by their node type, so their checks live here.
@@ -8,7 +8,7 @@
 -- so the same search that runs on valuations runs here on numbers.  The
 -- edge test is left as a parameter, so every name takes the graph first.
 
-module LTL.9-Tests.GraphExamples where
+module LTL.9-Tests.GraphTests where
 
 open import LTL.1-Lib.Prelude
 open import LTL.1-Lib.DecEq using (DecEq)
@@ -21,7 +21,7 @@ open import LTL.1-Lib.FairGraph natEq
 open import LTL.1-Lib.Subsets using (Subset)
 open import LTL.1-Lib.Nodes natEq
   using (_∈ᵛ_; Edges; singleton; ∈ᵛ-complete; listFinite)
-open import LTL.9-Tests.CertShape using (CertStep; removedSink; removedUnfair; emptied; certShape)
+open import LTL.9-Tests.Readouts using (CertStep; removedSink; removedUnfair; emptied; certShape)
 
 -- The search from one vertex v: fairOrCert on what v reaches, with a fair
 -- circuit turned into a lasso from v.  (The procedure runs fairOrCert on all
