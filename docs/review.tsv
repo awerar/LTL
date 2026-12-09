@@ -472,11 +472,15 @@ LTL.5-States.StepLemma.chiProj	60bb7a4ba033	2026-12-04
 LTL.5-States.StepLemma.nextTransitionDerivable	d3b988d8d222	2026-12-09	
 LTL.5-States.StepLemma.stepLemma	a0f0a28ca7f2	2026-12-09	
 LTL.5-States.StepLemma.untilTransitionDerivable	adb1bdce8557	2026-12-09	
+LTL.5-States.Taut.Covers	7ed3b499ccdc	2026-12-09	
 LTL.5-States.Taut.ReadsAsState	1354e52ff7c9	2026-12-03	
 LTL.5-States.Taut.assumingState	2e12818c457b	2026-12-04	
 LTL.5-States.Taut.chiReads	93462a588511	2026-12-01	
 LTL.5-States.Taut.chiTrue	a178a973f45a	2026-12-01	
 LTL.5-States.Taut.closeFormula	036c3e670f1c	2026-12-09	
+LTL.5-States.Taut.coverRead	c6359592fc80	2026-12-09	
+LTL.5-States.Taut.demandsNext	f4eadf7807b6	2026-12-09	
+LTL.5-States.Taut.eitherSub	ec3ae91dc142	2026-12-09	
 LTL.5-States.Taut.instanceReads	414e1e17f49b	2026-12-04	
 LTL.5-States.Taut.litOfTrue	89371fee4ae9	2026-12-09	
 LTL.5-States.Taut.litReads	734c6b3c6542	2026-12-04	
@@ -486,10 +490,15 @@ LTL.5-States.Taut.skelRowIsState	b5a875b87c4c	2026-12-03
 LTL.5-States.Taut.skelRow∈allStates	91df55311c91	2026-12-03	
 LTL.5-States.Taut.stepPremises	86d036235645	2026-12-09	
 LTL.5-States.Taut.stepSkel	d54a5b2d7f0c	2026-12-08	
+LTL.5-States.Taut.succTrue	85e2a397fabe	2026-12-09	
 LTL.5-States.Taut.tautClose	7bad1c4463b3	2026-12-09	
+LTL.5-States.Taut.tautInto	0cda4e77bd23	2026-12-09	
+LTL.5-States.Taut.tautJoin	359ab567cc70	2026-12-09	
 LTL.5-States.Taut.tautProj	2361ca69e6b4	2026-12-08	
 LTL.5-States.Taut.tautStep	5c94730f4fc1	2026-12-09	
+LTL.5-States.Taut.tautSucc	0aaaa84adfe3	2026-12-09	
 LTL.5-States.Taut.tautTransitions	f0d64314e716	2026-12-09	
+LTL.5-States.Taut.transitionRead	7782834d8994	2026-12-09	
 LTL.5-States.Valuation.Val	49bfe0a5c010	2026-11-27	
 LTL.5-States.Valuation.holdsIn	e6e264924597	2026-11-27	
 LTL.5-States.Valuation.open Nodes	ac6503481d17	2026-11-27	
@@ -523,6 +532,8 @@ LTL.6-Countermodel.Lasso.posIn	9534d5db55c7	2026-12-02
 LTL.6-Countermodel.Lasso.posIterValid	543daa87dde5	2026-12-02	
 LTL.6-Countermodel.Lasso.posStep	889bbc8dde39	2026-12-02	
 LTL.6-Countermodel.Lasso.startValid	7dbc7c5364d8	2026-12-08	
+LTL.7-SCC.SccExtract.Fresh	36ccb50cb724	2026-12-09	
+LTL.7-SCC.SccExtract.Removed	9aab30be307c	2026-12-09	
 LTL.7-SCC.SccExtract.blockStep	74fe100d9aed	2026-12-09	
 LTL.7-SCC.SccExtract.certRefutesP	5d783e0afb51	2026-12-09	
 LTL.7-SCC.SccExtract.sccGraph	616803071936	2026-12-09	
@@ -551,14 +562,6 @@ LTL.8-Procedures.Correct.⊢-valid	a193d483f437	2026-12-02
 LTL.8-Procedures.Decide.buildCountermodel	0d9a525cfc2e	2026-12-04	
 LTL.8-Procedures.Decide.decide	e4180c2e38b9	2026-12-04	
 LTL.8-Procedures.Decide.fairCountermodel	458168e2e0a0	2026-12-04	
+LTL.8-Procedures.Decide.provableKnown	4b54220a501e	2026-12-09	
 LTL.8-Procedures.Decide.provableSCC	78ce0818a3c1	2026-12-09	
-LTL.9-Display.Inspect.DerivCounts	1f29e607e418	2026-12-01	
-LTL.9-Display.Inspect.cmCycle	2600394a6526	2026-12-04	
-LTL.9-Display.Inspect.cmEval	607476e448e4	2026-12-04	
-LTL.9-Display.Inspect.cmFrom	16055206095b	2026-12-04	
-LTL.9-Display.Inspect.cmShape	c2c4a5797ea8	2026-12-08	
-LTL.9-Display.Inspect.cmTrace	3d017867ef20	2026-12-04	
-LTL.9-Display.Inspect.derivCounts	29fa53912696	2026-12-03	
-LTL.9-Display.Inspect.derivPC	47053b490385	2026-12-04	
-LTL.9-Display.Inspect.derivSize	ecc1053b37d0	2026-12-04	
 LTL.Main.statement	62a9ccd4705e	2026-11-24	
