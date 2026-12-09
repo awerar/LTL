@@ -301,8 +301,7 @@ module name). Folder names never equal a module name.
    (the formula-independent base of the
    P-modules: re-exports `Temporal`, `SkelLemmas`, `ListTests`, `Subsets` and
    `Exhaustible`, and defines the two kinds of eventuality, `data Eventuality`
-   with `ev□ A` (¬ □ A) and `evU A B` (A U B), and, for printing, `FactKind`,
-   what a transition fact is about); P-modules `Valuation` (the valuations `Val = Row (atoms P)`, so a
+   with `ev□ A` (¬ □ A) and `evU A B` (A U B)); P-modules `Valuation` (the valuations `Val = Row (atoms P)`, so a
    valuation's type names its formula; `holdsIn v = evalSkel (readingOf v)`,
    what v makes true; `valEq`, and `Nodes` at `valEq` and
    `Orbit` at `Val`, re-exported); `State` (a valuation is a row of bits over
@@ -322,8 +321,10 @@ module name). Folder names never equal a module name.
    true (`step v` is a test built once, from the atoms v stores,
    `demandsOver (rowAtoms v) v`; `stepMeets`/`meetsStep` read it as
    `demands v`); `kindwise` builds such a list kind by kind and `forKinds`/`forDemands`
-   show a property of every member; the `facts` of v, one theorem per demand
-   saying it holds next (`nextFact`, `boxFact`, `untilFact`, built by `factOf`,
+   show a property of every member; the `transitions` of v, one theorem per
+   demand saying it holds next, the demand's justification in the proof
+   system (`nextTransition`, `boxTransition`, `untilTransition`, built by
+   `transitionOf`,
    with only the premises the rule needs, `boxPremises`/`untilPremises`);
    T1–T5 read back as `nextKept`, `boxKept` ((T2), (T3)) and `untilKept`
    ((T4), (T5)); `carry` (T2));
@@ -343,7 +344,7 @@ module name). Folder names never equal a module name.
    of the pc nodes: `skelRow`, `stepSkel` (skelRow meets the demands ρ
    meets, so it is a successor), `chiReads`, `litOfTrue`, `tautProj`,
    `tautStep` (the state condition and the demands imply any T that beta of
-   the successors implies), `tautFacts` (the step lemma's one pc node, over
+   the successors implies), `tautTransitions` (the step lemma's one pc node, over
    `stepPremises`), `tautSucc`/`tautJoin`/`tautInto` (refuted lists combined
    by a covering, `Covers`), `tautClose`);
    `CompletePC` (`betaElimPC` (L5) and `closePC`: a refutation of beta of a
@@ -351,9 +352,10 @@ module name). Folder names never equal a module name.
    completeness relativised to `Ust`); `StepLemma` (`chiProj` and `chiLit`,
    `stepLemma v T : Tautology (beta (outs allStates v) ⇒ T) -> ⊢ chi v ⇒ ○ T`,
    aimed at the T its removal needs: one pc node
-   `tautFacts`, its premises the facts of v (each (T1)–(T5) at one atom), the
+   `tautTransitions`, its premises the transitions of v (each (T1)–(T5) at
+   one atom), the
    (K○) instances `kSteps` and the pc node `tautStep` under ○, with the
-   demands and facts of v bound once by `shareEq`; a fact is the
+   demands and transitions of v bound once by `shareEq`; a transition is the
    same theorem for every state with the same bits).
    The explored states, in the same folder: `Closure` (`Ust`: `Graph`'s
    `ClosureOf` at `step` over `allStates`, applied once as `UstSearch`, seeded
@@ -405,8 +407,11 @@ module name). Folder names never equal a module name.
    `Pretty`, tests and benchmarks: `cmStem`, `cmCycle`, `cmTrace`, `cmShape`,
    `derivCounts`); `Outline` (off the proof path, for `Pretty`: a
    certificate's derivation cut into sections, the state condition, the
-   transition facts (`factNotes`, `StepLemma`'s facts with their `FactKind`,
-   noted in words by `factWordsAt`; a fact A ⇒ A, `trivialFact`, is left
+   transitions (`transitionNotes`, `StepLemma`'s transitions with their
+   `TransitionKind`, what each is about, from the public
+   `nextTransitionDerivable`, `boxTransitionDerivable` and
+   `untilTransitionDerivable`; noted in words by `transitionWordsAt`; a
+   transition A ⇒ A, `trivialTransition`, is left
    out), one section per removal
    (`certTrace`: its step lemmas, the block's pieces, its refutation and the
    join to the states removed before), and the conclusion, each merged by
@@ -454,7 +459,7 @@ module name). Folder names never equal a module name.
    sketch (the states as a table of the atoms that tell them
    apart, where each steps, why each removal goes), then lays out
    `Outline`'s sections under headings; a use of a derived rule, or of a
-   transition fact with a longer derivation, is one line citing its
+   transition with a longer derivation, is one line citing its
    premises (`[step] 8, 9, 7`, the name bracketed; styled by `tools/show-proof` on a terminal and in `--html`), and each rule is derived once, in an
    appendix, at one of its uses, with letters (χ, C, D, X) for what changes
    from use to use; `proveFlat` prints the same derivation as one list.

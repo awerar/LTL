@@ -121,12 +121,12 @@ once, as χ₁, χ₂, …, at the top, with the sets of states the proof uses a
 The proof opens with a sketch in words: the states as a table of the atoms
 that tell them apart, where each state can step, and why each removal goes
 ("χ₁ steps only to itself, and ◇ p holds in it; yet it promises ◇ □ ¬ p").
-Then come its parts: the state condition, the transition facts, one part per
+Then come its parts: the state condition, the transitions, one part per
 removal (its step lemmas, its refutation, and the join to the states removed
-before), and the conclusion. Each transition fact is noted in words, as
+before), and the conclusion. Each transition is noted in words, as
 "¬ □ p carries over while p holds". The proof applies a few derived rules
-over and over (a longer transition fact, the step from a state's facts to
-where it can go, the refutation of a sink or a block, the join); each use is
+over and over (a longer transition, the step from a state's transitions
+to where it can go, the refutation of a sink or a block, the join); each use is
 one line citing its premises, as `[block] 14–16` (the rule's name in brackets), and each rule is derived
 once, in an appendix, at one of its uses, with letters for the formulas that
 change from use to use. `--flat` prints the same derivation as one list in

@@ -1,7 +1,7 @@
 {-# OPTIONS --safe --without-K --exact-split #-}
 
 -- LTL.8-Procedures.Outline -- a derivation of Q, cut into the parts a
--- reader follows: the state condition, the transition facts, one part per
+-- reader follows: the state condition, the transitions, one part per
 -- removal of the certificate (its step lemmas, aimed where the removal needs
 -- them, and its refutation), and the conclusion.  Each part lists the
 -- derivations it proves, with a note in words on what each is.  A
@@ -11,7 +11,7 @@
 --
 -- Off the proof path: nothing here is used by decideCorrect.  The pieces
 -- are the very derivations decide Q is built from (the same certificate,
--- step lemmas and facts), merged as decide Q is (mergePC), so the
+-- step lemmas and transitions), merged as decide Q is (mergePC), so the
 -- conclusion's lines cite them.  A refutation, which the print derives
 -- only in the appendix, is left unmerged there, so it cites the premises
 -- its rule names.
@@ -41,16 +41,23 @@ Letters = List (Formula × String)
 -- with no hypothesis uses the plain rule; one refuted under the hypothesis
 -- □ ¬ D, D the states removed before it, the rule "under D".
 data Rule : Set where
-  stepRule                 : Rule   -- χ ⇒ ○ T from χ's facts
+  stepRule                 : Rule   -- χ ⇒ ○ T from χ's transitions
   sinkRule sinkUnderRule   : Rule   -- ¬ χ, □ ¬ D ⇒ ¬ χ
   blockRule blockUnderRule : Rule   -- ¬ C, □ ¬ D ⇒ ¬ C
   joinRule joinUnderRule   : Rule   -- □ ¬ E, from ¬ C, resp. □ ¬ D ⇒ ¬ C, and □ ¬ D
 
+-- What a transition is about: the next-step formula ○ B, or □ A,
+-- resp. A U B, which the state makes true or false.
+data TransitionKind : Set where
+  aboutNext             : Formula -> TransitionKind               -- ○ B
+  boxHeld boxFailed     : Formula -> TransitionKind               -- □ A
+  untilHeld untilFailed : Formula -> Formula -> TransitionKind    -- A U B
+
 -- What a derivation in an outline is.
 data Role : Set where
-  plain : Role
-  fact  : FactKind -> Role                          -- a transition fact
-  rule  : Rule -> List Formula -> Letters -> Role   -- with its premises
+  plain      : Role
+  transition : TransitionKind -> Role                    -- a transition
+  rule       : Rule -> List Formula -> Letters -> Role   -- with its premises
 
 record Item : Set where
   constructor item
@@ -61,7 +68,7 @@ record Item : Set where
     proof   : ⊢ formula
 
 data Heading (P : Formula) : Set where
-  stateConditionH factsH conclusionH : Heading P
+  stateConditionH transitionsH conclusionH : Heading P
   removalH : Nat -> RemovalNote P -> Heading P
 
 record Section (P : Formula) : Set where
@@ -71,55 +78,73 @@ record Section (P : Formula) : Set where
     items   : List Item
 
 ------------------------------------------------------------------------
--- Transition facts.
+-- Transitions.
 
--- What a transition fact says, in words.
-factWords : FactKind -> Note
-factWords (aboutNext B)     = txt "what " ∷ fml (○ B) ∷ txt " says of the next state" ∷ []
-factWords (boxHeld A)       = fml (□ A) ∷ txt " carries over to the next state" ∷ []
-factWords (boxFailed A)     =
+-- A transition as printing describes it: what it is about, the formula,
+-- and its derivation.
+data TransitionNote : Set where
+  transitionNote : TransitionKind -> (F : Formula) -> ⊢ F -> TransitionNote
+
+-- What a transition says, in words.
+transitionWords : TransitionKind -> Note
+transitionWords (aboutNext B)     = txt "what " ∷ fml (○ B) ∷ txt " says of the next state" ∷ []
+transitionWords (boxHeld A)       = fml (□ A) ∷ txt " carries over to the next state" ∷ []
+transitionWords (boxFailed A)     =
   fml (¬ □ A) ∷ txt " carries over while " ∷ fml A ∷ txt " holds" ∷ []
-factWords (untilHeld A B)   =
+transitionWords (untilHeld A B)   =
   fml (A U B) ∷ txt " carries over while " ∷ fml B ∷ txt " fails" ∷ []
-factWords (untilFailed A B) =
+transitionWords (untilFailed A B) =
   fml (¬ (A U B)) ∷ txt " carries over while " ∷ fml A ∷ txt " holds" ∷ []
 
--- A fact A ⇒ A: true whatever the next state, so not printed.
-trivialFact : Formula -> Bool
-trivialFact (var n) = false
-trivialFact ⊤       = false
-trivialFact ⊥       = false
-trivialFact (¬ A)   = false
-trivialFact (A ⇒ B) = A ≡ᶠ B
-trivialFact (A ∧ B) = false
-trivialFact (A ∨ B) = false
-trivialFact (○ A)   = false
-trivialFact (□ A)   = false
-trivialFact (A U B) = false
+-- A transition A ⇒ A: true whatever the next state, so not printed.
+trivialTransition : Formula -> Bool
+trivialTransition (var n) = false
+trivialTransition ⊤       = false
+trivialTransition ⊥       = false
+trivialTransition (¬ A)   = false
+trivialTransition (A ⇒ B) = A ≡ᶠ B
+trivialTransition (A ∧ B) = false
+trivialTransition (A ∨ B) = false
+trivialTransition (○ A)   = false
+trivialTransition (□ A)   = false
+trivialTransition (A U B) = false
 
--- The words at the fact F itself: a fact about ○ B is ○ B ⇒ ○ B where ○ B
--- holds, and says something only where it fails, as ¬ ○ B ⇒ ○ ¬ B.
-factWordsAt : FactKind -> Formula -> Note
-factWordsAt (aboutNext B) F =
-  if trivialFact F then factWords (aboutNext B)
+-- The words at the transition F itself: a transition about ○ B is ○ B ⇒ ○ B
+-- where ○ B holds, and says something only where it fails, as ¬ ○ B ⇒ ○ ¬ B.
+transitionWordsAt : TransitionKind -> Formula -> Note
+transitionWordsAt (aboutNext B) F =
+  if trivialTransition F then transitionWords (aboutNext B)
   else (txt "what " ∷ fml (¬ ○ B) ∷ txt " says of the next state" ∷ [])
-factWordsAt (boxHeld A)       F = factWords (boxHeld A)
-factWordsAt (boxFailed A)     F = factWords (boxFailed A)
-factWordsAt (untilHeld A B)   F = factWords (untilHeld A B)
-factWordsAt (untilFailed A B) F = factWords (untilFailed A B)
+transitionWordsAt (boxHeld A)       F = transitionWords (boxHeld A)
+transitionWordsAt (boxFailed A)     F = transitionWords (boxFailed A)
+transitionWordsAt (untilHeld A B)   F = transitionWords (untilHeld A B)
+transitionWordsAt (untilFailed A B) F = transitionWords (untilFailed A B)
 
--- The letters of a fact's appendix entry.
-factLetters : FactKind -> Letters
-factLetters (aboutNext B)     = (B , "A") ∷ []
-factLetters (boxHeld A)       = (A , "A") ∷ []
-factLetters (boxFailed A)     = (A , "A") ∷ []
-factLetters (untilHeld A B)   = (A , "A") ∷ (B , "B") ∷ []
-factLetters (untilFailed A B) = (A , "A") ∷ (B , "B") ∷ []
+-- The letters of a transition's appendix entry.
+transitionLetters : TransitionKind -> Letters
+transitionLetters (aboutNext B)     = (B , "A") ∷ []
+transitionLetters (boxHeld A)       = (A , "A") ∷ []
+transitionLetters (boxFailed A)     = (A , "A") ∷ []
+transitionLetters (untilHeld A B)   = (A , "A") ∷ (B , "B") ∷ []
+transitionLetters (untilFailed A B) = (A , "A") ∷ (B , "B") ∷ []
 
 ------------------------------------------------------------------------
 -- The items of one removal.
 
 module _ (P : Formula) where
+
+  -- The transitions of v (LTL.5-States.Step's transitions, in order), each
+  -- with what it is about.
+  transitionNotes : Val P -> List TransitionNote
+  transitionNotes v =
+    mapIn (nexts P) (λ B m -> transitionNote (aboutNext B) _ (nextTransitionDerivable P v B m))
+    ++ mapIn (demandedBoxes P v)
+         (λ A m -> transitionNote ((if holdsIn P v (□ A) then boxHeld else boxFailed) A)
+                                  _ (boxTransitionDerivable P v A m))
+    ++ mapIn (demandedUntils P v)
+         (λ { (A , B) m ->
+                transitionNote ((if holdsIn P v (A U B) then untilHeld else untilFailed) A B)
+                               _ (untilTransitionDerivable P v (A , B) m) })
 
   -- The states vs in the order of us, the order of their names χᵢ.
   inOrder : List (Val P) -> List (Val P) -> List (Val P)
@@ -140,14 +165,14 @@ module _ (P : Formula) where
     claims : List (Val P × Σ[ F ∈ Formula ] ⊢ F) -> List Formula
     claims = map (λ q -> fst (snd q))
 
-    -- the premises of a state's step lemma: its facts and the state condition
-    factClaims : Val P -> List Formula
-    factClaims v =
-      filter (λ F -> ¬ᵇ trivialFact F) (map FactNote.fact (factNotes P v)) ++ stateCondition P ∷ []
+    -- the premises of a state's step lemma: its transitions and the state condition
+    transitionClaims : Val P -> List Formula
+    transitionClaims v =
+      filter (λ F -> ¬ᵇ trivialTransition F) (transitions P v) ++ stateCondition P ∷ []
 
     stepItem : StepNote P -> Item
     stepItem (stepNote w T d) =
-      item (rule stepRule (factClaims w) ((chi P w , "χ") ∷ (T , "T") ∷ []))
+      item (rule stepRule (transitionClaims w) ((chi P w , "χ") ∷ (T , "T") ∷ []))
            [] _ (mergePC d)
 
     plainItem : Val P × Σ[ F ∈ Formula ] ⊢ F -> Item
@@ -224,9 +249,9 @@ module _ (P : Formula) where
     removals us k []       = []
     removals us k (n ∷ ns) = section (removalH k n) (removalItems us n) ∷ removals us (suc k) ns
 
-    factItems : FactNote P -> List Item
-    factItems (factNote k F d) =
-      if trivialFact F then [] else (item (fact k) (factWordsAt k F) F (mergePC d) ∷ [])
+    transitionItems : TransitionNote -> List Item
+    transitionItems (transitionNote k F d) =
+      if trivialTransition F then [] else (item (transition k) (transitionWordsAt k F) F (mergePC d) ∷ [])
 
   -- The parts, for the states us of Ust and the certificate's removals,
   -- concluding Q by d.
@@ -235,7 +260,7 @@ module _ (P : Formula) where
     section stateConditionH
       (item plain (txt "what every state satisfies" ∷ []) _
             (mergePC (stateConditionDerivable P)) ∷ [])
-    ∷ section factsH (concatMap (λ v -> concatMap factItems (factNotes P v)) us)
+    ∷ section transitionsH (concatMap (λ v -> concatMap transitionItems (transitionNotes v)) us)
     ∷ removals us 1 rs
     ++ section conclusionH
          (item plain (txt "no state contains " ∷ fml P ∷ txt ": each was removed" ∷ []) _ d ∷ [])

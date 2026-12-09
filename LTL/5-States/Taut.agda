@@ -84,45 +84,45 @@ module _ (ρ : Formula -> Bool) where
     subst (λ b -> evalSkel ρ (lit Y b) ≡ true) (sym (chiReads v e Y m)) (litTrue ρ Y)
 
   ----------------------------------------------------------------------
-  -- A fact read true, under chi v, gives its demand next; so the facts of v
-  -- give every demand of v next.  A fact's premises are one of two lists,
-  -- by a bit of v, both inside sub P (eitherSub).
+  -- A transition read true, under chi v, gives its demand next; so the
+  -- transitions of v give every demand of v next.  A transition's premises
+  -- are one of two lists, by a bit of v, both inside sub P (eitherSub).
 
   eitherSub : (b : Bool) {xs ys : List Formula} -> xs ⊆ sub P -> ys ⊆ sub P
            -> (if b then xs else ys) ⊆ sub P
   eitherSub true  h k = h
   eitherSub false h k = k
 
-  factRead : (v : Val) (pre : List Formula) (X : Formula) -> pre ⊆ sub P
-          -> evalSkel ρ (chi v) ≡ true -> evalSkel ρ (factOf v pre X) ≡ true
-          -> evalSkel ρ (○ X) ≡ true
-  factRead v []        X inSub e f = f
-  factRead v (Y ∷ pre) X inSub e f =
-    factRead v pre X (⊆-tail inSub) e (⇒ᵇ-mp _ _ f (litOfTrue v e Y (inSub Y here)))
+  transitionRead : (v : Val) (pre : List Formula) (X : Formula) -> pre ⊆ sub P
+                -> evalSkel ρ (chi v) ≡ true -> evalSkel ρ (transitionOf v pre X) ≡ true
+                -> evalSkel ρ (○ X) ≡ true
+  transitionRead v []        X inSub e f = f
+  transitionRead v (Y ∷ pre) X inSub e f =
+    transitionRead v pre X (⊆-tail inSub) e (⇒ᵇ-mp _ _ f (litOfTrue v e Y (inSub Y here)))
 
   demandsNext : (v : Val) -> evalSkel ρ (chi v) ≡ true
-             -> (∀ⁱ[ F ∈ facts v ] evalSkel ρ F ≡ true)
+             -> (∀ⁱ[ F ∈ transitions v ] evalSkel ρ F ≡ true)
              -> ∀[ D ∈ demands v ] evalSkel ρ (○ D) ≡ true
   demandsNext v e hf =
     forDemands v (λ D -> evalSkel ρ (○ D) ≡ true)
       (λ B m ->
-         factRead v (○ B ∷ []) (nextDemand v B) (∷-⊆ (nextSub m) (λ _ ())) e
-           (hf (∈-++⁺ˡ (map (nextFact v) nexts) _ (∈-map⁺ (nextFact v) m))))
+         transitionRead v (○ B ∷ []) (nextDemand v B) (∷-⊆ (nextSub m) (λ _ ())) e
+           (hf (∈-++⁺ˡ (map (nextTransition v) nexts) _ (∈-map⁺ (nextTransition v) m))))
       (λ A m ->
          let mA = boxSub (∈-filter⁻ (boxDemanded v) boxes m) in
-         factRead v (boxPremises v A) (boxDemand v A)
+         transitionRead v (boxPremises v A) (boxDemand v A)
            (eitherSub (holdsIn v (□ A)) (∷-⊆ mA (λ _ ()))
                       (∷-⊆ mA (∷-⊆ (sub-□ P mA) (λ _ ())))) e
-           (hf (∈-++⁺ʳ (map (nextFact v) nexts) _
-                  (∈-++⁺ˡ (map (boxFact v) (demandedBoxes v)) _ (∈-map⁺ (boxFact v) m)))))
+           (hf (∈-++⁺ʳ (map (nextTransition v) nexts) _
+                  (∈-++⁺ˡ (map (boxTransition v) (demandedBoxes v)) _ (∈-map⁺ (boxTransition v) m)))))
       (λ { (A , B) m ->
          let mU = untilSub (∈-filter⁻ (untilDemanded v) untils m) in
-         factRead v (untilPremises v (A , B)) (untilDemand v (A , B))
+         transitionRead v (untilPremises v (A , B)) (untilDemand v (A , B))
            (eitherSub (holdsIn v (A U B)) (∷-⊆ mU (∷-⊆ (sub-Uʳ P mU) (λ _ ())))
                       (∷-⊆ mU (∷-⊆ (sub-Uˡ P mU) (λ _ ())))) e
-           (hf (∈-++⁺ʳ (map (nextFact v) nexts) _
-                  (∈-++⁺ʳ (map (boxFact v) (demandedBoxes v)) _
-                     (∈-map⁺ (untilFact v) m)))) })
+           (hf (∈-++⁺ʳ (map (nextTransition v) nexts) _
+                  (∈-++⁺ʳ (map (boxTransition v) (demandedBoxes v)) _
+                     (∈-map⁺ (untilTransition v) m)))) })
 
   ----------------------------------------------------------------------
   -- skelRow is a state, given that ρ meets the state condition: each state
@@ -277,21 +277,21 @@ tautProj v {A} m ρ =
   ⇒ᵇ-intro (evalSkel ρ (chi v)) (evalSkel ρ (litOf v A)) (λ e -> litOfTrue ρ v e A m)
 
 ------------------------------------------------------------------------
--- The step lemma as one pc node.  Its premises are the facts of v, the
+-- The step lemma as one pc node.  Its premises are the transitions of v, the
 -- (K○) instances that carry the chain of the demands to T under ○ (kSteps),
 -- and that chain under ○; with chi v they give T next.  Read true, chi v
--- and the facts give every demand next (demandsNext), and the (K○)
+-- and the transitions give every demand next (demandsNext), and the (K○)
 -- instances peel the demands off the chain (kStepsRead).
 
 stepPremises : Val -> Formula -> List Formula
-stepPremises v T = facts v ++ kSteps (demands v) T ++ (○ (⇒List (demands v) T) ∷ [])
+stepPremises v T = transitions v ++ kSteps (demands v) T ++ (○ (⇒List (demands v) T) ∷ [])
 
-tautFacts : (v : Val) (T : Formula)
-         -> Tautology (⇒List (stepPremises v T) (chi v ⇒ ○ T))
-tautFacts v T ρ =
+tautTransitions : (v : Val) (T : Formula)
+               -> Tautology (⇒List (stepPremises v T) (chi v ⇒ ○ T))
+tautTransitions v T ρ =
   ⇒Chain ρ (stepPremises v T) _ λ h ->
   ⇒ᵇ-intro _ _ λ e ->
     kStepsRead ρ (demands v) T
-      (λ m -> h (∈-++⁺ʳ (facts v) _ (∈-++⁺ˡ (kSteps (demands v) T) _ m)))
-      (h (∈-++⁺ʳ (facts v) _ (∈-++⁺ʳ (kSteps (demands v) T) _ here)))
-      (demandsNext ρ v e (λ m -> h (∈-++⁺ˡ (facts v) _ m)))
+      (λ m -> h (∈-++⁺ʳ (transitions v) _ (∈-++⁺ˡ (kSteps (demands v) T) _ m)))
+      (h (∈-++⁺ʳ (transitions v) _ (∈-++⁺ʳ (kSteps (demands v) T) _ here)))
+      (demandsNext ρ v e (λ m -> h (∈-++⁺ˡ (transitions v) _ m)))

@@ -113,35 +113,43 @@ forDemands : (v : Val) (Q : Formula -> Set)
 forDemands v = forKinds v (nextDemand v) (boxDemand v) (untilDemand v)
 
 ------------------------------------------------------------------------
--- The fact behind each demand: a theorem that, where the formulas pre
--- have their bits at v, the demand holds at the next instant.  Each is
--- (T1)-(T5) at one atom (derived in LTL.5-States.StepLemma), and chi v makes
--- its premises true, so chi v, the facts and (K○) give the step lemma as one
--- pc node (tautFacts, LTL.5-States.Taut).  The premises are those the rule
--- needs: □ A carries over alone, ¬ □ A while A holds, A U B while B fails,
--- ¬ (A U B) while A holds.
+-- Transitions: the theorem behind each demand.  A demand is a Boolean
+-- requirement on the successor; its transition proves it holds next, as
+-- ℓ₁ ⇒ … ⇒ ℓₖ ⇒ ○ X, with X the demand and the premises ℓᵢ literals at v.
+-- Where v makes the atom true, resp. false, the transition is
+--
+--   ○ B     ○ B ⇒ ○ B                         ¬ ○ B ⇒ ○ ¬ B                 (T1)
+--   □ A     □ A ⇒ ○ □ A                 (T2)  ¬ □ A ⇒ A ⇒ ○ ¬ □ A          (T3)
+--   A U B   A U B ⇒ ¬ B ⇒ ○ (A U B)     (T4)  ¬ (A U B) ⇒ A ⇒ ○ ¬ (A U B)  (T5)
+--
+-- each derived in LTL.5-States.StepLemma.  chi v makes every premise true,
+-- so chi v, the transitions and (K○) give the step lemma as one pc node
+-- (tautTransitions, LTL.5-States.Taut).
 
-factOf : Val -> List Formula -> Formula -> Formula
-factOf v pre X = ⇒List (map (litOf v) pre) (○ X)
+-- The transition for demand X: the literals at v of pre imply X next.
+transitionOf : Val -> List Formula -> Formula -> Formula
+transitionOf v pre X = ⇒List (map (litOf v) pre) (○ X)
 
-nextFact : Val -> Formula -> Formula
-nextFact v B = factOf v (○ B ∷ []) (nextDemand v B)
+nextTransition : Val -> Formula -> Formula
+nextTransition v B = transitionOf v (○ B ∷ []) (nextDemand v B)
 
+-- Only the premises the rule needs: □ A alone, or ¬ □ A with A.
 boxPremises : Val -> Formula -> List Formula
 boxPremises v A = if holdsIn v (□ A) then (□ A ∷ []) else (□ A ∷ A ∷ [])
 
-boxFact : Val -> Formula -> Formula
-boxFact v A = factOf v (boxPremises v A) (boxDemand v A)
+boxTransition : Val -> Formula -> Formula
+boxTransition v A = transitionOf v (boxPremises v A) (boxDemand v A)
 
+-- A U B with ¬ B, or ¬ (A U B) with A.
 untilPremises : Val -> Formula × Formula -> List Formula
 untilPremises v (A , B) =
   if holdsIn v (A U B) then (A U B ∷ B ∷ []) else (A U B ∷ A ∷ [])
 
-untilFact : Val -> Formula × Formula -> Formula
-untilFact v (A , B) = factOf v (untilPremises v (A , B)) (untilDemand v (A , B))
+untilTransition : Val -> Formula × Formula -> Formula
+untilTransition v (A , B) = transitionOf v (untilPremises v (A , B)) (untilDemand v (A , B))
 
-facts : Val -> List Formula
-facts v = kindwise v (nextFact v) (boxFact v) (untilFact v)
+transitions : Val -> List Formula
+transitions v = kindwise v (nextTransition v) (boxTransition v) (untilTransition v)
 
 ------------------------------------------------------------------------
 -- Reading a step back.  A demand met fixes the bit at w of the formula it

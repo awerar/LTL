@@ -145,7 +145,7 @@ def run(expr):
     return ("no answer from Agda\n" + proc.stderr + proc.stdout[-2000:]), 1
 
 
-_SECTION = re.compile(r"^(The state condition|Transition facts|Step lemmas|Removal \d+|Conclusion)")
+_SECTION = re.compile(r"^(The state condition|Transitions|Step lemmas|Removal \d+|Conclusion)")
 _LINE = re.compile(r"^(\s*)(\d+)(  )(\S.*?)(  +)(.*)$")
 _CITE = re.compile(r"(\d+)(?:–(\d+))?")
 _RULE = re.compile(r"\[([^\]\n]+)\]")   # a derived rule's name, as [block-D]

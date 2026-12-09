@@ -753,9 +753,9 @@ tautology (\agda{tautStep}): a reading satisfying the premises is a state
 (\agda{skelRow}) and a successor of $v$ (\agda{stepSkel}), and its $\chi$ is a
 true disjunct of $\beta_{\outs(v)}$, which implies $T$.  Modus ponens with
 \agda{stateConditionDerivable} discharges $\Sigma$, and (D1) puts the rest
-under $\Next$.  Each $X_i$ holds next by a \emph{fact}, a theorem whose
-premises are literals that $\chi_v$ makes true (\agda{nextFact},
-\agda{boxFact}, \agda{untilFact}):
+under $\Next$.  Each $X_i$ holds next by a \emph{transition}, a theorem whose
+premises are literals that $\chi_v$ makes true (\agda{nextTransition},
+\agda{boxTransition}, \agda{untilTransition}):
 \begin{itemize}
 \item (T1) at $B$: the literal of $\Next B$ gives $\Next$ of the literal of
   $B$, by (Lin) when negative;
@@ -767,16 +767,16 @@ premises are literals that $\chi_v$ makes true (\agda{nextFact},
 \item (T5) at $(A,B)$: $\neg(A\Until B)\to A\to\Next\neg(A\Until B)$
   (\agda{¬uPersist}).
 \end{itemize}
-The facts, one (K$\Next$) instance per demand (\agda{kSteps}), and the chain
+The transitions, one (K$\Next$) instance per demand (\agda{kSteps}), and the chain
 under $\Next$ then give $\chi_v\to\Next T$ as one more (PC) node
-(\agda{tautFacts}): under $\chi_v$ the facts give each $\Next X_i$, and the
+(\agda{tautTransitions}): under $\chi_v$ the transitions give each $\Next X_i$, and the
 (K$\Next$) instances peel them off the chain.
 \end{proof}
 
 The step lemma is the only place where the transition relation meets the
 proof system.  (T3) is in the transition relation because (D6) derives it,
-and (T4), (T5) because (UExp) does.  A fact is the same theorem for every
-state with the same bits, so a printed proof states it once.
+and (T4), (T5) because (UExp) does.  A transition is the same theorem for
+every state with the same bits, so a printed proof states it once.
 
 \subsection*{The invariant}
 

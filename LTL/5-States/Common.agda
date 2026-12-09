@@ -31,10 +31,3 @@ open import LTL.1-Lib.Exhaustible public
 data Eventuality : Set where
   ev□ : Formula -> Eventuality
   evU : Formula -> Formula -> Eventuality
-
--- What a transition fact is about, for printing: the next-step formula ○ B,
--- or □ A, resp. A U B, which the state makes true or false.
-data FactKind : Set where
-  aboutNext             : Formula -> FactKind               -- ○ B
-  boxHeld boxFailed     : Formula -> FactKind               -- □ A
-  untilHeld untilFailed : Formula -> Formula -> FactKind    -- A U B

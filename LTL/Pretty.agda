@@ -17,7 +17,7 @@
 --                    goes), then lays out the parts of
 --                    LTL.8-Procedures.Outline under headings.  A use of one
 --                    of the proof's recurring derived rules (a longer
---                    transition fact, a step lemma, a refutation, a join) is
+--                    transition, a step lemma, a refutation, a join) is
 --                    one line citing its premises; each rule is derived
 --                    once, in an appendix, at one of its uses, with letters
 --                    for what changes from use to use.
@@ -905,9 +905,9 @@ seeded (F ∷ Fs) s = seeded Fs (fst (push F byPremise s))
 appendixIntro : List String
 appendixIntro =
   "The proof above applies a few derived rules over and over: that a promise"
-  ∷ "carries over to the next state, the step from a state's facts to where it"
-  ∷ "can go next, the refutation of a sink or a block, and the joining of a"
-  ∷ "removal to those before it.  Each is derived here once, at one of its"
+  ∷ "carries over to the next state, the step from a state's transitions to"
+  ∷ "where it can go next, the refutation of a sink or a block, and the joining"
+  ∷ "of a removal to those before it.  Each is derived here once, at one of its"
   ∷ "uses, with letters for the formulas that change from use to use; every other"
   ∷ "use is the same derivation with other formulas.  The lines marked premise"
   ∷ "are what the rule is applied to, proved where the rule is used."
@@ -1036,8 +1036,8 @@ renderDeriv d = unlines (proofLines d)
 -- The organised print: the parts of an outline (LTL.8-Procedures.Outline)
 -- in order, each under its heading, after a sketch of the argument in
 -- terms of states.  A derivation that applies a derived rule is one line,
--- citing the rule's premises; so is a transition fact whose derivation has
--- more than a dozen nodes.
+-- citing the rule's premises; so is a transition whose derivation has more
+-- than a dozen nodes.
 
 setPart : Nat -> ProofState -> ProofState
 setPart k (proofState n ls p) = proofState n ls k
@@ -1080,7 +1080,7 @@ ruleName joinUnderRule   = "join-D"
 
 ruleTitle : Rule -> Note
 ruleTitle stepRule        =
-  txt "from the facts a state χ demands of the next state, and the state condition, χ ⇒ ○ T, for any T that the disjunction of χ's successors implies" ∷ []
+  txt "from the transitions of a state χ (what it demands of the next state) and the state condition, χ ⇒ ○ T, for any T that the disjunction of χ's successors implies" ∷ []
 ruleTitle sinkRule        =
   txt "from χ ⇒ ○ ⊥ infer ¬ χ: no model has an instant without a next one" ∷ []
 ruleTitle sinkUnderRule   =
@@ -1094,18 +1094,18 @@ ruleTitle joinRule        =
 ruleTitle joinUnderRule   =
   txt "from □ ¬ D ⇒ ¬ C and □ ¬ D infer □ ¬ E, where E is the disjunction of the states of C and of D" ∷ []
 
-factRule : FactKind -> String
-factRule (aboutNext _)     = "next"
-factRule (boxHeld _)       = "keep □"
-factRule (boxFailed _)     = "keep ¬□"
-factRule (untilHeld _ _)   = "keep U"
-factRule (untilFailed _ _) = "keep ¬U"
+transitionRule : TransitionKind -> String
+transitionRule (aboutNext _)     = "next"
+transitionRule (boxHeld _)       = "keep □"
+transitionRule (boxFailed _)     = "keep ¬□"
+transitionRule (untilHeld _ _)   = "keep U"
+transitionRule (untilFailed _ _) = "keep ¬U"
 
 layItem : Item -> ProofState -> ProofState
 layItem (item plain t F d)         s = withNote t (linearise d s)
-layItem (item (fact k) t F d)      s =
+layItem (item (transition k) t F d) s =
   if 12 <ⁿ derivSize d
-    then withNote t (pushRule (factRule k) [] d (factLetters k) (factWords k) s)
+    then withNote t (pushRule (transitionRule k) [] d (transitionLetters k) (transitionWords k) s)
     else withNote t (linearise d s)
 layItem (item (rule r ps ls) t F d) s = withNote t (pushRule (ruleName r) ps d ls (ruleTitle r) s)
 
@@ -1174,7 +1174,7 @@ module _ (P : Formula) where
 
   headingText : List (Val P) -> List Formula -> List Formula -> Heading P -> String
   headingText us ns bs stateConditionH = "The state condition: what every state satisfies"
-  headingText us ns bs factsH          = "Transition facts: what each state demands of the next"
+  headingText us ns bs transitionsH    = "Transitions: what each state demands of the next"
   headingText us ns bs (removalH k n)  =
     "Removal " <> showNat k <> ": " <> noteText [] ns bs (headline us n)
   headingText us ns bs conclusionH     = "Conclusion"

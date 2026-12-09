@@ -68,7 +68,7 @@ The state condition: what every state satisfies
  3  PC Exp          □ □ p ⇒ □ p
  4  PC 2, 3         (□ p ⇒ p) ∧ (□ □ p ⇒ □ p)    -- what every state satisfies
 
-Transition facts: what each state demands of the next
+Transitions: what each state demands of the next
  5  PC 1            □ p ⇒ ○ □ p    -- □ p carries over to the next state
  6  [keep ¬□]       ¬ □ □ p ⇒ □ p ⇒ ○ ¬ □ □ p    -- ¬ □ □ p carries over while □ p holds
 
@@ -83,9 +83,9 @@ Conclusion
 
 Appendix: derived rules
 The proof above applies a few derived rules over and over: that a promise
-carries over to the next state, the step from a state's facts to where it
-can go next, the refutation of a sink or a block, and the joining of a
-removal to those before it.  Each is derived here once, at one of its
+carries over to the next state, the step from a state's transitions to
+where it can go next, the refutation of a sink or a block, and the joining
+of a removal to those before it.  Each is derived here once, at one of its
 uses, with letters for the formulas that change from use to use; every other
 use is the same derivation with other formulas.  The lines marked premise
 are what the rule is applied to, proved where the rule is used.
@@ -106,7 +106,7 @@ Shown at its use in line 6, where A is □ p:
 12  PC Lin     ¬ ○ □ A ⇒ ○ ¬ □ A
 13  PC 11, 12  ¬ □ A ⇒ A ⇒ ○ ¬ □ A
 
-Rule [step]:  from the facts a state χ demands of the next state, and the state condition, χ ⇒ ○ T, for any T that the disjunction of χ's successors implies
+Rule [step]:  from the transitions of a state χ (what it demands of the next state) and the state condition, χ ⇒ ○ T, for any T that the disjunction of χ's successors implies
 Shown at its use in line 7, where χ is χ₁, T is χ₁:
 1  premise            □ p ⇒ ○ □ p
 2  premise            ¬ □ □ p ⇒ □ p ⇒ ○ ¬ □ □ p
