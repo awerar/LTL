@@ -139,10 +139,15 @@ stepWithin : (w : Val) (Zs : List Val) -> outs allStates w ⊆ Zs
           -> ⊢ chi w ⇒ ○ beta Zs
 stepWithin w Zs sub = stepLemma w (beta Zs) (tautInto (outs allStates w) Zs sub)
 
--- The states of C step only into C: a test, and what it says.
+-- The states of C step only into C: a test, and what it says.  The test
+-- takes the state list as an argument, so that allStates is computed once
+-- per test rather than once per state of C.
+
+selfContainedIn : List Val -> List Val -> Bool
+selfContainedIn as C = all (λ w -> all (λ w' -> w' ∈ᵛ C) (outs as w)) C
 
 selfContained : List Val -> Bool
-selfContained C = all (λ w -> all (λ w' -> w' ∈ᵛ C) (outs allStates w)) C
+selfContained C = selfContainedIn allStates C
 
 selfContained-sound : (C : List Val) -> selfContained C ≡ true
                    -> ∀[ w ∈ C ] outs allStates w ⊆ C
@@ -375,13 +380,15 @@ certFoldKnown ws c =
 nothingRemoved : Fresh Ust
 nothingRemoved = freshAs (λ z m -> m) (λ z e mz -> ∈ᵛ-false Ust z e mz)
 
+-- The last step: done covers Ust (or nothing was removed, and Ust is
+-- empty), so closePC refutes P and concludes C.
+closeKnown : (C : Formula) -> Tautology (¬ P ⇒ C) -> Known [] -> ⊢ C
+closeKnown C into (inl s) = closePC done (λ z mz -> covered z refl mz) C into (mp □Elim refuted)
+  where open Removed s
+closeKnown C into (inr s) = closePC [] (λ z mz -> emptyElim (Fresh.full s z refl mz)) C into ¬⊥
+
 certRefutesP : (C : Formula) -> Tautology (¬ P ⇒ C) -> Cert evPreds Ust -> ⊢ C
-certRefutesP C into c = close (certFoldKnown Ust c (inr nothingRemoved))
-  where
-    close : Known [] -> ⊢ C
-    close (inl s) = closePC done (λ z mz -> covered z refl mz) C into (mp □Elim refuted)
-      where open Removed s
-    close (inr s) = closePC [] (λ z mz -> emptyElim (Fresh.full s z refl mz)) C into ¬⊥
+certRefutesP C into c = closeKnown C into (certFoldKnown Ust c (inr nothingRemoved))
 
 ------------------------------------------------------------------------
 -- The removals one by one, for printing (off the proof path): the states
@@ -428,8 +435,11 @@ private
   doneOf (inl s) = Removed.done s
   doneOf (inr s) = []
 
-certTrace : Cert evPreds Ust -> List RemovalNote
-certTrace c = snd (certFold evPreds Traced sinkT blockT c (inr nothingRemoved , []))
+-- The notes, with what is known after the last removal: a printer takes
+-- the notes and, by closeKnown, the conclusion from this one fold, so the
+-- removals' derivations are built once.  certTrace is the notes alone.
+certTraced : Cert evPreds Ust -> Known [] × List RemovalNote
+certTraced c = certFold evPreds Traced sinkT blockT c (inr nothingRemoved , [])
   where
     sinkT : (ws : Subgraph) (C : List Val) (x : Val) -> x ∈ ws -> Sink ws x
          -> (∀[ y ∈ C ] y ≡ x) -> Traced ws -> Traced (ws ∖ C)
@@ -447,10 +457,17 @@ certTrace c = snd (certFold evPreds Traced sinkT blockT c (inr nothingRemoved , 
          , (λ s -> firstBlock ws s C f mf cIn cl mis) ] k)
         ns
 
+certTrace : Cert evPreds Ust -> List RemovalNote
+certTrace c = snd (certTraced c)
+
 ------------------------------------------------------------------------
 -- The search, run on the whole state set rather than on what one vertex
 -- reaches, because the refutation has to cover every state of Ust.
 
+-- sccGraph names Ust once and passes it on: each mention of a top-level
+-- definition is computed afresh, and the search and its pool both need it.
+sccGraphOn : (us : Subgraph) -> FairIn evPreds us ⊎ Cert evPreds us
+sccGraphOn us = fairOrCert evPreds us (∈ᵛ-complete us) (listFinite us)
+
 sccGraph : FairIn evPreds Ust ⊎ Cert evPreds Ust
-sccGraph =
-  fairOrCert evPreds Ust (∈ᵛ-complete Ust) (listFinite Ust)
+sccGraph = sccGraphOn Ust

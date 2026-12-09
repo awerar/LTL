@@ -241,6 +241,11 @@ module _ (P : Formula) where
          (item plain (txt "no state contains " ∷ fml P ∷ txt ": each was removed" ∷ []) _ d ∷ [])
     ∷ []
 
--- The outline of the derivation of Q from a certificate for Ust (¬ Q).
+-- The outline of the derivation of Q from a certificate for Ust (¬ Q).  The
+-- notes and the conclusion come from one fold of the certificate (certTraced),
+-- so its derivations are built once.
 outline : (Q : Formula) -> Cert (¬ Q) (evPreds (¬ Q)) (Ust (¬ Q)) -> List (Section (¬ Q))
-outline Q c = parts (¬ Q) (Ust (¬ Q)) (certTrace (¬ Q) c) Q (provableSCC Q c)
+outline Q c = fromTraced (certTraced (¬ Q) c)
+  where
+    fromTraced : Known (¬ Q) [] × List (RemovalNote (¬ Q)) -> List (Section (¬ Q))
+    fromTraced t = parts (¬ Q) (Ust (¬ Q)) (snd t) Q (provableKnown Q (fst t))

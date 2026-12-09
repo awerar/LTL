@@ -182,7 +182,10 @@ derivation or a certified finite lasso countermodel.
   (`Base`; as in `stepLemma`), keeping its equation unmatched; a test applied
   to many elements is a partial application built once (`step v =
   meetsAll (…)`, `isState = meetsInstances stateInstances`); a value used
-  again later is stored (`TerminalIn`'s `component`). `prove` on the Figure 11
+  again later is stored (`TerminalIn`'s `component`); a top-level list that a
+  function needs for each element, or a search for its pool too, is passed
+  in once (`selfContainedIn`, `sccGraphOn`, the sketch's `as`); and a fold
+  two consumers read is run once (`certTraced`). `prove` on the Figure 11
   formulas (`tools/show-proof`) is the usual timing.
 
 ## Documents
@@ -374,7 +377,7 @@ module name). Folder names never equal a module name.
    `□ ¬ beta done`), then `closePC`; each removal gives a `Removal` (what is
    known after it, and its step lemmas as `StepNote`s); a removal whose
    states step only among themselves in the whole state graph
-   (`selfContained`) is refuted outright (`sinkOutright`, `blockOutright`,
+   (`selfContained`, `selfContainedIn` with the state list passed in) is refuted outright (`sinkOutright`, `blockOutright`,
    joined by `removeOutright`), any other under the hypothesis, joined to
    `done` by `removeBy`, so every
    derivation is used once; its two cases `sinkStep`, a sink, and
@@ -382,11 +385,14 @@ module name). Folder names never equal a module name.
    ¬ □ X (the record `Missed`): X = A for ¬ □ A, X = ¬ B for A U B by (UEv).
    The fold starts from `Fresh Ust` (nothing removed, `Known ws = Removed ws
    ⊎ Fresh ws`), and the first removal is always refuted outright
-   (`firstSink`, `firstBlock`); `certTrace`, off the proof path,
+   (`firstSink`, `firstBlock`), and `closeKnown` concludes from what is known
+   at the end; `sccGraph` is the search on Ust, through `sccGraphOn`, which
+   names Ust once; `certTrace`, off the proof path,
    lists each removal's states, reason, the states removed before it, its
    step lemmas, whether it was refuted outright, the pieces of a block's
    refutation (X, and each state's X and ¬ □ X) and the refutation itself,
-   as `RemovalNote`s, for `Outline`).
+   as `RemovalNote`s, for `Outline`; `certTraced` is the same fold with what
+   is known at its end, so a printer takes notes and conclusion from one fold).
 8. **Decision procedure** (`8-Procedures/`) — `Answer`
    (`Countermodel`, the procedure's own countermodel, kept apart from
    `Statement`'s `LassoCountermodel`; `isProof` with `proofFrom` and `countermodelFrom`:
@@ -405,7 +411,8 @@ module name). Folder names never equal a module name.
    letters its appendix entry uses; it imports
    `Everything`, so `Everything` does not re-export it);
    `Decide` (parameterised by the input Q: `provableSCC`, `certRefutesP` at
-   Q by `dneTaut`, merged by `mergePC`, and `decide`); `Everything` (re-exports
+   Q by `dneTaut`, merged by `mergePC`, through `provableKnown`, which
+   concludes from a fold's end, and `decide`); `Everything` (re-exports
    all of the above unapplied, for importers); `Correct` (imports
    `Everything`; the bridge: on a `Statement` lasso that starts at `pos0` and
    loops back to `loop` (the record `ReadsAs L loop pos0`), `evalAt` is `Statement`'s `⊨` (`evalAt-holds`,

@@ -39,10 +39,15 @@ open import LTL.8-Procedures.Answer using (Countermodel; countermodel)
 ------------------------------------------------------------------------
 -- The derivation of Q: the certificate refutes ¬ Q (certRefutesP), and
 -- double negation gives Q, in the closing pc node itself.  mergePC folds
--- the pc nodes with no premises into the ones using them.
+-- the pc nodes with no premises into the ones using them.  provableKnown
+-- concludes from what the certificate's fold knows at its end, for a
+-- printer that has the fold already (certTraced).
+
+provableKnown : Known [] -> ⊢ Q
+provableKnown k = mergePC (closeKnown Q (dneTaut {Q}) k)
 
 provableSCC : Cert evPreds Ust -> ⊢ Q
-provableSCC c = mergePC (certRefutesP Q (dneTaut {Q}) c)
+provableSCC c = provableKnown (certFoldKnown Ust c (inr nothingRemoved))
 
 ------------------------------------------------------------------------
 -- A countermodel from a lasso.

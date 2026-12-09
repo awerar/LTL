@@ -1180,12 +1180,13 @@ module _ (P : Formula) where
   headingText us ns bs conclusionH     = "Conclusion"
 
   -- What the sets of states are: the successors of a state, the states of
-  -- a removal, and those removed so far.
-  roles : List (Val P) -> List (RemovalNote P) -> List (Formula × Note)
-  roles us rs = removalRoles 1 rs ++ map succRole us
+  -- a removal, and those removed so far.  as is allStates, passed in so
+  -- that it is computed once and not once per state.
+  roles : List (Val P) -> List (Val P) -> List (RemovalNote P) -> List (Formula × Note)
+  roles as us rs = removalRoles 1 rs ++ map succRole us
     where
       succRole : Val P -> Formula × Note
-      succRole v = beta P (outs P (allStates P) v) , txt "the successors of " ∷ fml (chi P v) ∷ []
+      succRole v = beta P (outs P as v) , txt "the successors of " ∷ fml (chi P v) ∷ []
 
       removalRoles : Nat -> List (RemovalNote P) -> List (Formula × Note)
       removalRoles k []       = []
@@ -1198,7 +1199,8 @@ module _ (P : Formula) where
 
   ----------------------------------------------------------------------
   -- The sketch: the states as a table of the atoms they tell apart, where
-  -- each can step, and why each removal goes.
+  -- each can step, and why each removal goes.  As for roles, as is
+  -- allStates, passed in.
 
   agreeAll : List (Val P) -> Formula -> Bool
   agreeAll []       A = true
@@ -1215,12 +1217,12 @@ module _ (P : Formula) where
      <> concatS (map (λ A -> "   " <> padR (strLen (showFormula A)) (mark (holdsIn P v A))) cols))
     ∷ tableRows ns cols vs
 
-  stepLines : List Formula -> List (Val P) -> List String
-  stepLines ns []       = []
-  stepLines ns (v ∷ vs) =
+  stepLines : List Formula -> List (Val P) -> List (Val P) -> List String
+  stepLines ns as []       = []
+  stepLines ns as (v ∷ vs) =
     ("  " <> padR 4 (showFormulaNamed ns [] (chi P v)) <> " →  "
-     <> succText (outs P (allStates P) v))
-    ∷ stepLines ns vs
+     <> succText (outs P as v))
+    ∷ stepLines ns as vs
     where
       succText : List (Val P) -> String
       succText []       = "nothing"
@@ -1232,12 +1234,12 @@ module _ (P : Formula) where
   sentenceLines us ns bs k (n ∷ rs) =
     ("  " <> showNat k <> ". " <> noteText [] ns bs (sentence us n)) ∷ sentenceLines us ns bs (suc k) rs
 
-  sketch : List (Val P) -> List (RemovalNote P) -> List Formula -> List Formula -> List String
-  sketch []         rs ns bs =
+  sketch : List (Val P) -> List (Val P) -> List (RemovalNote P) -> List Formula -> List Formula -> List String
+  sketch as []         rs ns bs =
     ("No state contains " <> showFormula P <> ": it contradicts the state condition,")
     ∷ "the propositional facts every state satisfies.  So the derivation below is"
     ∷ "propositional: the state condition, and its consequence." ∷ "" ∷ []
-  sketch (v ∷ us) rs ns bs =
+  sketch as (v ∷ us) rs ns bs =
     ("Suppose some model satisfies " <> showFormula P <> ".  Its first instant")
     ∷ "satisfies a state containing it, and each later instant a successor of"
     ∷ ("the state before; so every instant satisfies "
@@ -1246,7 +1248,7 @@ module _ (P : Formula) where
     ∷ table cols
     ++ ""
     ∷ "Where each state can go at the next instant (its successors):"
-    ∷ stepLines ns (v ∷ us)
+    ∷ stepLines ns as (v ∷ us)
     ++ ""
     ∷ "None of them can start a model.  In the order the proof removes them:"
     ∷ sentenceLines (v ∷ us) ns bs 1 rs
@@ -1274,26 +1276,32 @@ module _ (P : Formula) where
 rootOf : Formula -> ProofState -> Nat
 rootOf A s = lineIn s A
 
--- The organised proof of Q from a certificate for Ust (¬ Q).
+-- The organised proof of Q from a certificate for Ust (¬ Q).  The removals'
+-- notes and the conclusion come from one fold of the certificate
+-- (certTraced), and the state list allStates is named once and passed to the
+-- sketch and the roles, which list each state's successors.
 organisedLines : (Q : Formula) -> Cert (¬ Q) (evPreds (¬ Q)) (Ust (¬ Q)) -> List String
-organisedLines Q c = withTrace (Ust (¬ Q)) (certTrace (¬ Q) c)
+organisedLines Q c = withTraced (certTraced (¬ Q) c)
   where
-    withLaid : List (Val (¬ Q)) -> List (RemovalNote (¬ Q)) -> List (Section (¬ Q))
+    withLaid : List (Val (¬ Q)) -> List (Val (¬ Q)) -> List (RemovalNote (¬ Q)) -> List (Section (¬ Q))
             -> ProofState -> List String
-    withLaid us rs secs laid =
-      proofText true (map (chi (¬ Q)) us) (map (chi (¬ Q)) us) false (roles (¬ Q) us rs)
-                (sketch (¬ Q) us rs)
+    withLaid as us rs secs laid =
+      proofText true (map (chi (¬ Q)) us) (map (chi (¬ Q)) us) false (roles (¬ Q) as us rs)
+                (sketch (¬ Q) as us rs)
                 (λ ns bs k -> headingText (¬ Q) us ns bs
                                 (nth (map Section.heading secs) (k ∸ 1) conclusionH))
                 Q (laid , rootOf Q laid)
 
-    withSections : List (Val (¬ Q)) -> List (RemovalNote (¬ Q)) -> List (Section (¬ Q))
+    withSections : List (Val (¬ Q)) -> List (Val (¬ Q)) -> List (RemovalNote (¬ Q)) -> List (Section (¬ Q))
                 -> List String
-    withSections us rs secs =
-      withLaid us rs secs (laySections (¬ Q) 1 secs (proofState zero [] zero))
+    withSections as us rs secs =
+      withLaid as us rs secs (laySections (¬ Q) 1 secs (proofState zero [] zero))
 
-    withTrace : List (Val (¬ Q)) -> List (RemovalNote (¬ Q)) -> List String
-    withTrace us rs = withSections us rs (parts (¬ Q) us rs Q (provableSCC Q c))
+    withTrace : List (Val (¬ Q)) -> List (Val (¬ Q)) -> List (RemovalNote (¬ Q)) -> ⊢ Q -> List String
+    withTrace as us rs d = withSections as us rs (parts (¬ Q) us rs Q d)
+
+    withTraced : Known (¬ Q) [] × List (RemovalNote (¬ Q)) -> List String
+    withTraced t = withTrace (allStates (¬ Q)) (Ust (¬ Q)) (snd t) (provableKnown Q (fst t))
 
 ------------------------------------------------------------------------
 -- Derivations as trees
@@ -1395,12 +1403,13 @@ flatResultLines Q (inr c) = cmLines Q c
 proveLines : Formula -> List String
 proveLines Q = fromSearch (sccGraph (¬ Q))
   where
-    -- A certificate is printed from directly, without running the search
-    -- again for decide; a fair loop is decide's countermodel.
+    -- Either answer is printed from the search's result, without running
+    -- the search again for decide: a certificate as the organised proof, a
+    -- fair component as the countermodel decide builds from it.
     fromSearch : FairIn (¬ Q) (evPreds (¬ Q)) (Ust (¬ Q)) ⊎ Cert (¬ Q) (evPreds (¬ Q)) (Ust (¬ Q))
               -> List String
     fromSearch (inr c) = organisedLines Q c
-    fromSearch (inl f) = resultLines Q (decide Q)
+    fromSearch (inl f) = cmLines Q (fairCountermodel Q f)
 
 prove : Formula -> String
 prove Q = unlines (proveLines Q)
