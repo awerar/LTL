@@ -72,7 +72,7 @@ derivation or a certified finite lasso countermodel.
   through a named bridge (`inStates-at`). "Set" means `Subset` only: lists
   (`Subgraph`, components, accumulators) are lists, with `∈`, `∈ᵛ`, `⊆`,
   `∖`, and a list's set is `listSet xs`. A list inside a set is always
-  `Inside xs E`, never written out. `evPred` keeps m5's name although it is a
+  `Inside xs E`, never written out. `evPred` keeps its name although it is a
   set.
   Boolean-valued operators carry a superscript naming their domain:
   connectives `∧ᵇ ∨ᵇ ¬ᵇ ⇒ᵇ ⇔ᵇ` on Bool (the plain symbols are the LTL
@@ -168,7 +168,7 @@ derivation or a certified finite lasso countermodel.
   lines: what the module provides and its one or two non-obvious design
   choices. A comment above a definition is 1–4 lines, longer only for a subtle
   proof step. No references to development goals (G1, G2, …), plans, phases,
-  checkpoints, or the lemma/theorem numbering of `m4.tex`/`m5.tex`; no history
+  checkpoints, or the lemma/theorem numbering of `docs/deciding-ltl.tex`; no history
   ("used to", "now", "before …"), which belongs in git. The labels of axioms,
   rules and conditions — (L0)–(L7), (D1)–(D6),
   (T1)–(T5), (R1), (Ind), (Lin), (Exp), (UExp), (UEv), (PC) — are the code's own
@@ -189,17 +189,14 @@ derivation or a certified finite lasso countermodel.
 
 - `docs/ltl-master-thesis.tex` — thesis proposal (learn LTL, clarify the proof,
   add Until, semantics, readable proofs).
-- `docs/m4.tex` — elimination-based procedure: system L (§1), states/transitions
-  (§2), elimination (§3), extraction Thm 4.1 (§4), lasso branch (§5),
-  decidability Thm 6.1 (§6).
-- `docs/m5.tex` — SCC / fair-graph certificate procedure and comparison with m4.
-- `docs/proof-shape.tex` — the proof as the code has it, top down from
-  `Statement`: reduction to `decide`, states, the graph theorem, the two
-  branches, and the differences from m4/m5. Build with `lualatex` (Unicode
-  Agda names); update it when a name it cites changes.
-- `docs/certificate-to-proof.tex` — the logic of turning a certificate into a
-  derivation (`certRefutesP`), informally, with a small map to the code.
-- `docs/methodology.md` — how the project is worked on, and how AI is used.
+- `docs/deciding-ltl.tex` — the one mathematical note: the specification,
+  derived rules, soundness and the bridge, states and transitions, the graph
+  theorem, fairness sets, the refutation branch (step lemma, invariant, sink
+  and block, closing), the lasso branch (Hintikka), examples, design choices
+  and the elimination procedure it replaced, and a map from results to code.
+  Every result is tagged with its Agda name. Build with `lualatex` (Unicode
+  Agda names) and commit the PDF; update it when a name it cites changes.
+- `docs/examples.md` — sample output of `tools/show-proof`.
 
 ## Module index (`LTL/`, in dependency order)
 
@@ -234,7 +231,7 @@ module name). Folder names never equal a module name.
    (`Finite eq`),
    `listFinite`, one point at a time by `exhaustibleUnion`, the hypothesis names (with `Subgraph`), and the algebra of `Inside xs Pool`,
    the bridge from lists to pools: `Inside-⊆`, `Inside-∩`, `Inside-apart`,
-   `Inside-∖`). m5's graph layer, parameterised like `Nodes` and by the
+   `Inside-∖`). The graph layer, parameterised like `Nodes` and by the
    edge test `G`: `Graph` (trails, the growing search from a set `Seeds`
    (a round tests each vertex against `succsOf acc`), the named
    module `ClosureOf` with `closure` and its facts, and `reachable ws v` as
@@ -273,7 +270,7 @@ module name). Folder names never equal a module name.
    `Tautology` the procedure proves directly (`LTL.5-States.Taut`), or by
    `pcScheme` at an instance of a scheme checked by `isTaut` and refl, and
    `tautologyHolds` reads back).
-3. **Derived rules (m4 Lemmas 1.1–1.2)** (`3-Rules/`) — `Prop` (the
+3. **Derived rules** (`3-Rules/`) — `Prop` (the
    propositional rules the proof uses, each one pc node at a scheme over
    `a b c d` closed by modus ponens: `⇒Trans` (L1), `combine`,
    `dne`, `∧Fst`/`∧Snd`,
@@ -292,7 +289,7 @@ module name). Folder names never equal a module name.
    □ over the forward orbit, U as `untilList` (`ListTests`) scanning it in
    order, `evalU-unfold`, `evalU-witness` and its converse `evalU-intro`, and soundness; any state type,
    read by `read`).
-5. **States and transitions (m4 §2)** (`5-States/`) — `Common`
+5. **States and transitions** (`5-States/`) — `Common`
    (the formula-independent base of the
    P-modules: re-exports `Temporal`, `SkelLemmas`, `ListTests`, `Subsets` and
    `Exhaustible`, and defines the two kinds of eventuality, `data Eventuality`
@@ -343,7 +340,7 @@ module name). Folder names never equal a module name.
    by a covering, `Covers`), `tautClose`);
    `CompletePC` (`betaElimPC` (L5) and `closePC`: a refutation of beta of a
    list holding `Ust` refutes P, and so proves any C that ¬ P implies, state
-   completeness relativised to `Ust`); `StepLemma` (`chiProj` and `chiLit`, Lemmas 2.7–2.8,
+   completeness relativised to `Ust`); `StepLemma` (`chiProj` and `chiLit`,
    `stepLemma v T : Tautology (beta (outs allStates v) ⇒ T) -> ⊢ chi v ⇒ ○ T`,
    aimed at the T its removal needs: one pc node
    `tautFacts`, its premises the facts of v (each (T1)–(T5) at one atom), the
@@ -356,20 +353,20 @@ module name). Folder names never equal a module name.
    `listFinite allStates`; its members are states, `ustInStates`,
    reached from a seed, `ustSeeded`, and from one inside `Ust`, `ustSeedTo`;
    a P-module).
-   m4's elimination (§3) is not formalised: the SCC search replaces it, and
-   countermodels live in `Ust`.
-6. **Lasso countermodel branch (m4 §5)** (`6-Countermodel/`, all P-modules) —
-   `Lasso` (Prop 5.3: `Lasso v0` is `FairGraph`'s `FairLoop evPreds Ust v0`, no
+   The elimination procedure of the original development is not formalised:
+   the SCC search replaces it, and countermodels live in `Ust`.
+6. **Lasso countermodel branch** (`6-Countermodel/`, all P-modules) —
+   `Lasso` (`Lasso v0` is `FairGraph`'s `FairLoop evPreds Ust v0`, no
    separate record; `circuitFair`,
    fairness at the base point r read off the circuit's witnesses; valid
    positions, preserved along a loop by the named module `ValidAlong lp`,
    with `loopPos` the loop's head as in `Statement`'s `Lasso`,
    `lassoLoop`, `lassoStem` (the states after v0 up to r; the cycle follows) and `startValid`; and `OrbitEval` at `Val`, giving
    `evalAt` and `eval`);
-   `Hintikka` (`globalFulfil`, Lemma 5.4, and Hintikka's lemma, all over one
+   `Hintikka` (`globalFulfil` and Hintikka's lemma, all over one
    `Circuit evPreds Ust r`; its U case unfolds, by induction on the iterate
    where B comes, resp. along the finite scan, with (T4) and (T5)).
-7. **SCC certificates** (`7-SCC/`, m5, P-modules applying `FairGraph`'s
+7. **SCC certificates** (`7-SCC/`, P-modules applying `FairGraph`'s
    theorem to the state graph): `SccExtract` (`certRefutesP C`: a certificate
    refutes P, and so proves any C that ¬ P implies, by `certFold` carrying
    the record `Removed ws` (the states of
@@ -408,7 +405,7 @@ module name). Folder names never equal a module name.
    letters its appendix entry uses; it imports
    `Everything`, so `Everything` does not re-export it);
    `Decide` (parameterised by the input Q: `provableSCC`, `certRefutesP` at
-   Q by `dneTaut`, merged by `mergePC`, and `decide`, Thm 6.1); `Everything` (re-exports
+   Q by `dneTaut`, merged by `mergePC`, and `decide`); `Everything` (re-exports
    all of the above unapplied, for importers); `Correct` (imports
    `Everything`; the bridge: on a `Statement` lasso that starts at `pos0` and
    loops back to `loop` (the record `ReadsAs L loop pos0`), `evalAt` is `Statement`'s `⊨` (`evalAt-holds`,

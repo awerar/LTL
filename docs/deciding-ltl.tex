@@ -1,0 +1,1198 @@
+% Deciding LTL constructively: the mathematics of the Agda development.
+% Build with LuaLaTeX (the Agda names are Unicode):  lualatex deciding-ltl.tex
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[margin=3cm]{geometry}
+\usepackage{fontspec}
+% DejaVu Sans Mono lacks a few of Agda's symbols (∖, ⋁); DejaVu Sans has them.
+\directlua{luaotfload.add_fallback("monofallback", {"DejaVuSans:mode=node;"})}
+\setmonofont{DejaVu Sans Mono}[Scale=MatchLowercase,RawFeature={fallback=monofallback}]
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+
+% Agda names are long and unbreakable; let the lines stretch instead.
+\sloppy
+\makeatletter
+\renewcommand\verbatim@font{\small\ttfamily}
+\makeatother
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+
+\newcommand{\Next}{\mathop{\bigcirc}}
+\newcommand{\Always}{\mathop{\square}}
+\newcommand{\Event}{\mathop{\lozenge}}
+\newcommand{\Until}{\mathbin{\mathsf{U}}}
+\newcommand{\Sub}{\mathrm{Sub}}
+\newcommand{\Ust}{\mathrm{U}}
+\newcommand{\proves}{\vdash}
+\newcommand{\outs}{\mathrm{out}}
+\newcommand{\Cert}{\mathrm{Cert}}
+\newcommand{\scc}{\mathrm{scc}}
+
+% An Agda name, and an Agda name with the module (path under LTL/) that
+% defines it.
+\newcommand{\agda}[1]{\texttt{#1}}
+\newcommand{\at}[2]{\texttt{#1}\,{\footnotesize[\texttt{#2}]}}
+
+\title{Deciding LTL constructively\\
+{\large derivations and lasso countermodels from one graph search}}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We give a decision procedure for linear temporal logic with next, always and
+until that returns a certificate either way: a Hilbert-style derivation of the
+input formula, or a finite lasso on which it is false.  The procedure searches
+the state graph of the negated formula for a cycle that keeps every promise
+it makes.  If there is one, it is the countermodel.  If there is none, the
+search returns a finite record of why, an order in which the graph can be
+taken apart, and that record is read as an induction that builds the
+derivation.  No infinite path, no pigeonhole principle and no excluded middle
+is used.  Everything below is checked in Agda, without the standard library
+and with \texttt{--safe}; each definition and result is tagged with its Agda
+name and, the first time, the module that defines it, as a path under
+\texttt{LTL/}.
+\end{abstract}
+
+\tableofcontents
+
+\section{Introduction}\label{sec:intro}
+
+\paragraph{The result.}
+The development inhabits one record, \agda{Statement}, whose fields say that
+there is a decision procedure for validity of LTL formulas, that a formula is
+derivable exactly when it is valid, and that it has a lasso countermodel
+exactly when it is not valid.  All three come from a single total function
+\[
+  \agda{decide}\;:\;(Q:\mathrm{Formula})\to\;\proves Q\ \uplus\ \mathrm{Countermodel}(Q).
+\]
+Neither answer is obtained by refuting the other: each branch builds its own
+certificate, and soundness is what shows that at most one kind can exist.
+Completeness of the proof system is therefore not a separate argument: it is
+the totality of \agda{decide}.
+
+\paragraph{The shape of the argument.}
+The proof tree, with the section that treats each part:
+\begin{verbatim}
+statement                                  Main                   §2
+├─ decideCorrect, deriveComplete,          8-Procedures/Correct   §4
+│  countermodelComplete
+│   ├─ ⊢-valid          soundness on lassos 4-Semantics/OrbitEval §4
+│   ├─ toCountermodel   our lasso → Statement's
+│   └─ decide Q                            8-Procedures/Decide    §10
+│       └─ sccGraph = fairOrCert evPreds Ust                      §6, §7
+│           ├─ Cert   → provableSCC      : ⊢ Q                    §8
+│           └─ FairIn → fairCountermodel : Countermodel Q         §9
+└─ (states, steps, eventualities, Ust, finiteness: the ground)    §5
+\end{verbatim}
+The argument has three layers that know progressively more.  At the bottom is
+a theorem about finite graphs with no formula in it (Section~\ref{sec:graph}):
+a search through a graph either finds a cycle that meets every one of
+finitely many given vertex sets, or returns a finite record of why there is
+none.  In the middle, the graph is instantiated to the states of $\neg Q$ and
+the vertex sets to one set per subformula $\Always A$ or $A\Until B$
+(Sections~\ref{sec:states} and~\ref{sec:evpred}).  At the top, the record is
+read as an induction that produces a derivation (Section~\ref{sec:refute}),
+and the cycle as a lasso on which $Q$ evaluates to false
+(Section~\ref{sec:lasso}).
+
+\paragraph{What is not used.}
+The textbook argument for the SCC decision procedure rests on the fact that an
+infinite path in a finite graph eventually stays inside one strongly connected
+component.  That fact is infinitary, and in the negative direction classical.
+It is not used here.  The negative answer of the search is never stated as
+``there is no fair path''; it is a finite object, and the only thing done with
+it is a fold that builds a derivation.  No infinite sequence is constructed,
+nothing is coinductive, there is no pigeonhole lemma, no rank function, no
+topological sort, no component object and no quotient, and the condensation
+graph is never built.  Every search terminates by recursion on an inductive
+proof that its pool of candidates is finite.
+
+\paragraph{Sources.}
+The proof system is Ben-Ari's system $\mathcal{L}$~\cite{benari} with Until
+and a checked propositional rule added.  Ben-Ari proves its completeness by
+turning a failed semantic tableau into a derivation, but carries out the
+essential case, a component that does not fulfil its eventualities, only on
+an example.  This note gives that construction uniformly.  It replaces the
+notes that accompanied the original development by Thierry
+Coquand~\cite{original}, one on an elimination procedure and one on SCC
+certificates; Section~\ref{sec:related}
+says how the construction here relates to them.
+
+\section{What is proved}\label{sec:statement}
+
+The specification is \texttt{LTL/Statement.agda}.  It is small, checked by
+hand, and never edited by the development.
+
+\paragraph{Formulas.}
+Formulas are built from variables $\mathtt{var}\,n$ and the constants $\top$,
+$\bot$ by $\neg$, $\to$ (written \agda{⇒} in Agda), $\wedge$, $\vee$, $\Next$
+(next), $\Always$ (always) and $\Until$ (until).  The abbreviations are
+$A\leftrightarrow B:=(A\to B)\wedge(B\to A)$ and $\Event A:=\neg\Always\neg A$
+(eventually).  The \emph{atoms} are the formulas of the forms $\mathtt{var}\,n$,
+$\Next A$, $\Always A$ and $A\Until B$: those whose truth the connectives do
+not determine.
+
+\paragraph{The proof system.}
+The derivability predicate \agda{⊢} has the temporal axioms
+\begin{align*}
+&\text{(K}\Always)\ \Always(A\to B)\to\Always A\to\Always B &&
+\text{(K}\Next)\ \Next(A\to B)\to\Next A\to\Next B\\
+&\text{(Exp)}\ \Always A\to A\wedge\Next A\wedge\Next\Always A &&
+\text{(Lin)}\ \Next\neg A\leftrightarrow\neg\Next A\\
+&\text{(Ind)}\ \Always(A\to\Next A)\to A\to\Always A &&
+\text{(UEv)}\ A\Until B\to\Event B\\
+&\text{(UExp)}\ A\Until B\leftrightarrow B\vee(A\wedge\Next(A\Until B))
+\end{align*}
+the rules modus ponens and generalisation ($\proves A$ gives
+$\proves\Always A$), and one more rule, (PC), which stands for all of
+propositional logic: $\proves A$ whenever $A$ is a
+\emph{tautology of its propositional skeleton}.  To state this, a
+\emph{reading} $\rho$ assigns a truth value to every atom, and
+\agda{evalSkel}\,$\rho$ extends it to all formulas by the truth tables of the
+connectives.  \agda{Tautology}\,$A$ says $\agda{evalSkel}\,\rho\,A=\mathrm{true}$
+for every $\rho$.  So $\Always p\to\Always p$ is a tautology but
+$\Always p\to p$ is not: the skeleton treats $\Always p$ and $p$ as unrelated
+atoms.  (UExp) and (UEv) make $A\Until B$ the least solution of its unfolding,
+as (Exp) and (Ind) make $\Always A$ the greatest.
+
+(PC) carries a side condition, so the proof system cannot be defined without
+a notion of tautology; the price is that soundness has to relate evaluation to
+readings, which is done once (\agda{tautologyHolds}, Section~\ref{sec:sem}).
+In return every propositional step of a derivation is one line, and the
+procedure proves the side conditions itself, either directly or at an
+instance of a small scheme checked by computation
+(\at{pcScheme}{2-Syntax/Deriv}).
+
+\paragraph{Lassos and truth.}
+An \emph{instant} maps variables to booleans.  A lasso is a finite description
+of an ultimately periodic sequence of instants.  A \agda{Position} is a
+current instant \agda{now} together with the list \agda{rest} of instants
+still to come; a \agda{Lasso} has a list \agda{start} and a position
+\agda{loop}.  Stepping from a position walks along \agda{rest}, and when
+\agda{rest} is empty it jumps back to \agda{loop}.  Iterating from the initial
+position gives $\agda{interpret}\,L : \mathbb{N}\to\mathrm{Instant}$, and
+truth $\sigma,n\models A$ is the usual clause-by-clause definition: in
+particular $\sigma,n\models\Always A$ when $\sigma,k+n\models A$ for every
+$k$, and $\sigma,n\models A\Until B$ when there is $k$ with
+$\sigma,k+n\models B$ and $\sigma,i+n\models A$ for every $i<k$.  A formula is
+\agda{Valid} when it is true at time $0$ of every lasso.  Only lassos are
+quantified over, not arbitrary infinite sequences.  (For LTL the two notions
+of validity agree, since a satisfiable formula has an ultimately periodic
+model, but that theorem is not part of the statement.)
+
+\paragraph{The obligations.}
+A \agda{LassoCountermodel}\,$f$ is a lasso with $\neg f$ true at time $0$.  A
+\agda{DecisionProcedure} is a boolean test \agda{decideValid} with
+\agda{validIfTrue} (true answers are valid) and \agda{counterIfFalse} (false
+answers come with a countermodel).  The record to be inhabited is
+\begin{verbatim}
+record Statement : Set where
+  field
+    procedure            : DecisionProcedure
+    deriveComplete       : (f : Formula) -> (⊢ f) ↔ Valid f
+    countermodelComplete : (f : Formula)
+                        -> LassoCountermodel f ↔ (Valid f -> Empty)
+\end{verbatim}
+and \texttt{LTL/Main.agda} inhabits it with three names from
+\texttt{8-Procedures/Correct}.  Every module is checked with \texttt{--safe},
+which Agda propagates to imports, so typechecking \agda{statement} checks that
+nothing beneath it uses postulates, holes or unchecked termination.
+
+\section{Derived rules}\label{sec:rules}
+
+\paragraph{Propositional rules} (\texttt{3-Rules/Prop}).
+Every propositional step is one (PC) node.  A rule such as transitivity,
+\begin{itemize}
+\item[(L1)] if $\proves A\to B$ and $\proves B\to C$ then $\proves A\to C$
+  (\agda{⇒Trans}),
+\end{itemize}
+is the tautology scheme $(a\to b)\to(b\to c)\to(a\to c)$ over the variables
+$a,b,c$, checked once by computation, instantiated at $A,B,C$ (an instance of
+a tautology is a tautology, \agda{instantiate-taut}), and closed by two modus
+ponens.  So a rule costs its premises and a constant.  The same holds for
+double negation, conjunction, refutation (\agda{refute}, from $\proves A\to C$
+and $\proves A\to\neg C$ infer $\proves\neg A$) and its variants under a
+hypothesis (\agda{refuteUnder}, \agda{contradictUnder}).  The rule used most
+is elimination of a disjunction, which for the disjunctions $\beta$ of
+Section~\ref{sec:states} reads
+\begin{itemize}
+\item[(L5)] if $\proves A_i\to C$ for every $i$ then
+  $\proves(A_1\vee\dots\vee A_n)\to C$,
+\end{itemize}
+with the empty disjunction read as $\bot$, so that at $n=0$ it is
+$\proves\bot\to C$.  It too is one (PC) node: the implication
+$(A_1\to C)\to\cdots\to(A_n\to C)\to(\bigvee_i A_i\to C)$ is a tautology
+(\at{taut⋁Elim}{2-Syntax/SkelLemmas}).  Finally \agda{mergePC} folds a
+(PC) node without premises into the (PC) node that uses it: if $A$ and
+$A\to B$ are tautologies, so is $B$.
+
+\paragraph{Temporal rules} (\texttt{3-Rules/Temporal}).
+\begin{lemma}[Derived rules]\label{lem:derived}
+\leavevmode
+\begin{enumerate}
+\item[(D1)] If $\proves A$ then $\proves\Next A$.
+\item[(D2)] If $\proves A\to B$ then $\proves\Next A\to\Next B$.
+\item[(D3)] If $\proves A\to B$ then $\proves\Always A\to\Always B$.
+\item[(D4)] $\proves\Next(A\vee B)\leftrightarrow\Next A\vee\Next B$, and
+  likewise for $\wedge$.
+\item[(D5)] If $\proves A\to\Next A$ then $\proves A\to\Always A$.
+\item[(D6)] $\proves A\wedge\Next\Always A\to\Always A$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+(D1) Generalisation gives $\proves\Always A$, and (Exp) gives
+$\proves\Always A\to\Next A$.  (D2) From $\proves A\to B$, (D1) gives
+$\proves\Next(A\to B)$, then (K$\Next$).  (D3) The same with generalisation
+and (K$\Always$).  (D4) Read $A\vee B$ as $\neg A\to B$ and use (K$\Next$) and
+(Lin); the converse is (D2) twice and (L5).  (D5) Generalisation and (Ind).
+(D6) Put $C:=A\wedge\Next\Always A$.  From $\Always A\to A$ and
+$\Always A\to\Next\Always A$, both (Exp), (D2) gives
+$\proves\Next\Always A\to\Next A$ and
+$\proves\Next\Always A\to\Next\Next\Always A$, so $\proves C\to\Next C$ by
+(D4).  By (D5), $\proves C\to\Always C$, and since $\proves C\to A$, (D3)
+gives $\proves\Always C\to\Always A$.
+\end{proof}
+
+Three consequences say how a literal is passed to the next instant; they are
+the derivations behind the transitions (T3)--(T5) of
+Section~\ref{sec:states}:
+\[
+\begin{array}{ll}
+  \proves\neg\Always A\to A\to\Next\neg\Always A
+    & \text{(D6) contraposed, with (Lin) (\agda{¬□Persist})},\\
+  \proves A\Until B\to\neg B\to\Next(A\Until B)
+    & \text{from (UExp) (\agda{uPersist})},\\
+  \proves\neg(A\Until B)\to A\to\Next\neg(A\Until B)
+    & \text{from (UExp) and (Lin) (\agda{¬uPersist})}.
+\end{array}
+\]
+Under a boxed hypothesis $H$ the rules hold relativised: $H\to\Always H$
+(\agda{□Twice}), so from $\proves H\to A\to\Next A$ follows
+$\proves H\to A\to\Always A$ (\agda{indUnder}), and from
+$\proves H\to(A\to\Next B)$-shaped premises (K$\Next$) moves $H$ under $\Next$
+(\agda{stepUnder}).
+
+\section{Semantics on lassos, and soundness}\label{sec:sem}
+
+\paragraph{The procedure's own answer type.}
+\agda{decide} does not return \agda{Statement}'s countermodel but its own,
+\at{Countermodel}{8-Procedures/Answer}: a valuation \agda{start}, a lasso of
+states from it (Section~\ref{sec:lasso}), and the fact that a \emph{boolean}
+evaluation of $Q$ on that lasso at stage $0$ is false.  Boolean evaluation is
+what the search can compute with; the gap between it and \agda{Statement}'s
+propositional $\models$ is closed once, below.
+
+\paragraph{Positions and orbits} (\texttt{4-Semantics/Orbit}).
+Fix a type $S$ of states.  A position is a pair $(s,\mathit{rest})$, and with
+a fixed position \agda{loop} to return to, the successor is
+\[
+  \agda{nextPos}\,(s,w::\mathit{ws}) = (w,\mathit{ws}),\qquad
+  \agda{nextPos}\,(s,[\,]) = \agda{loop},
+\]
+which is \agda{Statement}'s \agda{step}.  The \emph{stretch} of a position is
+the list of positions met walking to the end of its \agda{rest}, and its
+forward \emph{orbit} is
+\[
+  \agda{orbit}\,\mathit{pos} \;=\; \agda{stretch}\,\mathit{pos} \mathbin{+\!\!+}
+  \agda{stretch}\,\agda{loop}\qquad(\agda{orbit-split}),
+\]
+a finite list.  Two facts tie it to iteration: every iterate
+$\agda{posIter}\,\mathit{pos}\,t$ is in the orbit (\agda{iter∈orbit}), and
+every member of the orbit is such an iterate, so a property of all iterates
+holds on the orbit (\agda{orbit-all}).  No index arithmetic or $\bmod$ appears.
+
+\paragraph{Boolean evaluation} (\texttt{4-Semantics/OrbitEval}).
+Given a way \agda{read} to read variables off a state, \agda{evalAt} evaluates
+a formula at a position: variables by \agda{read}, the connectives by truth
+tables, $\Next A$ at \agda{nextPos}, and
+\[
+  \agda{evalAt}\,(\Always A)\,\mathit{pos} = \textstyle\bigwedge_{q\in
+  \agda{orbit}\,\mathit{pos}}\agda{evalAt}\,A\,q ,
+\]
+while $\agda{evalAt}\,(A\Until B)\,\mathit{pos}$ scans the orbit in order for
+a position where $B$ holds with $A$ at every one before it (\agda{untilList}).
+The recursion is structural, so \agda{evalAt} is total.  The scan unfolds like
+Until itself (\agda{evalU-unfold}): past the end of a stretch the orbit of the
+successor is the cycle twice, and scanning a list twice gives the same answer
+as scanning it once.
+
+\begin{theorem}[Soundness, \agda{sound}]
+If $\proves A$ then $\agda{evalAt}\,A\,\mathit{pos}=\mathrm{true}$ at every
+position of every lasso.
+\end{theorem}
+\begin{proof}
+Induction on the derivation.  (K$\Next$) and (Lin) hold because \agda{evalAt}
+commutes with $\Next$ by definition; (K$\Always$) is pointwise on one orbit;
+(Exp) uses that the orbit contains the position, its successor and the
+successor's orbit.  (Ind) is the one with content: $A$ is pushed along
+\agda{posIter} by induction on the number of steps, and \agda{orbit-all}
+covers the orbit.  (UExp) is \agda{evalU-unfold}, and (UEv) holds because a
+true scan meets $B$ on the orbit.  (PC) holds because \agda{evalAt} at a
+position \emph{is} a reading of the atoms that respects the connectives, so a
+tautology is true under it (\agda{tautologyHolds}).
+\end{proof}
+
+\paragraph{The bridge} (\texttt{8-Procedures/Correct}).
+Let $L$ be a \agda{Statement} lasso whose initial position and loop are, after
+reading states as instants, \agda{pos0} and \agda{loop}; the record
+\agda{ReadsAs}\,$L$\,\agda{loop}\,\agda{pos0} holds the two equations.  Then
+the $n$-th position of $L$ is the $n$-th iterate from \agda{pos0}
+(\agda{positionAgree}), and by induction on the formula, both directions at
+once since $\neg$ and $\to$ are contravariant on the left,
+\[
+  \agda{evalAt}\,A\,(\agda{posIter}\,\agda{pos0}\,n) = \mathrm{true}
+  \iff \agda{interpret}\,L, n\models A
+\]
+(\agda{evalAt-holds}, \agda{holds-evalAt}).  The $\Always$ and $\Until$ cases
+use the two orbit facts above.
+\begin{itemize}
+\item \agda{⊢-valid}: take $S$ to be \agda{Statement}'s instants and
+  \agda{read} the identity.  Every \agda{Statement} lasso is then such an $L$,
+  and \agda{sound} at its initial position gives truth at time $0$.
+\item \agda{toCountermodel}: the procedure's lasso is a list of valuations
+  ending in a loop position; read each valuation as an instant
+  (\agda{assignment}) to get a \agda{Statement} lasso, and \agda{holds-evalAt}
+  turns ``$Q$ evaluates to false'' into ``$\neg Q$ is true at time $0$''.
+\item \agda{cmUnderivable}: with both, a countermodel to $Q$ and a derivation
+  of $Q$ contradict each other.
+\end{itemize}
+
+\paragraph{The obligations from \agda{decide}.}
+\agda{decideCorrect} answers true exactly when \agda{decide}\,$Q$ is a
+derivation (\agda{isProof}); a derivation is valid by \agda{⊢-valid}, and a
+countermodel is translated by \agda{toCountermodel}.  For
+\agda{deriveComplete}, left to right is \agda{⊢-valid}; right to left, run
+\agda{decide}\,$Q$: a derivation is what we want, and a countermodel
+contradicts validity (\agda{cmInvalid}).  \agda{countermodelComplete} is the
+same with the roles exchanged.  No excluded middle is used; the proofs case on
+\agda{decide}'s output.  From here on the task is \agda{decide}.
+
+\section{States of $P$}\label{sec:states}
+
+\agda{decide}\,$Q$ works with $P:=\neg Q$: a countermodel to $Q$ is a model of
+$P$.  The modules of layers 5--7 take $P$ as a module parameter.
+
+\paragraph{Valuations} (\texttt{2-Syntax/Skel}, \texttt{5-States/Valuation}).
+Let \agda{atoms}\,$P$ list the atoms among the subformulas $\Sub(P)$ of $P$,
+each once.  A valuation is a row of bits, one per atom:
+$\agda{Val}=\agda{Row}\,(\agda{atoms}\,P)$.  A valuation $v$ is a reading of
+the atoms, so it gives every formula a truth value,
+\[
+  \agda{holdsIn}\,v \;=\; \agda{evalSkel}\,(\agda{readingOf}\,v),
+\]
+the very evaluation that (PC) is stated with.  We write $A\in v$ for
+$\agda{holdsIn}\,v\,A=\mathrm{true}$.  Because the connectives are read by
+their truth tables, a valuation respects them by construction.
+
+\paragraph{States} (\texttt{5-States/State}).
+Let \agda{boxes} be the formulas $A$ with $\Always A$ an atom of $P$,
+\agda{nexts} those with $\Next A$ an atom, and \agda{untils} the pairs
+$(A,B)$ with $A\Until B$ an atom.  A valuation is a \emph{state}
+(\agda{isState}) if it makes every \emph{state instance} true
+(\agda{stateInstances}):
+\[
+  \Always A\to A \ \ (A\in\agda{boxes}),\qquad
+  B\to A\Until B,\quad A\Until B\to A\vee B \ \ ((A,B)\in\agda{untils}).
+\]
+These are the parts of $\Always A\leftrightarrow A\wedge\Next\Always A$ and of
+(UExp) that speak of one instant only, and they are the only conditions a row
+of bits can fail, since the skeleton reads $\Always A$, $A\Until B$ and their
+arguments as unrelated atoms.  Each is derivable (\agda{instanceDerivable}),
+and so is their conjunction $\Sigma$ (\agda{stateCondition},
+\agda{stateConditionDerivable}).  The tautologies below take $\Sigma$ as their
+one premise, so each use of them costs a single modus ponens for all the
+instances.  \agda{States} is the set of states, and \agda{allStates} the list
+of them.
+
+\paragraph{Eventualities} (\texttt{5-States/Eventuality}).
+An \emph{eventuality} is a promise about the future: $\neg\Always A$, that is
+$\Event\neg A$, promises that $A$ fails now or later, and $A\Until B$ promises
+$B$.  There is one per $A$ in \agda{boxes} (\agda{ev□}\,$A$) and one per
+$(A,B)$ in \agda{untils} (\agda{evU}\,$A$\,$B$).  A state sees only the
+present, so it records whether the promise is open and whether it is kept
+there:
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+eventuality & \emph{pending} at $v$ (\agda{pending}) when
+            & \emph{fulfilled} at $v$ (\agda{fulfilled}) when \\
+\midrule
+$\neg\Always A$ & $\Always A\notin v$ & $A\notin v$ \\
+$A \Until B$    & $A\Until B\in v$    & $B\in v$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+The transitions below pass an open promise on but never force it to be kept,
+so a cycle of states can put it off for ever with every step legal.  That is
+the one way a path of states can fail to be a model, and fairness
+(Section~\ref{sec:evpred}) is the check for it.
+
+\paragraph{Characteristic formulas.}
+For a valuation $v$ and a formula $A$ let $A^v$ (\agda{litOf}) be $A$ if
+$A\in v$ and $\neg A$ otherwise.  Then
+\[
+  \chi_v := \textstyle\bigwedge_{X\in\agda{atoms}\,P} X^v \quad(\agda{chi}),
+  \qquad
+  \beta_U := \textstyle\bigvee_{v\in U}\chi_v \quad(\agda{beta}),
+\]
+with $\beta_{[\,]}=\bot$.  $\chi_v$ says ``the current instant is $v$'', and
+$\beta_U$ ``the current instant is one of $U$''.  $\chi_v$ has one literal per
+atom, yet it implies the literal of every subformula:
+\begin{lemma}[\at{chiProj}{5-States/StepLemma}]
+For $A\in\Sub(P)$, $\proves\chi_v\to A^v$.
+\end{lemma}
+\begin{proof}
+One (PC) node: under any reading that makes $\chi_v$ true, the atoms are read
+as $v$ reads them, hence so is every subformula (\agda{chiReads},
+\agda{tautProj} in \texttt{5-States/Taut}).
+\end{proof}
+
+\paragraph{Transitions} (\texttt{5-States/Step}).
+A step from $v$ demands literals of the successor (\agda{demands}), each
+read off a bit of $v$: $B$ or $\neg B$ according to the bit of $\Next B$ at
+$v$, for $B$ in \agda{nexts} (\agda{nextDemand});
+$\Always A$ or $\neg\Always A$ according to its bit at $v$, for $A$ in
+\agda{boxes}, unless both $\Always A$ and $A$ fail at $v$ (\agda{boxDemand});
+and $A\Until B$ or its negation according to its bit at $v$, for $(A,B)$ in
+\agda{untils}, where $A\Until B$ holds and $B$ fails, or $A\Until B$ fails and
+$A$ holds, at $v$ (\agda{untilDemand}).  $\agda{step}\,v\,w$ holds when $w$
+makes every demand true.  Read back (\agda{nextKept}, \agda{boxKept},
+\agda{untilKept}), this is
+\begin{itemize}
+\item[(T1)] for $B$ in \agda{nexts}: $\Next B\in v$ iff $B\in w$;
+\item[(T2)] for $A$ in \agda{boxes}: $\Always A\in v$ implies $\Always A\in w$;
+\item[(T3)] for $A$ in \agda{boxes}: $\Always A\notin v$ and $A\in v$ imply
+  $\Always A\notin w$;
+\item[(T4)] for $(A,B)$ in \agda{untils}: $A\Until B\in v$ and $B\notin v$
+  imply $A\Until B\in w$;
+\item[(T5)] for $(A,B)$ in \agda{untils}: $A\Until B\notin v$ and $A\in v$
+  imply $A\Until B\notin w$.
+\end{itemize}
+(T2), (T3) and the state instances together are
+$\Always A\leftrightarrow A\wedge\Next\Always A$ with $\Next\Always A$ read as
+``$\Always A$ at the successor'', and (T4), (T5) and the state instances are
+(UExp) read the same way.  (T3) and (T4) are \emph{persistence}
+(\agda{persist}): a pending eventuality stays pending until it is fulfilled.
+Along a walk this iterates (\agda{trailPersist}): either the eventuality is
+fulfilled at a state on the way, or it is still pending at the end.
+
+\begin{remark}[No closure of the subformulas]
+One might expect to work over a Fischer--Ladner closure, $\Sub(P)$ enlarged so
+that $\Always A$ brings $\Next\Always A$ with it, so that the unfolding
+becomes a condition on a single state.  It is simpler to put the unfolding
+into the transition relation, as the automata-theoretic presentation does:
+the formulas $\Next\Always A$ and $\Next(A\Until B)$ never enter the state
+space, which is smaller, and persistence holds by definition.  The price is
+that (T3)--(T5) have to be derived when the transitions meet the proof system,
+in the step lemma (Section~\ref{sec:refute}); that is what (D6) and (UExp) are
+for.
+\end{remark}
+
+\texttt{5-States/StateGraph} instantiates the graph layer of
+Section~\ref{sec:graph} at $G=\agda{step}$, so the successors of $v$ inside a
+list $U$ are $\outs_U(v)$ (\agda{outs}\,$U$\,$v$), and $v$ is a \agda{Sink} in
+$U$ when there are none.
+
+\paragraph{The explored states} (\texttt{5-States/Closure}).
+The search runs on the list $\Ust$ (\agda{Ust}) of the states reachable by
+steps from a state containing $P$, computed by the growing search of
+Section~\ref{sec:graph} seeded with \agda{withP}.  Four properties are all
+that is used of it:
+\begin{itemize}
+\item \agda{ustInStates}: every member of $\Ust$ is a state;
+\item \agda{ustSeed}: every state containing $P$ is in $\Ust$;
+\item \agda{ustClosed}: every successor of a member of $\Ust$ is in $\Ust$;
+\item \agda{ustSeedTo}: every member of $\Ust$ is reached inside $\Ust$ from a
+  member containing $P$.
+\end{itemize}
+\agda{ustClosed} lets a refutation use \emph{all} successors of a state in
+$\Ust$, \agda{ustSeed} disposes of the states outside $\Ust$ without any
+search, since they do not contain $P$, and \agda{ustSeedTo} makes a fair cycle
+anywhere in $\Ust$ the right thing to look for: without it the search could
+exhibit a cycle that is a countermodel to nothing.
+
+\paragraph{Termination} (\texttt{1-Lib/Exhaustible}).
+Every search recurses on an \emph{inductive} proof that a pool of candidates
+is finite, after Coquand and Siles~\cite{coquandsiles}:
+\agda{Exhaustible}\,\agda{Apart}\,\agda{Pool} says that picking an element of
+the pool and passing to what is apart from it can only go on finitely often.
+At nodes the apartness is ``differs from'', and this is \agda{Finiteᵛ}.  A
+search carries the invariant that what it may still pick lies in the pool, and
+gives up one element per round.  This is what lets a search terminate even
+though its accumulator grows rather than shrinks: there is no fuel and no
+claim that some number of rounds suffices.  Every pool comes from
+\agda{listFinite}: each search runs over a list in hand (for $\Ust$,
+\agda{allStates}), and a list is a union of one-point pools
+(\agda{exhaustibleUnion}).
+
+\section{A theorem about finite graphs}\label{sec:graph}
+
+This section mentions no formula.  The modules \texttt{1-Lib/Graph} and
+\texttt{1-Lib/FairGraph} are parameterised by a node type with decidable
+equality and an edge test $G$.  A \emph{subgraph} is a list $W$ of nodes, with
+the edges of $G$ between them.  A \emph{fairness family} is a list
+$f_1,\dots,f_k$ of decidable sets of nodes.
+
+\paragraph{Trails and reachability.}
+A trail $\agda{Trail}\,u\,\mathit{zs}\,w$ is a $G$-path from $u$ through the
+nodes $\mathit{zs}$, indexed by its endpoint $w$; that it stays inside $W$ is
+the separate fact $\mathit{zs}\subseteq W$, and the two together are
+\agda{Reaches}\,$W\,u\,w$.  Indexing a trail by its endpoint, rather than
+computing the endpoint, keeps every concatenation free of equational
+bookkeeping.  The named module \agda{ClosureOf} is a growing search,
+\agda{closure}, with its facts: starting from nothing, each round adds every
+node of $W$ that is a seed or a successor of one already found, and it stops
+when a round adds nothing.  The stopping condition, not a bound, gives
+completeness: the result then contains the seeds and is closed under
+successors in $W$, so by induction along a trail it contains everything
+reachable.  Every member comes with a trail from a seed (\agda{closureSeeded}).
+With a single seed $v$ it computes the list \agda{reachable}\,$W\,v$
+(\agda{reachTrail}).
+
+\paragraph{Components without component objects.}
+A node $r$ is \emph{terminal} in $W$ (\agda{IsTerminal}) when everything it
+reaches reaches it back.  Its component is then exactly what it reaches,
+\[
+  \scc_W(r) = \agda{reachable}\,W\,r \qquad(r\text{ terminal}),
+\]
+and the components of other nodes are never computed.  A terminal component
+is the record \agda{TerminalIn}\,$W$: a representative $r\in W$, the proof
+that it is terminal, and the component, stored with the equation
+\agda{componentIs} that it is \agda{reachable}\,$W\,r$, so that its search
+runs once however often a certificate mentions it.  Its properties are
+derived from $r$: it contains $r$, every member is reached from $r$ and
+reaches $r$ (\agda{repReaches}, \agda{reachesRep}), it is closed under
+successors in $W$ (\agda{componentClosed}), and if $r$ is a sink it is
+$\{r\}$ (\agda{sinkAlone}).
+
+\begin{lemma}[\agda{findTerminal}]
+A non-empty $W$ has a terminal component.
+\end{lemma}
+\begin{proof}
+Start at any $r$ (\agda{descend}).  If $r$ is not terminal, some $w$ that $r$
+reaches does not reach $r$; move to $w$.  Everything $w$ reaches, $r$ reaches,
+and $r$ is not among it (\agda{reachesLess}), so each move gives up $r$ from
+the pool of candidates, and the search ends.  That the components visited are
+distinct, which classically is the acyclicity of the condensation, is thereby
+not a lemma but the termination of this search.
+\end{proof}
+
+\paragraph{The two answers.}
+A \agda{Loop}\,$W\,r$ is a non-empty trail from $r$ back to $r$ inside $W$;
+its \agda{cycle} is the list of nodes it visits after $r$, ending with $r$.  A
+\agda{Circuit}\,$\mathit{fs}\,W\,r$ is a loop with, for every $f$ in
+$\mathit{fs}$, a node on the cycle in $f$.  \agda{FairIn}\,$\mathit{fs}\,W$ is
+a circuit at some $r$.  The negative answer is a record of a removal order:
+\begin{verbatim}
+data Reason (fs : List (Subset Node)) {ws : Subgraph} (t : TerminalIn ws) where
+  sink   : Sink ws (TerminalIn.r t) -> Reason fs t
+  unfair : (f : Subset Node) -> f ∈ fs -> None f (component t) -> Reason fs t
+
+data Cert (fs : List (Subset Node)) : Subgraph -> Set where
+  cNil    : Cert fs []
+  cRemove : (t : TerminalIn ws) -> Reason fs t
+         -> Cert fs (ws ∖ component t) -> Cert fs ws
+\end{verbatim}
+A certificate is indexed by what is \emph{left}.  Each step removes a
+terminal component of what is left, either because its representative is a
+sink (R1), or because the component misses one of the fairness sets entirely
+(R2).  Removing a successor-closed union of components splits no other
+component, so the components stay those of the original graph; only
+terminality is relative to what is left.
+
+\paragraph{One step} (\agda{decideTerminal}).
+Given a terminal component with representative $r$:
+\begin{itemize}
+\item if $r$ has no successor in $W$, the reason is \agda{sink};
+\item otherwise the component carries a loop (\agda{loopAt}: the successor is
+  reached, so terminality gives a trail back; no cycle detection is needed),
+  and either every $f$ has a member in the component, and \agda{makeCircuit}
+  builds a circuit by appending to the loop, for each $f$ the cycle does not
+  yet meet, a leg out from $r$ to a witness and back (\agda{circuitCons}), or
+  some $f$ has none, and the reason is \agda{unfair}.
+\end{itemize}
+Because each leg follows the non-empty loop, its witness is a node the
+circuit visits even when the witness is $r$ itself and the leg is empty.
+
+\begin{theorem}[\at{fairOrCert}{1-Lib/FairGraph}]\label{thm:fairOrCert}
+For every $W$: $\agda{FairIn}\,\mathit{fs}\,W\ \uplus\ \Cert\,\mathit{fs}\,W$.
+\end{theorem}
+\begin{proof}
+If $W$ is empty, \agda{cNil}.  Otherwise take a terminal component by
+\agda{findTerminal} and decide it.  If it is fair, stop.  If not, recurse on
+$W\setminus\scc_W(r)$, whose pool has lost $r$.  A fair circuit found there is
+one in $W$ (\agda{fairInMono}); a certificate there extends by
+\agda{cRemove}.
+\end{proof}
+
+\begin{example}
+Take the graph $p\to q$, $q\to s$, $s\to q$.  With the fairness sets $\{q\}$
+and $\{s\}$ the search finds the circuit $q\to s\to q$.  With the single set
+$\{p\}$ it returns a certificate whose removal order is (R2), (R1),
+\agda{cNil}: the component $\{q,s\}$, which is terminal and misses $\{p\}$,
+goes first, and only then is $p$ a sink.  This is the backwards induction in
+miniature: $p$ is removed \emph{because} its successors already were.
+(\texttt{9-Tests/GraphExamples} checks this and similar examples at
+$\mathrm{Node}=\mathbb{N}$.)
+\end{example}
+
+\paragraph{What a certificate is for.}
+Read as data, $\Cert$ is an order of removal.  Read as a proof, it is an
+induction principle: a fold along that order.
+
+\begin{lemma}[\agda{certFold}]\label{lem:certFold}
+Let $S$ be a property of subgraphs, and suppose
+\begin{itemize}
+\item[(sink)] for every $W$, every $x\in W$ with no successor in $W$ and every
+  $C$ all of whose members are $x$: $S(W)$ gives $S(W\setminus C)$;
+\item[(block)] for every $W$, every $C\subseteq W$ closed under successors
+  inside $W$ and every $f\in\mathit{fs}$ with no member in $C$: $S(W)$ gives
+  $S(W\setminus C)$.
+\end{itemize}
+Then from $\Cert\,\mathit{fs}\,W$ and $S(W)$ follows $S([\,])$.
+\end{lemma}
+\begin{proof}
+Induction on the certificate.  At \agda{cNil} there is nothing to do.  At
+\agda{cRemove}\,$t$ the removed component is $\scc_W(r)$; a sink's component
+is $r$ alone (\agda{sinkAlone}), and an unfair one lies in $W$
+(\agda{componentIn}) and is closed there (\agda{componentClosed}).  The
+matching hypothesis gives $S(W\setminus\scc_W(r))$, the start for the rest of
+the certificate.
+\end{proof}
+
+The two hypotheses ask only for what the refutations of
+Section~\ref{sec:refute} use, a sink and a closed set missing a fairness set;
+they mention no component.
+
+\begin{remark}[Exclusivity]
+A certificate for $W$ also forbids a fair circuit inside $W$, by a finite
+argument: a cycle that meets a removed successor-closed block lies inside it,
+so it cannot pass through a sink and cannot meet a set the block misses; by
+induction on the certificate the cycle survives every removal, which
+\agda{cNil} forbids.  This is the finitary replacement for ``an infinite path
+eventually stays in one component''.  The development does not need it: for
+the instance that matters, a derivation and a countermodel exclude each other
+by soundness (\agda{cmUnderivable}, Section~\ref{sec:sem}).
+\end{remark}
+
+\section{Where the temporal content enters}\label{sec:evpred}
+
+The graph layer is applied to $W=\Ust$, $G=\agda{step}$, and one fairness set
+for each eventuality, listed in \agda{eventualities}:
+\[
+  \agda{evPred}\,(\agda{ev□}\,A) := \{\, z : \Always A\in z\ \text{or}\ A\notin z \,\},
+  \quad
+  \agda{evPred}\,(\agda{evU}\,A\,B) := \{\, z : A\Until B\notin z\ \text{or}\ B\in z \,\},
+\]
+and $\agda{evPreds}$ the list of them.  A state is in $\agda{evPred}\,e$ when
+the eventuality $e$ is not pending there or is fulfilled there.  The same
+definition is read two ways:
+\begin{itemize}
+\item \emph{membership} at a state where the eventuality is pending means it
+  is fulfilled there (\agda{evWitness}).  The lasso branch uses this.
+\item \emph{non-membership} throughout a block $C$ means that at every $z\in C$
+  the eventuality is pending \emph{and} not fulfilled: $\Always A\notin z$ and
+  $A\in z$, resp.\ $A\Until B\in z$ and $B\notin z$.  These are exactly the two
+  hypotheses the refutation of a block needs (\agda{evMiss}).
+\end{itemize}
+The informal SCC argument quantifies over the eventualities ``relevant'' in a
+component, which is well defined only because a pending eventuality is
+pending throughout a component.  Putting relevance inside the set means that
+lemma is never needed: a component where the eventuality is not pending meets
+the set for free.
+
+The search itself is one line, in \texttt{7-SCC/SccExtract}:
+\[
+  \agda{sccGraph} := \agda{fairOrCert}\;\agda{evPreds}\;\Ust\;:\;
+  \agda{FairIn}\,\agda{evPreds}\,\Ust\ \uplus\ \Cert\,\agda{evPreds}\,\Ust .
+\]
+It runs on the whole of $\Ust$, not on what a single state reaches, because
+the derivation has to account for every state.
+
+\section{The refutation branch: a certificate gives $\proves Q$}\label{sec:refute}
+
+\paragraph{The idea.}
+A model of $P$ would trace an infinite path through $\Ust$.  Read
+semantically, the certificate says that no state of $\Ust$ can occur on such
+a path, component by component in the order of removal: at a sink the path has
+nowhere to go, since its successors are already ruled out; in an unfair block
+$C$ the path can never leave, since the only exits lead to states already
+ruled out, so it stays in $C$ for ever, where some eventuality is pending and
+never fulfilled, contradicting its promise.  The derivation is this argument
+written out in the proof system.  ``Never leaves $C$'' becomes an invariant
+proved by (Ind), and ``contradicting its promise'' becomes $\neg\Always X$
+against $\Always X$.
+
+\subsection*{The step lemma}
+
+The one fact linking the graph to the proof system says that from $v$ the
+next instant is one of $v$'s successors, $\proves\chi_v\to\Next\beta_{\outs(v)}$.
+It is derived aimed at the formula a removal needs:
+
+\begin{lemma}[\at{stepLemma}{5-States/StepLemma}]\label{lem:step}
+For every valuation $v$ and every formula $T$ such that
+$\beta_{\outs_{\agda{allStates}}(v)}\to T$ is a tautology,
+$\ \proves\chi_v\to\Next T$.
+\end{lemma}
+\begin{proof}
+The successors are not enumerated.  Let $X_1,\dots,X_n$ be the literals a
+step from $v$ demands.  Then $\Sigma\to X_1\to\cdots\to X_n\to T$ is a
+tautology (\agda{tautStep}): a reading satisfying the premises is a state
+(\agda{skelRow}) and a successor of $v$ (\agda{stepSkel}), and its $\chi$ is a
+true disjunct of $\beta_{\outs(v)}$, which implies $T$.  Modus ponens with
+\agda{stateConditionDerivable} discharges $\Sigma$, and (D1) puts the rest
+under $\Next$.  Each $X_i$ holds next by a \emph{fact}, a theorem whose
+premises are literals that $\chi_v$ makes true (\agda{nextFact},
+\agda{boxFact}, \agda{untilFact}):
+\begin{itemize}
+\item (T1) at $B$: the literal of $\Next B$ gives $\Next$ of the literal of
+  $B$, by (Lin) when negative;
+\item (T2) at $A$: $\Always A\to\Next\Always A$ (Exp);
+\item (T3) at $A$: $\neg\Always A\to A\to\Next\neg\Always A$
+  (\agda{¬□Persist});
+\item (T4) at $(A,B)$: $A\Until B\to\neg B\to\Next(A\Until B)$
+  (\agda{uPersist});
+\item (T5) at $(A,B)$: $\neg(A\Until B)\to A\to\Next\neg(A\Until B)$
+  (\agda{¬uPersist}).
+\end{itemize}
+The facts, one (K$\Next$) instance per demand (\agda{kSteps}), and the chain
+under $\Next$ then give $\chi_v\to\Next T$ as one more (PC) node
+(\agda{tautFacts}): under $\chi_v$ the facts give each $\Next X_i$, and the
+(K$\Next$) instances peel them off the chain.
+\end{proof}
+
+The step lemma is the only place where the transition relation meets the
+proof system.  (T3) is in the transition relation because (D6) derives it,
+and (T4), (T5) because (UExp) does.  A fact is the same theorem for every
+state with the same bits, so a printed proof states it once.
+
+\subsection*{The invariant}
+
+As the certificate is followed, let $\mathit{done}$ list the states of $\Ust$
+removed so far.  The proof carries the record \agda{Removed}\,$W$:
+\begin{gather*}
+  W\subseteq\Ust,\qquad
+  \mathit{done} \text{ holds every state of } \Ust \text{ outside } W,\\
+  \proves\Always\neg\beta_{\mathit{done}}
+  \quad\text{(``no removed state ever occurs'')}.
+\end{gather*}
+The hypothesis $H:=\Always\neg\beta_{\mathit{done}}$ is boxed because each
+removal uses it in two ways: at the next instant, where a successor in
+$\mathit{done}$ is excluded, $H\to\Next\neg\beta_{\mathit{done}}$; and under
+(Ind), since $H\to\Always H$ (\agda{□Twice}).  The fold of
+Lemma~\ref{lem:certFold} starts from \agda{Fresh}\,$\Ust$, nothing removed, and
+carries $\agda{Known}\,W=\agda{Removed}\,W\uplus\agda{Fresh}\,W$.
+
+A removal of $C$ refutes $C$ \emph{under the hypothesis} $H$, without using
+its derivation, and then joins $C$ to $\mathit{done}$.  Two propositional
+facts about $\beta$ do the bookkeeping (\at{tautSucc}{5-States/Taut},
+\agda{tautJoin}): if every member of $Y$ is in $X$ or in $Z$
+(\agda{Covers}), then $\beta_Y\to\neg\beta_X\to\beta_Z$ and
+$\neg\beta_X\to\neg\beta_Z\to\neg\beta_Y$ are tautologies.
+
+\begin{lemma}[\at{removeBy}{7-SCC/SccExtract}]
+If $\proves H\to\neg\beta_Z$ for a list $Z$ holding the states of $C$ in
+$\Ust$, then \agda{Removed}\,$(W\setminus C)$, with
+$\mathit{done}':=Z\mathbin{+\!\!+}\mathit{done}$.
+\end{lemma}
+\begin{proof}
+$H\to\neg\beta_{\mathit{done}}$ by (Exp), so $H\to\neg\beta_{\mathit{done}'}$
+by \agda{tautJoin}.  Modus ponens with the derivation of $H$ gives
+$\proves\neg\beta_{\mathit{done}'}$, and generalisation boxes it.
+\end{proof}
+
+The derivation of $H$ is used once, here, so the derivation grows linearly
+with the certificate: each removal adds one refutation of its component, and
+no refutation is copied into a later one.  (Refuting each component outright
+from the refutations of the states removed before it would copy those
+refutations, since a derivation is a tree, and the copies would multiply along
+the removal order.)
+
+From the step lemma and the hypothesis, the next instant lies among the
+successors outside $\mathit{done}$: a state $w$ whose successors lie in
+$\mathit{done}$ or in $Z$ steps into $Z$.  The step lemma at the target
+$\neg\beta_{\mathit{done}}\to\beta_Z$, which \agda{tautSucc} shows
+$\beta_{\outs(w)}$ implies, gives
+$\proves\chi_w\to\Next(\neg\beta_{\mathit{done}}\to\beta_Z)$
+(\agda{stepInto}), and (K$\Next$) with $H$ gives
+$\proves H\to\chi_w\to\Next\beta_Z$ (\agda{stepUnder}).  Every successor of a
+state of $W$ is in $\Ust$ (\agda{ustClosed}), so it is in $W$ or in
+$\mathit{done}$.
+
+\subsection*{The two cases}
+
+\begin{lemma}[(R1), sink: \agda{sinkStep}]
+If $x\in W$ has no successor in $W$, then $\proves H\to\neg\chi_x$.
+\end{lemma}
+\begin{proof}
+Every successor of $x$ is in $\mathit{done}$, so $x$ steps into $Z=[\,]$:
+$H\to\chi_x\to\Next\bot$.  And $\proves\neg\Next\bot$ by (D1) and (Lin)
+(\agda{¬○⊥}).  With $Z=[x]$, \agda{removeBy} removes the sink.
+\end{proof}
+
+\begin{lemma}[(R2), block: \agda{blockRef}]\label{lem:block}
+Let $C\subseteq W$ be closed under successors inside $W$, let $X$ be a
+formula, and suppose that $\proves\chi_z\to X$ and
+$\proves\chi_z\to\neg\Always X$ for every $z\in C$.  Then
+$\proves H\to\neg\beta_C$.
+\end{lemma}
+\begin{proof}
+Take the invariant $B:=\beta_C$.
+\begin{itemize}
+\item[(i)] $\proves B\to X$, by (L5) (\agda{betaElimPC}).
+\item[(ii)] $\proves H\to B\to\Next B$: each $z\in C$ steps into $C$, since a
+  successor inside $W$ is in $C$ by closure and one outside $W$ is in
+  $\mathit{done}$; then (L5) over $C$.
+\item[(iii)] $\proves H\to B\to\Always B$, by (Ind) with $H$ standing under
+  its $\Always$ (\agda{indUnder}); and (D3) with (i) gives
+  $\Always B\to\Always X$.
+\end{itemize}
+And $\proves B\to\neg\Always X$ by (L5), so $\proves H\to\neg B$
+(\agda{contradictUnder}).
+\end{proof}
+
+One use of (Ind) refutes the whole block.  \agda{blockStep} adapts the lemma
+to \agda{certFold}'s (block) hypothesis.  The missed fairness set is some
+$\agda{evPred}\,e$ (\agda{∈-evPreds⁻}); missing it gives, at each $z$, that
+the eventuality is pending and not fulfilled (\agda{evMiss}), and
+\agda{chiLit} turns both bits into implications from $\chi_z$ (the record
+\agda{Missed}):
+\begin{itemize}
+\item for $\neg\Always A$ take $X:=A$: $\chi_z$ gives $A$ and $\neg\Always A$;
+\item for $A\Until B$ take $X:=\neg B$: $\chi_z$ gives $\neg B$, and gives
+  $A\Until B$, hence $\neg\Always\neg B$ by (UEv).
+\end{itemize}
+Both kinds of eventuality are refuted by the same argument and differ only in
+$X$.  (UEv) is where Until's promise is cashed in, as $\neg\Always A$ is for
+$\Always$: without it, staying in $C$ for ever with $A$ true and $B$ false
+would be consistent.
+
+\subsection*{Removals that need no hypothesis}
+
+Often a component's states step only among themselves in the whole state
+graph, not just in what is left (\agda{selfContained}).  Then the step lemma
+alone gives $\chi_z\to\Next\beta_C$ for $z\in C$ (for a sink,
+$\chi_x\to\Next\bot$), and the arguments above go through with no
+hypothesis: $\proves\neg\beta_C$ outright (\agda{sinkOutright},
+\agda{blockOutright}).  It is joined to the invariant by \agda{tautJoin}, with
+one use of the carried derivation (\agda{removeOutright}).  This saves the
+lines that carry $H$ under $\Next$ and under (Ind).  The first removal is
+always of this kind, since nothing has been removed yet and its successors all
+lie in $W=\Ust$ (\agda{firstSink}, \agda{firstBlock}); its refutation,
+generalised, is the first $\proves\Always\neg\beta_{\mathit{done}}$.
+
+\subsection*{Closing}
+
+\begin{lemma}[\at{closePC}{5-States/CompletePC}]
+If a list $U$ holds every state of $\Ust$ and $\proves\neg\beta_U$, then
+$\proves C$ for every $C$ such that $\neg P\to C$ is a tautology; in
+particular $\proves\neg P$.
+\end{lemma}
+\begin{proof}
+The formula $\Sigma\to\neg\beta_U\to C$ is a tautology (\agda{tautClose}):
+a reading $\rho$ satisfying $\Sigma$ is a state (\agda{skelRow}); if it made
+$P$ true, that state would contain $P$, so lie in $\Ust$ (\agda{ustSeed}), so
+in $U$, whose $\beta$ it makes true; so it makes $\neg P$ true, hence $C$.
+$\Sigma$ is discharged by \agda{stateConditionDerivable}, and $\neg\beta_U$ by
+its refutation.
+\end{proof}
+
+This is state completeness relativised to $\Ust$: no state outside $\Ust$
+appears in the derivation.  \agda{certRefutesP} folds the certificate from
+$W=\Ust$ to $W=[\,]$, where $\mathit{done}$ holds all of $\Ust$, reads
+$\neg\beta_{\mathit{done}}$ off its box (Exp) and applies \agda{closePC} (an
+empty $\Ust$, never \agda{Removed}, closes with $\neg\bot$).  At $P=\neg Q$,
+\agda{provableSCC} takes $C:=Q$, since $\neg\neg Q\to Q$ is a tautology
+(\agda{dneTaut}), so double negation costs no line; it then merges every (PC)
+node without premises into the one that uses it (\agda{mergePC}).  This branch
+never mentions a lasso.
+
+\begin{example}[$Q=\Next\top$]
+$P=\neg\Next\top$ has the one atom $\Next\top$.  The state with $\Next\top$
+false demands $\neg\top$ next, which no state meets: it is a sink, removed by
+(R1) outright, $\chi\to\Next\bot$.  $\Ust$ is done, so $\proves\neg P$.
+\end{example}
+
+\begin{example}[$Q=\Always p\to\Next\Always p$]
+In $P=\neg Q$ the formula $\Next\Always p$ is an atom.  A state containing $P$
+has $\Always p$ and not $\Next\Always p$, so (T1) demands $\neg\Always p$ next
+while (T2) demands $\Always p$: it has no successor at all, and (R1) refutes
+it.  The textbook~\cite{benari} uses this formula to illustrate the loop
+invariant; with the unfolding in the transition relation the contradiction is
+local, and no invariant is needed.
+\end{example}
+
+\begin{example}[$Q=p\Until q\to\Event q$]
+$P=p\Until q\wedge\Always\neg q$, with atoms $p$, $q$, $p\Until q$,
+$\Always\neg q$.  A state containing $P$ has $\Always\neg q$, so $\neg q$, and
+$p\Until q$ with $\neg q$, so $p$: it is
+$v=\{p,\ \neg q,\ p\Until q,\ \Always\neg q\}$.  Its successors keep
+$\Always\neg q$ and $p\Until q$ (since $q$ fails), so they are $v$ again, and
+$\Ust=\{v\}$, one component with a self-loop.  The eventuality $p\Until q$ is
+pending and unfulfilled at $v$, so (R2) applies with $X=\neg q$:
+$\chi_v\to\Next\chi_v$, so by (Ind) $\chi_v\to\Always\chi_v\to\Always\neg q$;
+and $\chi_v\to p\Until q\to\neg\Always\neg q$ by (UEv).  So
+$\proves\neg\chi_v$, that is $\proves\neg\beta_{\Ust}$, and $\proves\neg P$.
+\end{example}
+
+\section{The countermodel branch: a fair circuit gives a lasso}\label{sec:lasso}
+
+\paragraph{From a fair circuit to a lasso.}
+The search returns a circuit at some $r\in\Ust$, which may lie anywhere in
+$\Ust$.  A countermodel must start at a state containing $\neg Q$.
+\begin{lemma}[\at{ustSeedTo}{5-States/Closure}]
+Every $w\in\Ust$ is reached inside $\Ust$ from a state of $\Ust$ containing $P$.
+\end{lemma}
+\begin{proof}
+$\Ust$ is a growing search seeded by \agda{withP}, and every state it adds is
+a seed or a successor of one already found (\agda{closureSeeded}, read off for
+$\Ust$ as \agda{ustSeeded}); the trail is moved into $\Ust$ by
+\agda{reachesInto} using \agda{ustClosed}.
+\end{proof}
+A stem from that seed $s$ to $r$ and the circuit at $r$ form a
+\agda{FairLoop}, and that is all a lasso is:
+\[
+  \agda{Lasso}\,v_0 \;:=\; \agda{FairLoop}\;\agda{evPreds}\;\Ust\;v_0
+\]
+(\texttt{6-Countermodel/Lasso}): a node $r$, a stem $\agda{Reaches}\,\Ust\,v_0\,r$,
+and a fair circuit at $r$.  \agda{fairCountermodel} builds it, and
+\agda{buildCountermodel} checks that $Q$ evaluates to false at its start.
+
+\paragraph{The lasso as positions.}
+The lasso is read as in \agda{Statement}: from $v_0$, the list
+\agda{lassoStem} is the stem (so it ends at $r$), and the position it then
+loops back to, \agda{lassoLoop}, is the cycle split at its head.  A position
+$(s,\mathit{rest})$ is \emph{valid} (\agda{ValidPos}\,$r$) when
+$\mathit{rest}$ is a walk from $s$ to $r$ and $s::\mathit{rest}$ lies in
+$\Ust$.  The start is valid (\agda{startValid}), the loop position is valid
+(\agda{loopValid}), and the successor of a valid position is valid and is a
+\agda{step} away (\agda{posStep}); so every position of every orbit is valid
+(\agda{orbitValid}).  The step comes from consuming the trail constructor,
+without arithmetic.
+
+\paragraph{Fairness is needed only at $r$.}
+\begin{lemma}[\agda{circuitFair}]
+If an eventuality $e$ is pending at $r$, it is fulfilled at some state on the
+cycle.
+\end{lemma}
+\begin{proof}
+The circuit has a witness $z$ on its cycle in $\agda{evPred}\,e$.  Walk the
+cycle from $r$ to $z$: by \agda{trailPersist} either the eventuality is
+fulfilled on the way, or it is still pending at $z$, and then
+\agda{evWitness} fulfils it there.
+\end{proof}
+The witness lies somewhere on the cycle, not at its base point, which is why
+persistence is needed to a state \emph{visited} by a walk, not only to its
+endpoint.
+
+\begin{lemma}[Global fulfilment, \at{globalFulfil}{6-Countermodel/Hintikka}]
+At a valid position $\mathit{pos}$, an eventuality pending at its state is
+fulfilled at the state of some position in $\agda{orbit}\,\mathit{pos}$.
+\end{lemma}
+\begin{proof}
+$\mathit{rest}$ is a walk to $r$; by \agda{trailPersist} either the
+eventuality is fulfilled on it, or it is still pending at $r$ and
+\agda{circuitFair} fulfils it on the cycle.  Both the stretch of
+$\mathit{pos}$ and the cycle lie in the orbit (\agda{orbit-split}).
+\end{proof}
+
+Every walk from a valid position passes through $r$, so stem and cycle need no
+separate cases, and no property ``every eventuality pending on the cycle is
+fulfilled on the cycle'' has to be built in advance.
+
+\begin{theorem}[Hintikka's lemma, \agda{hintikka}]
+For $A\in\Sub(P)$ and every valid position $\mathit{pos}$,
+$\ \agda{holdsIn}\,(\text{state of }\mathit{pos})\,A =
+\agda{evalAt}\,A\,\mathit{pos}$.
+\end{theorem}
+\begin{proof}
+By induction on $A$.  Variables: by definition.  The connectives: both sides
+use the same truth tables.  $\Next B$: (T1) at the step to the next position
+(\agda{posStep}).  $\Always B$: if $\Always B$ is in the state, (T2) carries
+it along every iterate (\agda{□Along}) and the state condition gives $B$ there
+(\agda{□True}), so $B$ holds on the whole orbit by \agda{orbit-all}; if not,
+the eventuality $\neg\Always B$ is pending, and \agda{globalFulfil} gives a
+position of the orbit where $B$ fails.  $B\Until C$: unfold
+(\agda{evalU-unfold}).  If $B\Until C$ is in the state, it is pending unless
+$C$ is, so \agda{globalFulfil} gives an iterate $t$ where $C$ holds; by
+induction on $t$, before it $C$ fails, the state instance $B\Until C\to
+B\vee C$ gives $B$, and (T4) passes $B\Until C$ on.  So ``$B$ holds along the
+way'' comes from the state instance, not from fairness.  If $B\Until C$ is not
+in the state, $C$ is not either (by the instance $C\to B\Until C$), and
+wherever $B$ holds (T5) passes the failure on; induction along the finite scan
+of the orbit makes it false.
+\end{proof}
+
+\agda{hintikkaStart} applies this at the start $(v_0,\agda{lassoStem})$.
+Since $v_0$ contains $\neg Q$ and $Q\in\Sub(\neg Q)$, $Q$ evaluates to false
+at stage $0$, which is the field \agda{evalFalse} of the countermodel.  No
+infinite sequence is constructed, no lasso is unwound, and no pigeonhole is
+needed: the search delivered the cycle.
+
+\section{The decision procedure}\label{sec:decide}
+
+\begin{theorem}[\at{decide}{8-Procedures/Decide}]
+For every formula $Q$ there is either a derivation of $Q$ or a lasso of states
+of $\neg Q$ at whose start $Q$ evaluates to false:
+\begin{verbatim}
+decide : ⊢ Q ⊎ Countermodel Q
+decide with sccGraph
+... | inl fair = inr (fairCountermodel fair)
+... | inr cert = inl (provableSCC cert)
+\end{verbatim}
+\end{theorem}
+\begin{proof}
+Theorem~\ref{thm:fairOrCert} on $\Ust$ with the fairness sets \agda{evPreds};
+Section~\ref{sec:refute} for a certificate, Section~\ref{sec:lasso} for a fair
+circuit.
+\end{proof}
+
+With Section~\ref{sec:sem} this gives \agda{statement}: \agda{decide} is a
+decision procedure for validity over lassos, a formula is derivable iff it is
+valid, and it has a lasso countermodel iff it is not.  The two branches are
+asymmetric by design: the certificate branch returns a derivation and never
+mentions a lasso, and the fair branch returns a lasso and mentions a
+derivation only to consume one.
+
+\section{Examples}\label{sec:examples}
+
+\paragraph{The procedure runs.}
+The development computes: \texttt{tools/show-proof} decides a formula and
+prints the result, a numbered Hilbert derivation or a lasso countermodel; the
+README and \texttt{docs/examples.md} show its output.
+
+\paragraph{A benchmark} (\texttt{9-Benchmarks/Examples}).
+Figure~11 of Schmitt and Goubault-Larrecq~\cite{sgl} lists forty-six modal and
+temporal statements, twenty-two of them marked valid.  \agda{decide} returns a
+derivation for exactly those twenty-two and a countermodel for the other
+twenty-four; each answer is checked by computation inside Agda.
+
+\paragraph{A worked example and a correction} (\texttt{9-Benchmarks/Lecture}).
+Course lecture notes~\cite{lec} analyse
+$\Event a\wedge\Event b\to\Event(a\wedge b)$ by hand: they list the locally
+consistent states with $\Event(a\wedge b)$ false, their edges, and a
+countermodel.  The graph agrees with $\Ust$ of the negation exactly, eight
+states with the same twenty-four edges, although the notes \emph{assume}
+$\Event(a\wedge b)$ false to cut the table down, while here it follows from
+the closure.  The countermodel there, $s_3\to s_5\to s_7\to s_7\to\cdots$
+looping at $s_7$, is however not fair: at $s_7$, $\Event b$ holds and $b$
+fails, so $s_7$ lies outside the fairness set for $\Event b$ and the loop
+promises $b$ for ever without delivering it.  (The path presumably intended
+alternates $s_5$ and $s_7$.)  \agda{decide} returns
+$s_7\to s_4\to s_0\to s_0\to\cdots$: $a$ at stage $0$, $b$ at stage $1$, and
+everything false from stage $2$ on, ending in a state where nothing is
+pending at all.
+
+\section{Design choices and related approaches}\label{sec:related}
+
+\paragraph{The elimination procedure.}
+The original development decided validity by eliminating states in rounds,
+removing at each round every state with no successor left (R1) and every
+state at which some eventuality is pending but fulfilled nowhere it can reach
+(R2), and read a derivation off the elimination by induction on the round.
+Case (R2) takes as invariant the disjunction $\beta$ of the states reachable
+from the removed one, and refutes one state per use of (Ind).  The SCC search
+replaces it.  Its certificate removes a whole terminal component at a time,
+so one invariant and one use of (Ind) refute every state of a block at once,
+and the hypotheses (sink) and (block) of \agda{certFold} are (R1) and (R2)
+with the formulas removed.  The countermodel branch of the elimination built
+a lasso by rounds of fulfilment and closed it by a pigeonhole on the round
+boundaries; here the fair circuit returned by the search is the lasso.
+
+\paragraph{Choices the formalisation made.}
+\begin{enumerate}
+\item \emph{Valuations are over atoms.}  A valuation over all subformulas
+  needs a condition that it respects the connectives, and a lemma that
+  valuations violating it are refutable.  Here a valuation has a bit per atom
+  and reads the rest by truth tables, so neither is needed, and $\chi_v$ has a
+  literal per atom (\agda{chiProj} recovers the others).
+\item \emph{(PC) is a rule.}  With (PC) every propositional step is one line:
+  the rules of \texttt{3-Rules/Prop}, each an instance of a scheme; (L5) for
+  $\beta$; \agda{chiProj}; the step lemma's successors, one node rather than
+  a refutation of each non-successor; and the closing, which takes in the
+  states outside $\Ust$ in one node rather than an induction over all
+  valuations.  This keeps derivations short.
+\item \emph{Removed components are refuted under a hypothesis}, and every
+  derivation is used once (Section~\ref{sec:refute}).
+\item \emph{$\Ust$ instead of all states.}  The search and the derivations run
+  on the states reachable from one containing $\neg Q$; the states outside are
+  handled inside one tautology, by \agda{ustSeed}.
+\item \emph{Exclusivity is semantic.}  That a derivation and a countermodel
+  cannot both exist follows from soundness, not from a graph lemma.
+\item \emph{Validity is over lassos.}  \agda{Statement} quantifies over
+  ultimately periodic models only.
+\item \emph{Until} is a second kind of eventuality, with (UExp) split into
+  state instances and the transitions (T4), (T5), and the fairness set
+  $A\Until B\notin z\vee B\in z$.  With (UEv) the block case needs only
+  $\neg B$ throughout the block, not $A$ as well.
+\end{enumerate}
+
+\appendix
+\section{Map from results to code}
+
+In dependency order, bottom up.  Paths are under \texttt{LTL/}.
+
+\medskip
+\noindent
+{\small
+\begin{tabular}{@{}p{0.26\textwidth}p{0.39\textwidth}p{0.29\textwidth}@{}}
+\toprule
+Result & Agda name & Module\\
+\midrule
+The specification & \agda{Statement}, \agda{⊢}, \agda{Valid} & \texttt{Statement}\\
+Inductive finiteness & \agda{Exhaustible}, \agda{Finiteᵛ} & \texttt{1-Lib/Exhaustible}, \texttt{1-Lib/DecEq}\\
+Growing search, reachability & \agda{closure}, \agda{reachable} & \texttt{1-Lib/Graph}\\
+Terminal component & \agda{TerminalIn}, \agda{findTerminal} & \texttt{1-Lib/FairGraph}\\
+Fair circuit / certificate & \agda{Circuit}, \agda{FairIn}, \agda{Cert} & \texttt{1-Lib/FairGraph}\\
+The graph theorem & \agda{fairOrCert} & \texttt{1-Lib/FairGraph}\\
+Certificate induction & \agda{certFold} & \texttt{1-Lib/FairGraph}\\
+Tautology test for (PC), schemes & \agda{isTaut}, \agda{instantiate} & \texttt{2-Syntax/Skel}\\
+(L5) as a tautology & \agda{taut⋁Elim}, \agda{kSteps} & \texttt{2-Syntax/SkelLemmas}\\
+Propositional rules, merging & \agda{⇒Trans}, \agda{refuteUnder}, \agda{mergePC} & \texttt{3-Rules/Prop}\\
+Derived rules (D1)--(D6), Until's & \agda{indRule}, \agda{expConv}, \agda{¬□Persist}, \agda{uPersist} & \texttt{3-Rules/Temporal}\\
+Orbits & \agda{orbit}, \agda{orbit-split}, \agda{orbit-all} & \texttt{4-Semantics/Orbit}\\
+Soundness on lassos & \agda{sound}, \agda{evalU-unfold} & \texttt{4-Semantics/OrbitEval}\\
+Valuations & \agda{Val}, \agda{holdsIn} & \texttt{5-States/Valuation}\\
+States, $\chi$, $\beta$ & \agda{stateInstances}, \agda{isState}, \agda{chi}, \agda{beta} & \texttt{5-States/State}\\
+Transitions (T1)--(T5) & \agda{step}, \agda{demands}, \agda{carry} & \texttt{5-States/Step}\\
+Eventualities, persistence, fairness sets & \agda{pending}, \agda{persist}, \agda{trailPersist}, \agda{evPred} & \texttt{5-States/Eventuality}\\
+Explored states & \agda{Ust}, \agda{ustSeed}, \agda{ustClosed}, \agda{ustSeedTo} & \texttt{5-States/Closure}\\
+Tautologies about $\chi$, $\beta$ & \agda{tautStep}, \agda{tautJoin}, \agda{tautClose} & \texttt{5-States/Taut}\\
+(L5), closing & \agda{betaElimPC}, \agda{closePC} & \texttt{5-States/CompletePC}\\
+Step lemma & \agda{stepLemma}, \agda{chiProj} & \texttt{5-States/StepLemma}\\
+Lassos & \agda{Lasso}, \agda{circuitFair} & \texttt{6-Countermodel/Lasso}\\
+Hintikka's lemma & \agda{globalFulfil}, \agda{hintikka} & \texttt{6-Countermodel/Hintikka}\\
+Refutation by certificate & \agda{sinkStep}, \agda{blockRef}, \agda{removeBy}, \agda{certRefutesP} & \texttt{7-SCC/SccExtract}\\
+The procedure & \agda{provableSCC}, \agda{decide} & \texttt{8-Procedures/Decide}\\
+Bridge to \agda{Statement} & \agda{⊢-valid}, \agda{toCountermodel} & \texttt{8-Procedures/Correct}\\
+The obligations & \agda{statement} & \texttt{Main}\\
+\bottomrule
+\end{tabular}}
+
+\begin{thebibliography}{9}
+\bibitem{benari} M.~Ben-Ari, \emph{Mathematical Logic for Computer Science},
+  3rd ed., Springer, 2012.  Chapters 13--14 (temporal logic).
+\bibitem{coquandsiles} T.~Coquand and V.~Siles, \emph{A decision procedure
+  for regular expression equivalence in type theory}, CPP 2011.
+\bibitem{sgl} P.~H.~Schmitt and J.~Goubault-Larrecq, \emph{Linear Temporal
+  Logic}, Figure~11 (p.~14).
+\bibitem{lec} \emph{A complete decision algorithm for linear temporal logic},
+  course lecture notes, appendix.
+\bibitem{original} T.~Coquand, \emph{Constructive LTL decision procedures in
+  Agda}, the original development and its notes.
+  \url{https://github.com/coquand/LTL}.
+\end{thebibliography}
+
+\end{document}

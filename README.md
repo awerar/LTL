@@ -1,43 +1,72 @@
 # Constructive LTL decision procedures in Agda
 
-This development constructs a decision procedure, `decide`, returning either
-a derivation of a temporal formula or a certified lasso countermodel. It
-searches the state graph for fair strongly connected components (m5). Its
-derivations use a checked propositional-consequence rule, which keeps the
-certificates short.
+A decision procedure for linear temporal logic, written and proved correct in
+Agda. Given a formula, `decide` returns either a Hilbert-style derivation of
+it or a finite lasso on which it is false, so every answer comes with a
+certificate that can be checked on its own.
 
-The current language has propositional variables, the constants `⊤` and `⊥`,
-negation `¬`, implication `⇒`, conjunction `∧`, disjunction `∨`, **next** `○`,
-**always** `□` and **until** `U`. Eventually `◇` and equivalence `⇔` are
-abbreviations.
+The logic has propositional variables, the constants `⊤` and `⊥`, negation
+`¬`, implication `⇒`, conjunction `∧`, disjunction `∨`, **next** `○`,
+**always** `□` and **until** `U`; eventually `◇` and equivalence `⇔` are
+abbreviations. The proof system is Ben-Ari's, with the two axioms of Until
+and one checked propositional rule (PC).
 
-## Start here
+## What is proved
 
-- [Master's thesis proposal](docs/ltl-master-thesis.pdf)
-  ([LaTeX source](docs/ltl-master-thesis.tex)): learn LTL, understand the existing
-  proof, extend it with Until, and study execution and readable certificates.
-- [Proof extraction from a failed LTL tableau](docs/m4.pdf)
-  ([LaTeX](docs/m4.tex)): the state-elimination argument.
-- [The SCC decision procedure](docs/m5.pdf)
-  ([LaTeX](docs/m5.tex)): the graph certificate argument and comparison.
-- [The shape of the proof](docs/proof-shape.pdf)
-  ([LaTeX](docs/proof-shape.tex)): how the Agda proof is put together, read
-  top down from the specification, and where it differs from the two notes
-  above.
-- [LTL/Statement.agda](LTL/Statement.agda): the specification, a small
-  hand-checked module stating the LTL semantics and what a decision procedure
-  must prove. [LTL/8-Procedures/Correct.agda](LTL/8-Procedures/Correct.agda) proves it for the
-  procedure, and [LTL/Main.agda](LTL/Main.agda) states the result: a few lines
-  whose type is the specification's record of obligations.
-- [LTL/8-Procedures/Decide.agda](LTL/8-Procedures/Decide.agda): the public
-  decision procedure, [LTL/8-Procedures/Answer.agda](LTL/8-Procedures/Answer.agda):
-  what it returns, and [LTL/8-Procedures/Inspect.agda](LTL/8-Procedures/Inspect.agda):
-  how to look inside an answer.
+[LTL/Statement.agda](LTL/Statement.agda) is the specification: a short
+module, checked by hand, that defines the semantics of LTL on lassos, the
+proof system `⊢`, and a record of obligations.
+[LTL/Main.agda](LTL/Main.agda) inhabits that record:
+
+- `decide` is a **decision procedure**: when it answers true the formula is
+  valid, and when it answers false it gives a lasso countermodel;
+- a formula is **derivable exactly when it is valid** (soundness and
+  completeness of `⊢`);
+- a formula has a **lasso countermodel exactly when it is not valid**.
+
+Every file is checked with `--safe --without-K --exact-split`, without the
+standard library: there are no postulates, holes or termination pragmas, and
+since `--safe` is inherited by importers, checking `Main` checks everything
+below it. Valid means true at time 0 of every lasso, that is, every
+ultimately periodic model. Validity over arbitrary infinite sequences is not
+stated. For LTL the two agree, but that theorem is not formalised.
+
+The procedure searches the state graph of the negated formula for a cycle
+that keeps every promise its states make (every `◇` and every `U` is
+eventually fulfilled). If it finds one, the cycle is the countermodel. If it
+does not, the search returns a finite record of why, an order in which the
+graph can be taken apart, and the derivation is built by induction along
+that order. No infinite path, pigeonhole principle or excluded middle is
+used.
+
+## Documentation
+
+- [docs/deciding-ltl.pdf](docs/deciding-ltl.pdf)
+  ([LaTeX](docs/deciding-ltl.tex)): the mathematics of the whole
+  development in one note: the specification, soundness, states and
+  transitions, the graph theorem, the two branches of the procedure,
+  examples, and the design choices. Every result is tagged with its Agda
+  name, and an appendix maps results to modules.
+- [docs/examples.md](docs/examples.md): what `tools/show-proof` prints, a
+  derivation with its sketch and a lasso countermodel.
+- [docs/ltl-master-thesis.pdf](docs/ltl-master-thesis.pdf)
+  ([LaTeX](docs/ltl-master-thesis.tex)): the project proposal.
+- [tools/README.md](tools/README.md): the tools for printing proofs and for
+  reviewing the development.
+
+To read the code, start at [LTL/Statement.agda](LTL/Statement.agda) and
+[LTL/Main.agda](LTL/Main.agda), then
+[LTL/8-Procedures/Correct.agda](LTL/8-Procedures/Correct.agda) (the
+obligations from `decide`) and
+[LTL/8-Procedures/Decide.agda](LTL/8-Procedures/Decide.agda) (the
+procedure). Section 1 of the note draws the proof tree below `statement`,
+with the section that explains each part.
 
 ## Check the development
 
-Tested with **Agda 2.8.0**. No Agda standard library is needed. From the repository
-root (`LTL.agda-lib` supplies the include path; interfaces go to `_build/`):
+Tested with **Agda 2.8.0** and **2.6.3**. No Agda standard library is needed.
+From the repository root (`LTL.agda-lib` supplies the include path;
+interfaces go to `_build/`):
 
 ```sh
 agda LTL/Main.agda
@@ -49,25 +78,31 @@ agda LTL/9-Benchmarks/Examples.agda
 agda LTL/9-Benchmarks/Lecture.agda
 ```
 
-`Checks` and `GraphExamples` hold the computational checks of the core
-modules. `Examples` decides 46 formulas from Schmitt and Goubault-Larrecq.
-`Lecture` examines a worked example. These benchmark modules take longer than
-the core proofs.
-Timings quoted in the source comments depend on the machine and evaluation
-method.
+`Main` is the result. `Checks` and `GraphExamples` hold the computational
+checks of the core modules. `Examples` runs `decide` on the 46 formulas of
+Figure 11 of Schmitt and Goubault-Larrecq and checks that it proves exactly
+the 22 marked valid there. `Lecture` works through a course's worked example
+(and finds its countermodel unfair). The two benchmark modules take longer
+than the rest; timings quoted in the source comments depend on the machine.
 
-The files use `--safe --without-K --exact-split`. There are no postulates,
-unfinished goals, or termination overrides. The procedures return a derivation
-or a finite lasso countermodel. `LTL/8-Procedures/Correct.agda` connects this to the
-semantics of `LTL/Statement.agda`: `decide` is a `DecisionProcedure`, a formula
-is derivable exactly when it is valid, and it has a lasso countermodel exactly
-when it is not. `LTL/Main.agda` collects the three as the specification's
-record `Statement`; since `--safe` is coinfective, checking it also checks that
-nothing below it is unsafe.
-When it answers true, the formula is valid, meaning true at time 0 of every
-lasso (ultimately periodic) interpretation. When it answers false, it returns a
-lasso on which the formula is false. Validity on arbitrary infinite words is
-not stated. The proposal discusses that distinction.
+Then try the procedure (needs Python 3; the first run checks `LTL.Pretty`):
+
+```sh
+tools/show-proof 'G p -> G G p'             # valid: a derivation
+tools/show-proof 'F p & F q -> F (p & q)'   # invalid: a countermodel
+```
+
+```
+⊬ ◇ p ∧ ◇ q ⇒ ◇ (p ∧ q)
+
+Countermodel: the formula is false at time 0.  Variables true at each time:
+    0  {p}
+    1  {q}
+    2  {}
+then repeating forever:
+    3  {}
+  (back to time 3)
+```
 
 ## Viewing proofs
 
@@ -153,177 +188,31 @@ practical for small certificates.
 ## Reviewing the proof
 
 `tools/proof-map` shows the development as a tree of definitions under
-`statement` in [LTL/Main.agda](LTL/Main.agda), read from Agda's own cross-references (`agda --html`). It
-also records which definitions have been reviewed:
-
-```sh
-tools/proof-map tree --depth 2           # the top of the tree
-tools/proof-map tree sccGraph --open     # a subtree, reviewed parts folded
-tools/proof-map next                     # open definitions with a reviewed user
-tools/proof-map next provableSCC         # ... only inside that branch
-tools/proof-map next --up                # open definitions whose uses are reviewed
-tools/proof-map tree closure --up        # who uses closure, upwards
-tools/proof-map show provableSCC --src   # uses, users and source
-tools/proof-map done decide -m "note"    # mark as reviewed
-tools/proof-map done LTL/1-Lib/Exhaustible.agda    # mark a whole file (or LTL.1-Lib.Exhaustible)
-tools/proof-map status                   # progress per module
-tools/proof-map file LTL/1-Lib/Graph.agda    # what is left to review in a file
-tools/proof-map stale --diff             # reviews that are out of date, and what changed
-tools/proof-map triage                   # ... as Claude grouped them (/rereview)
-tools/proof-map accept low               # re-mark every low-risk group
-```
-
-Marks can be made in any order, so a review can work top down from
-`statement` (`next`), bottom up from the foundations (`next --up`; a group
-of mutually recursive definitions becomes ready together), or from both ends.
-`status` then also counts the open definitions left between a reviewed
-definition above and one below, where the two meet.
-
-The next lists are grouped by branch (the children of the root), the branch
-with the most open definitions first. Inside a branch they follow the tree,
-heaviest subtree first, so a review finishes one part before moving on
-rather than jumping around. To review one part of the proof on its own, give
-its top definition as the root: `next provableSCC` lists only what lies
-under `provableSCC`. `--order weight` gives a single list ranked by what each
-definition carries, `--order tree` a single list in tree order.
-
-Review marks are kept in `docs/review.tsv` (written by the first `done`), with a
-hash of each definition's source (comments and spacing are ignored). When the
-code of a reviewed definition changes, its mark shows as stale (`~`) until it
-is marked again. `stale` lists these, and also marks whose definition no
-longer exists (renamed or removed); `undo` with the old full name removes
-such a mark.
-
-A rename makes every user of the renamed definition stale. Marking the
-renamed definition (its new name) re-marks those users whose only change is
-the new name, keeping their review dates, and removes the old name's mark
-when the definition kept exactly its reviewed code. Renamed files are
-followed through git.
-
-What a refactor leaves beyond that, Claude triages: run `/rereview` in Claude
-Code (the skill is in `.claude/skills/rereview/`). It reads `stale --json`,
-explains each change, decides where the marks of vanished definitions went
-(renamed to what, or removed), and groups everything by cause and risk (low:
-statements unchanged; medium: changed but equivalent; high: the meaning may
-have changed) in `_build/proof-map-triage.json`. `triage` prints the groups;
-`accept GROUP` (or `accept low`) re-marks a whole group: its stale
-definitions, and for a renamed definition the new name, dropping the old
-mark. Claude never marks anything unless you name the groups; an item whose
-code changed after the triage is skipped.
-
-`Statement` (the hand-checked specification) and Agda's builtins are not
-tracked. `Base` and `Prelude` are tracked but folded: they are used almost
-everywhere, so the tree and the next lists do not go into them from the rest
-of the proof. Review them by file (`done LTL/1-Lib/Prelude.agda`, or the
-CodeLenses and badges in VS Code), or focus on one of their definitions to
-see its tree within the library. `status` counts them with the proof that
-uses them.
-
-### In VS Code
-
-[tools/vscode-proof-map](tools/vscode-proof-map) is a small extension that
-shows the same map in VS Code. It is a front end to `tools/proof-map` and
-needs no npm packages or build step. It adds:
-
-- a **Proof Map** view in the activity bar: the tree under the root, with a
-  checkbox per definition (ticking it runs `done` or `undo`), the number of
-  open definitions below each node, and a filter that hides fully reviewed
-  subtrees. Right-click a node to focus on its branch (*Focus on This
-  Branch*, also in the editor's context menu for the definition at the
-  cursor) or to add a note. While focused, the tree, both next lists and the
-  status bar count cover only that branch, and the view shows where it sits
-  (`statement › decideCorrect › decide › provableSCC`). The go-to-file button in each
-  view's title, or a click on the status bar count, opens the focused
-  definition. To unfocus, use the × button in any view's title or beside the
-  status bar count, *Unfocus* in the editor's context menu, or *Proof Map:
-  Unfocus* in the command palette.
-  *Show Users* switches the tree to the definitions that use a node, upwards
-  (as `tree --up`); the home button returns to the main tree.
-- **Next, top down** and **Next, bottom up** lists (`next` and `next --up`),
-  grouped by branch the same way, each entry showing its weight.
-- above each definition in an Agda file, its review status (click to toggle),
-  how many definitions it uses (click to reveal it in the tree) and how many
-  use it (click for its users). The editor's context menu has *Reveal in
-  Proof Map* and *Show Users*.
-- at the top of each Agda file, how many of its definitions are reviewed:
-  click the count to list the rest and jump to one, or *mark all*. *Mark
-  File Reviewed* is also in the explorer's, the editor tab's and the tree's
-  context menus, with an Undo button afterwards; *Remove File's Review
-  Marks* asks first.
-- to find what is left in a file: `Alt+N` and `Alt+P` (*Go to Next/Previous
-  Unreviewed Definition*) move the cursor through the definitions not yet
-  reviewed, or changed since, wrapping around at the ends; *List Unreviewed
-  in This File…* (the editor's, the tab's and the explorer's context menus)
-  lists them; and each open definition has a blue mark in the scroll bar.
-- in the explorer and on editor tabs, a badge per Agda file and folder: the
-  number of open definitions (`9+` beyond 99), a green `✓` when all are
-  reviewed, a yellow `~` when some changed since their review; the tooltip
-  gives the counts. Partly reviewed files keep git's colours. The setting
-  `proofMap.explorerBadges` turns this off.
-- the overall count in the status bar; its tooltip gives the number of open
-  definitions between reviewed ones.
-- out-of-date reviews, shown clearly: a **Changed since review** view
-  (only when there are some, with a count badge) lists definitions whose
-  code changed since their review, and marks of definitions that no longer
-  exist. Click an entry to open it; a mark whose definition was renamed is
-  matched, by its reviewed code, to the likely new name, which a click opens
-  (right-click to remove the old mark). In the editor only what changed
-  since the review is marked: changed text on a yellow background, a dashed
-  line where lines were removed, the reviewed text on hover, and a mark in
-  the scroll bar. This compares with a copy of each reviewed definition that
-  `proof-map` keeps in `_build/proof-map-reviewed/` (or, failing that, with
-  git); without either, only the name is marked. In the tree their names are
-  highlighted and described as changed; the status bar turns yellow with
-  the count and opens the view. Ticking a checkbox, or the CodeLens above
-  the definition, marks it reviewed again.
-- after `/rereview`, the **Changed since review** view shows Claude's triage:
-  *Low risk*, *Medium risk* and *High risk* headers, each holding its
-  groups. A group opens with Claude's reason, then its old marks as where
-  they went (`All → Inside`, `Pred (removed)`), then its changed
-  definitions, each with a one-line summary and its module (the summary is
-  also in the editor's hover on the change). The ✓✓ button re-marks a group,
-  or every group under a risk header, with Undo afterwards; what changed
-  since the triage stays under *Not triaged*. The view's sparkle button
-  copies `/rereview` for Claude Code.
-- the **Re-review** tab (the preview button on that view, or *Proof Map:
-  Open Re-review Tab*): the same triage with the room of an editor. Each
-  risk level and group is a card with Claude's full reason and Accept
-  buttons; each item shows its summary and module, opens on a click, and
-  unfolds a diff of the definition as reviewed against now, the changed
-  words marked. A filter narrows everything by name, summary or module.
-  Without a triage it lists the out-of-date reviews one by one.
-- *Show Diff Against Review* opens VS Code's side-by-side diff of a stale
-  definition (or a vanished one against its new name) as reviewed and now:
-  from the tab (↗), the view (inline), the `diff` CodeLens above a stale
-  definition, or the editor's context menu.
-
-The map is rebuilt when an `.agda` file is saved and when `docs/review.tsv`
-changes. If Agda fails, the last checked state is shown, with a warning.
-To install it, run *Developer: Install Extension from Location…* from the
-command palette and choose `tools/vscode-proof-map`. `test/run` drives the
-extension in a separate, windowless VS Code instance (`test/suite.js`), on a
-copy of the ledger.
+`statement` and records which definitions have been reviewed, in
+`docs/review.tsv`; [tools/vscode-proof-map](tools/vscode-proof-map) shows
+the same map in VS Code. See [tools/README.md](tools/README.md).
 
 ## Repository layout
 
-The notes (`m4`, `m5`), the thesis proposal and the methodology are in
-[docs/](docs). The Agda modules are grouped by the part of the argument they
-formalise. A module's name follows its path, so `LTL/2-Syntax/Formula.agda` is
+The note, the examples, the proposal and the review ledger
+(`review.tsv`) are in [docs/](docs). The Agda modules are grouped by the
+part of the argument they formalise; the last column gives the section of
+[the note](docs/deciding-ltl.pdf) that explains each folder. A module's name follows its path, so `LTL/2-Syntax/Formula.agda` is
 `LTL.2-Syntax.Formula`.
 
-| Folder | Modules | What it is |
-|---|---|---|
-| `LTL/` | `Statement`, `Main`, `Pretty` | the specification (semantics, the proof system `⊢`, the obligations) and the few lines stating they are met, the two files to trust; readable output |
-| `LTL/1-Lib/` | `Base`, `Prelude`, `ListTests`, `Subsets`, `Exhaustible`, `DecEq`, `Nodes`, `Graph`, `FairGraph` | foundations without the standard library; Boolean tests over lists; sets with Boolean membership; inductively finite sets; decidable equality and membership; graph search and the generic fair-graph certificate theorem of m5 |
-| `LTL/2-Syntax/` | `Formula`, `Skel`, `SkelLemmas`, `Deriv` | syntax and deductive rules (`⊢ A`: A is derivable), m4 §1 |
-| `LTL/3-Rules/` | `Prop`, `Temporal` | derived rules, m4 Lemmas 1.1–1.2 (each propositional rule one (PC) node at a scheme) |
-| `LTL/4-Semantics/` | `Orbit`, `OrbitEval` | positions on a lasso and Boolean evaluation of formulas there |
-| `LTL/5-States/` | `Valuation`, `Common`, `State`, `Step`, `StateGraph`, `Eventuality`, `Taut`, `CompletePC`, `StepLemma`, `Closure` | states, the transition relation and its graph, eventualities, the (PC) nodes about beta and the step lemma, and the explored state space, m4 §2 and §4 |
-| `LTL/6-Countermodel/` | `Lasso`, `Hintikka` | finite lasso countermodels and their correctness, m4 §5 |
-| `LTL/7-SCC/` | `SccExtract` | graph certificates applied to temporal logic, m5 |
-| `LTL/8-Procedures/` | `Answer`, `Inspect`, `Decide`, `Everything`, `Correct` | the decision procedure and its answer type, m4 Thm 6.1; functions that look inside an answer; the proof that the Boolean evaluation is the specification's semantics, so the procedure is a `DecisionProcedure` and derivability and countermodels match validity |
-| `LTL/9-Tests/` | `Checks`, `GraphExamples`, `CertShape`, `Figure11` | computational checks of the core modules; the shape of a certificate, for the checks; the formulas of the benchmark, without running it |
-| `LTL/9-Benchmarks/` | `Examples`, `Lecture` | slow benchmarks |
+| Folder | Modules | What it is | Note |
+|---|---|---|---|
+| `LTL/` | `Statement`, `Main`, `Pretty` | the specification (semantics, the proof system `⊢`, the obligations) and the few lines stating they are met, the two files to trust; readable output | §2 |
+| `LTL/1-Lib/` | `Base`, `Prelude`, `ListTests`, `Subsets`, `Exhaustible`, `DecEq`, `Nodes`, `Graph`, `FairGraph` | foundations without the standard library; Boolean tests over lists; sets with Boolean membership; inductively finite sets; decidable equality and membership; graph search and the generic fair-graph certificate theorem | §5, §6 |
+| `LTL/2-Syntax/` | `Formula`, `Skel`, `SkelLemmas`, `Deriv` | syntax and deductive rules (`⊢ A`: A is derivable) | §2 |
+| `LTL/3-Rules/` | `Prop`, `Temporal` | derived rules (each propositional rule one (PC) node at a scheme) | §3 |
+| `LTL/4-Semantics/` | `Orbit`, `OrbitEval` | positions on a lasso, Boolean evaluation of formulas there, and soundness | §4 |
+| `LTL/5-States/` | `Valuation`, `Common`, `State`, `Step`, `StateGraph`, `Eventuality`, `Taut`, `CompletePC`, `StepLemma`, `Closure` | states, the transition relation and its graph, eventualities, the (PC) nodes about beta and the step lemma, and the explored state space | §5, §7, §8 |
+| `LTL/6-Countermodel/` | `Lasso`, `Hintikka` | finite lasso countermodels and their correctness | §9 |
+| `LTL/7-SCC/` | `SccExtract` | graph certificates turned into derivations | §8 |
+| `LTL/8-Procedures/` | `Answer`, `Inspect`, `Outline`, `Decide`, `Everything`, `Correct` | the decision procedure and its answer type; functions that look inside an answer, and the sections of a printed proof; the proof that the Boolean evaluation is the specification's semantics, so the procedure is a `DecisionProcedure` and derivability and countermodels match validity | §4, §10 |
+| `LTL/9-Tests/` | `Checks`, `GraphExamples`, `CertShape`, `Figure11` | computational checks of the core modules; the shape of a certificate, for the checks; the formulas of the benchmark, without running it | §6, §11 |
+| `LTL/9-Benchmarks/` | `Examples`, `Lecture` | slow benchmarks | §11 |
 
 The modules that work over one fixed formula P (most of `5-States/`,
 and all of `6-Countermodel/` and `7-SCC/`) take it as a module parameter,
@@ -332,5 +221,15 @@ by the input Q, and opens them at `¬ Q`. `LTL/8-Procedures/Everything.agda`
 opens all of these modules without arguments for everyone else, so there
 every name takes its formula first: `allStates P`, `Lasso (¬ Q) v0`, `decide Q`.
 
-The textbook and external papers used during the original development are not
-included in this repository; bibliographic links are provided in the proposal.
+## Background
+
+The project started from Thierry Coquand's development
+[coquand/LTL](https://github.com/coquand/LTL), which decided the fragment
+with `○` and `□` and came with two notes, on an elimination procedure and on
+SCC certificates. This repository is a project in the Chalmers course DAT085
+that builds on it: it adds Until, the hand-checked specification
+`Statement` and its proof `Main`, a single SCC procedure whose derivations
+stay short, readable printed proofs, and tools for reviewing the proof.
+[docs/deciding-ltl.pdf](docs/deciding-ltl.pdf) replaces the two notes. The
+textbook and papers it cites are not included; the note and the proposal
+give the references.

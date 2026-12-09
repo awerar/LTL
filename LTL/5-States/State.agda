@@ -16,7 +16,7 @@
 --
 -- Their other parts, about the next instant, are the transitions
 -- (LTL.5-States.Step).  chi v has one literal per atom, the bits of v,
--- rather than one per subformula as in m4: the atoms fix the rest, and
+-- rather than one per subformula: the atoms fix the rest, and
 -- LTL.5-States.Taut's tautProj projects any subformula's literal in one pc
 -- node.  The arguments of □, ○ and U are read off the atoms, so each is
 -- listed once.
@@ -162,6 +162,6 @@ States = ⟦ isState ⟧
 inStates-at : {v : Val} -> v ∈ˢ States -> ∀[ X ∈ stateInstances ] holdsIn v X ≡ true
 inStates-at {v} e = all-true (holdsIn v) stateInstances e
 
--- All the states: the valuations meeting the state condition.  St in m4.
+-- All the states: the valuations meeting the state condition.
 allStates : List Val
 allStates = filter isState (rows (atoms P))

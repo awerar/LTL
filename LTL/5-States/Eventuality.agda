@@ -116,9 +116,10 @@ trailPersist e me (tCons {v} {w} {zs} {x} st wk) p with fulfilled e v in f
     (trailPersist e me wk (persist v w e me st p f))
 
 ------------------------------------------------------------------------
--- The fairness sets, one per eventuality (named evPred after m5).  A
--- component where the eventuality is not pending meets evPred e at any of
--- its states, and one where it is pending meets it only by fulfilling it,
+-- The fairness sets, one per eventuality (evPred is a set, though named
+-- like a predicate).  A component where the eventuality is not pending
+-- meets evPred e at any of its states, and one where it is pending meets
+-- it only by fulfilling it,
 -- so the graph search needs no proof that pending is the same throughout a
 -- component.
 --
