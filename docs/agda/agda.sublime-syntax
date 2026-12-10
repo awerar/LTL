@@ -1,0 +1,57 @@
+%YAML 1.2
+---
+# Lexical Agda highlighting for Typst's raw blocks: keywords, symbols,
+# comments, numbers, strings and Set.  Which names are types, functions or
+# constructors needs Agda's scope analysis; agda.typ colours those.
+name: Agda
+file_extensions: [agda]
+scope: source.agda
+
+variables:
+  # Agda splits tokens only at whitespace and these characters.
+  delim: '[\s(){};.@"]'
+  start: '(?<![^\s(){};.@"])'
+  end: '(?![^\s(){};.@"])'
+
+contexts:
+  main:
+    - match: '\{-#'
+      scope: comment.block.agda
+      push: pragma
+    - match: '\{-'
+      scope: comment.block.agda
+      push: block-comment
+    - match: '{{start}}--.*$'
+      scope: comment.line.agda
+    - match: '"'
+      scope: string.quoted.agda
+      push: string
+    - match: '{{start}}(data|record|where|module|open|import|using|hiding|renaming|to|public|private|field|constructor|let|in|with|rewrite|infix|infixl|infixr|postulate|mutual|abstract|instance|pattern|syntax|variable|forall|do|eta-equality|no-eta-equality){{end}}'
+      scope: keyword.other.agda
+    - match: '{{start}}(Set|Prop)[0-9₀-₉]*{{end}}'
+      scope: support.type.agda
+    - match: '{{start}}(:|=|->|→|\\|λ|∀|\||\?){{end}}'
+      scope: keyword.operator.agda
+    - match: '{{start}}[0-9]+{{end}}'
+      scope: constant.numeric.agda
+    # Any other token, kept whole so that a name like not-not stays one word.
+    - match: '[^\s(){};.@"]+'
+      scope: variable.other.agda
+
+  pragma:
+    - meta_scope: comment.block.agda
+    - match: '#-\}'
+      pop: true
+
+  block-comment:
+    - meta_scope: comment.block.agda
+    - match: '\{-'
+      push: block-comment
+    - match: '-\}'
+      pop: true
+
+  string:
+    - meta_scope: string.quoted.agda
+    - match: '\\.'
+    - match: '"'
+      pop: true

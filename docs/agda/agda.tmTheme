@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The colours of Agda's own HTML output (Agda.css), for agda.sublime-syntax. -->
+<plist version="1.0">
+<dict>
+  <key>name</key>
+  <string>Agda</string>
+  <key>settings</key>
+  <array>
+    <dict>
+      <key>settings</key>
+      <dict>
+        <key>foreground</key>
+        <string>#000000</string>
+      </dict>
+    </dict>
+    <dict>
+      <key>scope</key>
+      <string>keyword.other</string>
+      <key>settings</key>
+      <dict>
+        <key>foreground</key>
+        <string>#CD6600</string>
+      </dict>
+    </dict>
+    <dict>
+      <key>scope</key>
+      <string>keyword.operator</string>
+      <key>settings</key>
+      <dict>
+        <key>foreground</key>
+        <string>#404040</string>
+      </dict>
+    </dict>
+    <dict>
+      <key>scope</key>
+      <string>support.type</string>
+      <key>settings</key>
+      <dict>
+        <key>foreground</key>
+        <string>#0000CD</string>
+      </dict>
+    </dict>
+    <dict>
+      <key>scope</key>
+      <string>constant.numeric</string>
+      <key>settings</key>
+      <dict>
+        <key>foreground</key>
+        <string>#A020F0</string>
+      </dict>
+    </dict>
+    <dict>
+      <key>scope</key>
+      <string>comment, string</string>
+      <key>settings</key>
+      <dict>
+        <key>foreground</key>
+        <string>#B22222</string>
+      </dict>
+    </dict>
+  </array>
+</dict>
+</plist>
