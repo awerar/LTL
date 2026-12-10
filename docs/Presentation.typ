@@ -27,17 +27,19 @@
   // The pairs spread over 80% of the width, a dash between an operator and
   // its reading.
   let sep = h(1fr)
-  place(bottom + center, dy: 1em, box(width: 80%, text(size: 0.8em, fill: luma(110),
+  place(bottom + center, dy: 0.5em, box(width: 80%, text(size: 0.8em, fill: luma(110),
     pairs.map(((f, r)) => [#f #h(0.3em) #text(fill: luma(170))[—] #h(0.3em) #r]).join(sep))))
 }
 
 // An infinite word: one box per time step holding the truth value of each
 // variable, joined by arrows and trailing off in an ellipsis.  `values`
-// gives, per variable, its values at steps 0, 1, ….
-#let infinite-word(vars, values) = {
+// gives, per variable, its values at steps 0, 1, …; the steps listed in
+// `marked` are outlined in the accent colour.
+#let infinite-word(vars, values, marked: ()) = {
   let cell = (inset: (x: 0.55em, y: 0.35em))
   let column(body) = stack(dir: ttb, ..body.map(b => box(..cell, b)))
-  let state(i) = box(stroke: 0.6pt + luma(140), radius: 4pt,
+  let outline(i) = if i in marked { 1.4pt + rgb("#eb811b") } else { 0.6pt + luma(140) }
+  let state(i) = box(stroke: outline(i), radius: 4pt,
     column(values.map(v => if v.at(i) { [T] } else { text(fill: luma(150))[F] })))
   let arrow = text(fill: luma(120), sym.arrow.r)
   let n = values.at(0).len()
@@ -52,6 +54,48 @@
     text(fill: luma(120))[$dots.c$],
   )
 }
+
+// A propositional interpretation: one box, like a step of an infinite word,
+// holding the truth value of each variable, labelled σ.
+#let interpretation(vars, values) = {
+  let cell = (inset: (x: 0.55em, y: 0.35em))
+  let column(body) = stack(dir: ttb, ..body.map(b => box(..cell, b)))
+  grid(
+    columns: 3,
+    align: center + horizon,
+    column-gutter: 0.45em,
+    text(fill: luma(120))[$sigma$ :],
+    column(vars),
+    box(stroke: 0.6pt + luma(140), radius: 4pt,
+      column(values.map(v => if v { [T] } else { text(fill: luma(150))[F] }))),
+  )
+}
+
+// A worked example: the judgement σ, 0 ⊨ A and an interpretation σ making
+// it true, the steps that matter marked.
+#let example(formula, vars, values, marked: ()) = {
+  align(center, $sigma, 0 models formula$)
+  v(0.2em)
+  align(center, infinite-word(vars, values, marked: marked))
+}
+
+// The opening of both semantics slides: what an interpretation is, an
+// example one as an infinite word, and the notation σ, i ⊨ A.
+#let semantics-intro() = [
+  An *Interpretation* $sigma(i, x)$ is an assigment of truth values to variables at each time
+
+  #v(1em)
+
+  #align(center, infinite-word(
+    ($p$, $q$),
+    (
+      (true, false, false, true, true, false, true, true),
+      (false, false, true, true, false, true, false, true),
+    ),
+  ))
+
+  We write $sigma, i models p$ if formula $p$ evaluates to true in interpretation $sigma$ at time $i$.
+]
 
 // The talk's title with one part highlighted in metropolis' primary colour
 // and the rest faded: focus is "procedure", "logic", "temporal", "ltl" or
@@ -86,8 +130,8 @@
   config-common(preamble: codly-plain),
   config-info(
     title: [A decision procedure for Linear Temporal Logic in Agda],
-    //subtitle: [Subtitle],
-    author: [Alexander Wahlsten],
+    subtitle: [A project for DAT085],
+    author: [Alexander Wahlsten \ #text(size: 0.8em, fill: luma(110))[Supervisor: Thierry Coquand]],
     date: datetime.today(),
   ),
 )
@@ -151,50 +195,15 @@ Process
   ]
 )
 
-== What is Propositional Logic?
-
-#title-focus("logic")
-
-#grid(
-  columns: (1fr, auto),
-  align: top,
-  gutter: 2cm,
-  [
-    - Variables: $a, b, c, p, q$ ...
-    - Connectives: $not, and, or, ->, <->$
-    - Formulas: $(not a), (a or b), (a -> b -> c)$
-    - Semantics:
-      - T / F assigment to each variable
-      - Evaluation by truth table
-    /*- Tautology: $a and b -> a$
-    - Proof system: $der a and b -> a$*/
-  ],
-  table(
-    columns: 3,
-    stroke: none,
-    inset: (x: 0.9em, y: 0.45em),
-    align: center,
-    table.header($a$, $b$, $a or b$),
-    table.hline(),
-    [T], [T], [T],
-    [T], [F], [T],
-    [F], [T], [T],
-    [F], [F], [F],
-    table.hline(),
-  ),
-)
-
-
 == What is Linear Temporal Logic?
 
 #title-focus("ltl")
 
 - Temporal extension of propositional logic
 - New connectives: $alw, ev, nxt, until$
-- Useful for computer science
 - Examples @benari[p. 231]:
   - "If a request is made to print a file, eventually the file will be printed." \
-    #h(1.5em) $alw ("request" => ev "printed")$
+    #h(1.5em) $alw ("request" -> ev "printed")$
   - "The operating system will never deadlock." \
     #h(1.5em) $alw not "deadlock"$
 
@@ -204,7 +213,8 @@ Process
 
 *Validity:* Every interpretation evaluates to true
 
-*Satisfiability:* Some interpretation evaluates to true
+- $a -> a or b$
+- $not (a and b) <-> not a or not b$
 
 *Decision Procedure:* Procedure that decides validity
 
@@ -245,16 +255,54 @@ This presentation has been created with AI aid
 
 = Linear Temporal Logic (LTL)
 
+== Propositional Logic
+
+#grid(
+  columns: (1fr, auto),
+  align: horizon,
+  gutter: 2cm,
+  [
+    - Variables: $a, b, c, p, q$ ...
+    - Connectives: $not, and, or, ->, <->, top, bot$
+    - Formulas: $(not a), (a or b), (a -> b -> c)$
+    - Semantics:
+      - An *interpretation* $sigma$ assigns T / F to each variable
+      - Evaluation by truth table
+      - We write $models A$ if A is true for any interpretation
+    /*- Tautology: $a and b -> a$
+    - Proof system: $der a and b -> a$*/
+  ],
+  stack(
+    dir: ttb,
+    spacing: 1.2em,
+    align(center, interpretation(($a$, $b$), (true, false))),
+    table(
+      columns: 3,
+      stroke: none,
+      inset: (x: 0.9em, y: 0.45em),
+      align: center,
+      fill: (_, y) => if y == 2 { rgb("#eb811b").transparentize(80%) },
+      table.header($a$, $b$, $a or b$),
+      table.hline(),
+      [T], [T], [T],
+      [T], [F], [T],
+      [F], [T], [T],
+      [F], [F], [F],
+      table.hline(),
+    ),
+  ),
+)
+
 == Formulas
 
 === Grammar
 
 $
-  "Propositional" & quad & A, B class("relation", "::=") & p | top | bot | not A | A => B | A and B | A or B | A <=> B \
+  "Propositional" & quad & A, B class("relation", "::=") & p | top | bot | not A | A -> B | A and B | A or B | A <-> B \
   "Temporal" & quad & | & nxt A | alw A | ev A | A until B
 $
 
-=== Reading a temporal formula
+=== Readings
 
 #align(center, table(
   columns: 2,
@@ -272,35 +320,147 @@ $
 
 #readings()
 
-== Semantics
+== Reduced Propositional Grammar
 
-An *Interpretation* $sigma(i, x)$ is an assigment of truth values to variables at each time
+=== Grammar
 
-#v(1em)
+$
+  "Propositional" & quad & A, B class("relation", "::=") & p | not A | A -> B \
+  "Temporal" & quad & | & nxt A | alw A | ev A | A until B
+$
 
-#align(center, infinite-word(
-  ($p$, $q$),
-  (
-    (true, false, false, true, true, false, true, true),
-    (false, false, true, true, false, true, false, true),
-  ),
+=== Other connectives
+
+#align(center, table(
+  columns: 3,
+  stroke: none,
+  inset: (x: 0.6em, y: 0.45em),
+  align: (right + horizon, center + horizon, left + horizon),
+  table.hline(stroke: 0.6pt + luma(160)),
+  $top$, $:=$, $p -> p$,
+  $bot$, $:=$, $not top$,
+  $A or B$, $:=$, $not A -> B$,
+  $A and B$, $:=$, $not (A -> not B)$,
+  $A <-> B$, $:=$, $(A -> B) and (B -> A)$,
+  table.hline(stroke: 0.6pt + luma(160)),
 ))
 
-#pause
+#readings()
+
+== Semantics
+
+#semantics-intro()
 
 #v(1em)
 
 #align(center)[
   $
-    sigma, i models p & quad <==> quad sigma(i,p) = "T" \
-    sigma, i models nxt A & quad <==> quad sigma, i + 1 models A \
-    sigma, i models alw A & quad <==> quad forall k >= i. thin sigma, k models A \
-    sigma, i models A until B & quad <==> quad exists k >= i. thin sigma, k models B and (forall j. thin i <= j < k -> sigma, j models A)
+    sigma, i models p & quad <==> quad sigma(i, p) "is true" \
+    sigma, i models not A & quad <==> quad "not" sigma, i models A \
+    sigma, i models A -> B & quad <==> quad "if" sigma, i models A "then" sigma, i models B
   $
-  #text(size: 0.8em, fill: luma(120))[$not, and, or, =>$: as in propositional logic, at step $i$]
 ]
 
 #readings()
+
+== Temporal Semantics
+
+#semantics-intro()
+
+#v(1em)
+
+#align(center)[
+  $
+    sigma, i models nxt A & quad <==> quad sigma, i + 1 models A \
+    sigma, i models alw A & quad <==> quad sigma, k models A "for all" k >= i \
+    sigma, i models ev A & quad <==> quad sigma, k models A "for some" k >= i \
+    sigma, i models A until B & quad <==> quad sigma, k models B "for some" k >= i", and" sigma, j models A "for all" i <= j < k
+  $
+]
+
+#readings()
+
+== Examples: ○ and □
+
+#example($nxt p$, ($p$,),
+  ((false, true, false, true, false),),
+  marked: (1,))
+
+#v(2.5em)
+
+#example($alw p$, ($p$,),
+  ((true, true, true, true, true),),
+  marked: range(5))
+
+#readings()
+
+== Examples: ◇ and U
+
+#example($ev p$, ($p$,),
+  ((false, false, false, true, false),),
+  marked: (3,))
+
+#v(2.5em)
+
+#example($p until q$, ($p$, $q$),
+  (
+    (true, true, false, true, false),
+    (false, false, true, false, false),
+  ),
+  marked: (0, 1, 2))
+
+#readings()
+
+== Examples from beginning
+
+#example($alw ("request" -> ev "printed")$, ($"request"$, $"printed"$),
+  (
+    (false, true, false, false, true, false, false),
+    (false, false, false, true, false, true, false),
+  ),
+  marked: (1, 3, 4, 5))
+
+#v(2.5em)
+
+#example($alw not "deadlock"$, ($"deadlock"$,),
+  ((false, false, false, false, false),),
+  marked: range(5))
+
+#readings()
+
+== Reduced Temporal Grammar
+
+=== Grammar
+
+$
+  "Propositional" & quad & A, B class("relation", "::=") & p | not A | A -> B \
+  "Temporal" & quad & | & nxt A | alw A | A until B
+$
+
+=== Connective #ev 
+
+$
+  ev A := not alw not A
+$
+
+"Not always not A" $<=>$ "sometimes A" $<=>$ "eventually A"
+
+#readings()
+
+
+
+== The problem with infinite interpretations
+
+- Consider $sigma, 0 models ev p$
+- Deciding it for every $sigma$ requires procedure:
+  - ```agda (σ : Interpretation) -> (σ , 0 ⊨ ◇ p) ⊎ (σ , 0 ⊨ ¬ ◇ p)```
+- This is exactly the Limited Principle of Omniscience (LPO)
+- LPO can be neither proved nor refuted in Agda
+
+#v(2em)
+
+#example($ev p$, ($p$,),
+  ((false, false, false, false, false, false, false),))
 
 == Proof System
 
@@ -315,13 +475,13 @@ An *Interpretation* $sigma(i, x)$ is an assigment of truth values to variables a
       columns: 2,
       table.header[*Axioms*][],
       table.hline(),
-      [(K#sym.square.stroked)], $der alw (A => B) => alw A => alw B$,
-      [(K#sym.circle.stroked)], $der nxt (A => B) => nxt A => nxt B$,
-      [(Exp)], $der alw A => A and nxt A and nxt alw A$,
-      [(Ind)], $der alw (A => nxt A) => A => alw A$,
-      [(Lin)], $der nxt not A <=> not nxt A$,
-      [(UExp)], $der A until B <=> B or (A and nxt (A until B))$,
-      [(UEv)], $der A until B => not alw not B$,
+      [(K#sym.square.stroked)], $der alw (A -> B) -> alw A -> alw B$,
+      [(K#sym.circle.stroked)], $der nxt (A -> B) -> nxt A -> nxt B$,
+      [(Exp)], $der alw A -> A and nxt A and nxt alw A$,
+      [(Ind)], $der alw (A -> nxt A) -> A -> alw A$,
+      [(Lin)], $der nxt not A <-> not nxt A$,
+      [(UExp)], $der A until B <-> B or (A and nxt (A until B))$,
+      [(UEv)], $der A until B -> not alw not B$,
       table.hline(),
     ),
     table(
@@ -329,13 +489,15 @@ An *Interpretation* $sigma(i, x)$ is an assigment of truth values to variables a
       table.header[*Rules*][],
       table.hline(),
       row-gutter: 0.25em,
-      [(MP)], prooftree(rule($der A => B$, $der A$, $der B$)),
+      [(MP)], prooftree(rule($der A -> B$, $der A$, $der B$)),
       [(Gen)], prooftree(rule($der A$, $der alw A$)),
       [(PC)], prooftree(rule([$A$ a tautology], $der A$)),
       table.hline(),
     ),
   )
 ]
+
+#readings()
 
 == Subformulas
 
