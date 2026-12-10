@@ -1,0 +1,7 @@
+{
+  // Save Typst files as you type, so an edit made to the file on disk is
+  // reloaded instead of being overwritten by an unsaved editor copy.
+  "[typst]": {
+    "files.autoSave": "afterDelay"
+  }
+}
