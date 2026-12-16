@@ -21,3 +21,6 @@ _build/
 /notes
 /*.pdf
 !/docs/
+
+
+docs/presentation-script.txt
