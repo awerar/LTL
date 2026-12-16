@@ -43,6 +43,7 @@ module _ (loop : Pos) where
   evalAt ⊥       pos = false
   evalAt (¬ A)   pos = ¬ᵇ evalAt A pos
   evalAt (A ⇒ B) pos = evalAt A pos ⇒ᵇ evalAt B pos
+  evalAt (A ⇔ B) pos = evalAt A pos ⇔ᵇ evalAt B pos
   evalAt (A ∧ B) pos = evalAt A pos ∧ᵇ evalAt B pos
   evalAt (A ∨ B) pos = evalAt A pos ∨ᵇ evalAt B pos
   evalAt (○ A)   pos = evalAt A (nextPos loop pos)
@@ -222,17 +223,13 @@ module _ (loop : Pos) where
 
   sound (ind {A}) pos = indSound A pos
 
-  -- ○ ¬ A and ¬ ○ A evaluate to the same Boolean, so both halves of
-  -- the biconditional are z ⇒ᵇ z
-  sound (lin {A}) pos =
-    eval∧-intro (○ ¬ A ⇒ ¬ ○ A) (¬ ○ A ⇒ ○ ¬ A) pos
-          (⇒ᵇ-refl (¬ᵇ evalAt A (nextPos loop pos)))
-          (⇒ᵇ-refl (¬ᵇ evalAt A (nextPos loop pos)))
+  -- ○ ¬ A and ¬ ○ A evaluate to the same Boolean z, so the
+  -- biconditional is z ⇔ᵇ z
+  sound (lin {A}) pos = ⇔ᵇ-refl (¬ᵇ evalAt A (nextPos loop pos))
 
-  -- (UExp): after unfolding, both halves are r ⇒ᵇ r.
+  -- (UExp): after unfolding, the biconditional is r ⇔ᵇ r.
   sound (uexp {A} {B}) pos =
-    subst (λ u -> (u ⇒ᵇ r) ∧ᵇ (r ⇒ᵇ u) ≡ true) (sym (evalU-unfold A B pos))
-          (∧ᵇ-intro (r ⇒ᵇ r) (r ⇒ᵇ r) (⇒ᵇ-refl r) (⇒ᵇ-refl r))
+    subst (λ u -> u ⇔ᵇ r ≡ true) (sym (evalU-unfold A B pos)) (⇔ᵇ-refl r)
     where
       r : Bool
       r = evalAt B pos ∨ᵇ evalAt A pos ∧ᵇ evalAt (A U B) (nextPos loop pos)
@@ -251,7 +248,7 @@ module _ (loop : Pos) where
   -- connectives, so it is one of the readings a Tautology is true under.
   sound (pc {C} t) pos =
     tautologyHolds (λ X -> evalAt X pos) refl refl (λ X -> refl)
-                   (λ X Y -> refl) (λ X Y -> refl) (λ X Y -> refl) C t
+                   (λ X Y -> refl) (λ X Y -> refl) (λ X Y -> refl) (λ X Y -> refl) C t
 
   sound (mp {A} {B} d e) pos =
     ⇒ᵇ-mp (evalAt A pos) (evalAt B pos)

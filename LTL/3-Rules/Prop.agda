@@ -1,9 +1,10 @@
 {-# OPTIONS --safe --without-K --exact-split #-}
 
 -- LTL.3-Rules.Prop -- the propositional rules the procedure uses: (L1)
--- transitivity, double negation, conjunction, the refutations under a
--- hypothesis that close a removal, and modus ponens along a chain; and
--- mergePC, which folds a pc node with no premises into the pc node using it.
+-- transitivity, double negation, conjunction, the two halves of a
+-- biconditional, the refutations under a hypothesis that close a removal,
+-- and modus ponens along a chain; and mergePC, which folds a pc node with
+-- no premises into the pc node using it.
 --
 -- Each rule is one pc node at a scheme (pcScheme, LTL.2-Syntax.Deriv),
 -- closed by modus ponens against its premises: the scheme is a small
@@ -86,6 +87,14 @@ contradictUnder f g h =
 ∧Snd : ⊢ A ∧ B ⇒ B
 ∧Snd = pcScheme (_ ∷ _ ∷ []) (a ∧ b ⇒ b) refl
 
+------------------------------------------------------------------------
+-- Biconditional: its forward and backward halves.
+
+⇔Fwd : ⊢ (A ⇔ B) ⇒ A ⇒ B
+⇔Fwd = pcScheme (_ ∷ _ ∷ []) ((a ⇔ b) ⇒ a ⇒ b) refl
+
+⇔Bwd : ⊢ (A ⇔ B) ⇒ B ⇒ A
+⇔Bwd = pcScheme (_ ∷ _ ∷ []) ((a ⇔ b) ⇒ b ⇒ a) refl
 
 ------------------------------------------------------------------------
 -- A chain  A1 ⇒ ... ⇒ An ⇒ C  with every Ai derived gives C, one modus

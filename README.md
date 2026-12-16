@@ -6,9 +6,9 @@ it or a finite lasso on which it is false, so every answer comes with a
 certificate that can be checked on its own.
 
 The logic has propositional variables, the constants `⊤` and `⊥`, negation
-`¬`, implication `⇒`, conjunction `∧`, disjunction `∨`, **next** `○`,
-**always** `□` and **until** `U`; eventually `◇` and equivalence `⇔` are
-abbreviations. The proof system is Ben-Ari's, with the two axioms of Until
+`¬`, implication `⇒`, equivalence `⇔`, conjunction `∧`, disjunction `∨`,
+**next** `○`, **always** `□` and **until** `U`; eventually `◇` is an
+abbreviation. The proof system is Ben-Ari's, with the two axioms of Until
 and one checked propositional rule (PC).
 
 ## What is proved
@@ -133,7 +133,7 @@ change from use to use. `--flat` prints the same derivation as one list in
 the order it was built, with no sketch, parts or appendix. Both open with
 the proof's size: its numbered lines, and those of the appendix. For an invalid formula you get the lasso
 countermodel: the variables true at each time point, and where the loop
-starts. The abbreviations `⇔` and `◇` are printed as such.
+starts. The abbreviation `◇` is printed as such.
 
 From a terminal (needs Python 3):
 

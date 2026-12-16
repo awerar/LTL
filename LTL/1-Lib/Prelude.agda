@@ -20,12 +20,13 @@ open import LTL.1-Lib.Base public
 -- Boolean connectives
 --
 -- They bind looser than application and tighter than ≡, so
--- a ∧ᵇ ¬ᵇ b ≡ true  is  (a ∧ᵇ (¬ᵇ b)) ≡ true.  ¬ᵇ, ⇒ᵇ, ∧ᵇ and ∨ᵇ are
--- LTL.Statement's not, imp, and and or: evalSkel reads ¬, ⇒, ∧ and ∨ by them
--- in the (PC) side condition Tautology.
+-- a ∧ᵇ ¬ᵇ b ≡ true  is  (a ∧ᵇ (¬ᵇ b)) ≡ true.  ¬ᵇ, ⇒ᵇ, ⇔ᵇ, ∧ᵇ and ∨ᵇ are
+-- LTL.Statement's not, imp, eq, and and or: evalSkel reads ¬, ⇒, ⇔, ∧ and ∨
+-- by them in the (PC) side condition Tautology.
 
 open import LTL.Statement public
   using () renaming ( not to infix 10 ¬ᵇ_; imp to infixr 7 _⇒ᵇ_
+                    ; eq to infix 6 _⇔ᵇ_
                     ; and to infixr 9 _∧ᵇ_; or to infixr 8 _∨ᵇ_)
 
 -- The implicit arguments the signatures below leave out.
@@ -35,12 +36,6 @@ private variable
   A B C : Set
   x y   : A
   P     : A -> Set
-
-infix  6 _⇔ᵇ_
-
-_⇔ᵇ_ : Bool -> Bool -> Bool
-true  ⇔ᵇ b = b
-false ⇔ᵇ b = ¬ᵇ b
 
 ------------------------------------------------------------------------
 -- Natural numbers
@@ -238,6 +233,17 @@ refuteTrue false no = refl
 ⇔ᵇ-sound true  false ()
 ⇔ᵇ-sound false true  ()
 ⇔ᵇ-sound false false e = refl
+
+⇔ᵇ-refl : (b : Bool) -> b ⇔ᵇ b ≡ true
+⇔ᵇ-refl true  = refl
+⇔ᵇ-refl false = refl
+
+⇔ᵇ-intro : (a b : Bool) -> (a ≡ true -> b ≡ true) -> (b ≡ true -> a ≡ true)
+        -> a ⇔ᵇ b ≡ true
+⇔ᵇ-intro true  true  f g = refl
+⇔ᵇ-intro true  false f g = f refl
+⇔ᵇ-intro false true  f g = g refl
+⇔ᵇ-intro false false f g = refl
 
 ------------------------------------------------------------------------
 -- Lists

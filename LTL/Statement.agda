@@ -36,14 +36,12 @@ module LTL.Statement where
     ⊥   : Formula
     ¬_  : Formula -> Formula
     _⇒_ : Formula -> Formula -> Formula
+    _⇔_ : Formula -> Formula -> Formula
     _∧_ : Formula -> Formula -> Formula
     _∨_ : Formula -> Formula -> Formula
     ○_  : Formula -> Formula
     □_  : Formula -> Formula
     _U_ : Formula -> Formula -> Formula
-
-  _⇔_ : Formula -> Formula -> Formula
-  A ⇔ B = (A ⇒ B) ∧ (B ⇒ A)
 
   infix  30 ¬_ ○_ □_
   infixr 25 _U_
@@ -73,11 +71,15 @@ module LTL.Statement where
   or true  b = true
   or false b = b
 
+  eq : Bool -> Bool -> Bool
+  eq a b = and (imp a b) (imp b a)
+
   evalSkel : (Formula -> Bool) -> Formula -> Bool
   evalSkel ρ ⊤       = true
   evalSkel ρ ⊥       = false
   evalSkel ρ (¬ A)   = not (evalSkel ρ A)
   evalSkel ρ (A ⇒ B) = imp (evalSkel ρ A) (evalSkel ρ B)
+  evalSkel ρ (A ⇔ B) = eq (evalSkel ρ A) (evalSkel ρ B)
   evalSkel ρ (A ∧ B) = and (evalSkel ρ A) (evalSkel ρ B)
   evalSkel ρ (A ∨ B) = or (evalSkel ρ A) (evalSkel ρ B)
   evalSkel ρ (var x) = ρ (var x)
@@ -148,6 +150,7 @@ module LTL.Statement where
   σ , n ⊨ ⊥     = Empty
   σ , n ⊨ ¬ A   = σ , n ⊨ A -> Empty
   σ , n ⊨ A ⇒ B = σ , n ⊨ A -> σ , n ⊨ B
+  σ , n ⊨ A ⇔ B = (σ , n ⊨ A) ↔ (σ , n ⊨ B)
   σ , n ⊨ A ∧ B = (σ , n ⊨ A) × (σ , n ⊨ B)
   σ , n ⊨ A ∨ B = (σ , n ⊨ A) ⊎ (σ , n ⊨ B)
   σ , n ⊨ ○ A   = σ , suc n ⊨ A

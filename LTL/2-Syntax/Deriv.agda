@@ -45,8 +45,9 @@ tautologyHolds : (f : Formula -> Bool)
               -> f ⊤ ≡ true -> f ⊥ ≡ false
               -> ((X : Formula) -> f (¬ X) ≡ ¬ᵇ f X)
               -> ((X Y : Formula) -> f (X ⇒ Y) ≡ f X ⇒ᵇ f Y)
+              -> ((X Y : Formula) -> f (X ⇔ Y) ≡ f X ⇔ᵇ f Y)
               -> ((X Y : Formula) -> f (X ∧ Y) ≡ f X ∧ᵇ f Y)
               -> ((X Y : Formula) -> f (X ∨ Y) ≡ f X ∨ᵇ f Y)
               -> (A : Formula) -> Tautology A -> f A ≡ true
-tautologyHolds f ft ff fn fi fa fo A t =
-  trans (sym (evalSkel-agree f ft ff fn fi fa fo A)) (t f)
+tautologyHolds f ft ff fn fi fe fa fo A t =
+  trans (sym (evalSkel-agree f ft ff fn fi fe fa fo A)) (t f)

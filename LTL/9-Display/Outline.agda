@@ -104,6 +104,7 @@ trivialTransition ⊤       = false
 trivialTransition ⊥       = false
 trivialTransition (¬ A)   = false
 trivialTransition (A ⇒ B) = A ≡ᶠ B
+trivialTransition (A ⇔ B) = false
 trivialTransition (A ∧ B) = false
 trivialTransition (A ∨ B) = false
 trivialTransition (○ A)   = false

@@ -156,6 +156,10 @@ module _ {r : Val} (c : Circuit evPreds Ust r) where
     cong₂ _⇒ᵇ_ (hintikka B (sub-⇒ˡ P mA) pos vp)
                (hintikka C (sub-⇒ʳ P mA) pos vp)
 
+  hintikka (B ⇔ C) mA pos vp =
+    cong₂ _⇔ᵇ_ (hintikka B (sub-⇔ˡ P mA) pos vp)
+               (hintikka C (sub-⇔ʳ P mA) pos vp)
+
   hintikka (B ∧ C) mA pos vp =
     cong₂ _∧ᵇ_ (hintikka B (sub-∧ˡ P mA) pos vp)
                (hintikka C (sub-∧ʳ P mA) pos vp)

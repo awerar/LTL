@@ -31,8 +31,8 @@
 --   proveTree n Q    the tree view of decide Q.
 --
 -- Formulas are printed with the fixities of LTL.2-Syntax.Formula and minimal
--- parentheses.  The abbreviations ⇔ and ◇ are put back; showFormulaRaw
--- leaves them unfolded.
+-- parentheses.  The abbreviation ◇ is put back; showFormulaRaw leaves it
+-- unfolded.
 -- Variables are p q r s t, then x5, x6, ...
 --
 -- To read the output: C-u C-u C-c C-n  prove (□ var 0 ⇒ var 0)  prints the
@@ -145,6 +145,9 @@ orS c a b = paren c 21 (a <> " ∨ " <> b)
 untilS : Nat -> String -> String -> String
 untilS c a b = paren c 25 (a <> " U " <> b)
 
+iffS : Nat -> String -> String -> String
+iffS c a b = paren c 19 (a <> " ⇔ " <> b)
+
 -- The signs of a conjunction's conjuncts, along its right spine: two
 -- characteristic formulas of different states differ in one, so comparing
 -- them first leaves at most one full comparison (≡ᶠ) per lookup.
@@ -154,6 +157,7 @@ negated ⊤       = false
 negated ⊥       = false
 negated (¬ A)   = true
 negated (A ⇒ B) = false
+negated (A ⇔ B) = false
 negated (A ∧ B) = false
 negated (A ∨ B) = false
 negated (○ A)   = false
@@ -167,6 +171,7 @@ signs ⊤       = negated ⊤ ∷ []
 signs ⊥       = negated ⊥ ∷ []
 signs (¬ A)   = negated (¬ A) ∷ []
 signs (A ⇒ B) = negated (A ⇒ B) ∷ []
+signs (A ⇔ B) = negated (A ⇔ B) ∷ []
 signs (A ∨ B) = negated (A ∨ B) ∷ []
 signs (○ A)   = negated (○ A) ∷ []
 signs (□ A)   = negated (□ A) ∷ []
@@ -211,6 +216,7 @@ module Named (ls : Letters) (ns bs : List Formula) where
   shapeName ⊥       = noName
   shapeName (¬ A)   = noName
   shapeName (A ⇒ B) = noName
+  shapeName (A ⇔ B) = noName
   shapeName (A ∧ B) = refOf chiName (position (A ∧ B) 1 ns)
   shapeName (A ∨ B) = refOf betaName (position (A ∨ B) 1 bs)
   shapeName (○ A)   = noName
@@ -247,6 +253,7 @@ module Named (ls : Letters) (ns bs : List Formula) where
   chiChain ⊥       = false
   chiChain (¬ A)   = false
   chiChain (A ⇒ B) = false
+  chiChain (A ⇔ B) = false
   chiChain (A ∧ B) = isChi (A ∧ B)
   chiChain (A ∨ B) = isChi A ∧ᵇ chiChain B
   chiChain (○ A)   = false
@@ -267,6 +274,7 @@ module Named (ls : Letters) (ns bs : List Formula) where
     chisBelow ⊥       acc = acc
     chisBelow (¬ A)   acc = chisIn A acc
     chisBelow (A ⇒ B) acc = chisIn B (chisIn A acc)
+    chisBelow (A ⇔ B) acc = chisIn B (chisIn A acc)
     chisBelow (A ∧ B) acc = chisIn B (chisIn A acc)
     chisBelow (A ∨ B) acc = chisIn B (chisIn A acc)
     chisBelow (○ A)   acc = chisIn A acc
@@ -281,6 +289,7 @@ module Named (ls : Letters) (ns bs : List Formula) where
     betasIn ⊥       acc = acc
     betasIn (¬ A)   acc = betasIn A acc
     betasIn (A ⇒ B) acc = betasIn B (betasIn A acc)
+    betasIn (A ⇔ B) acc = betasIn B (betasIn A acc)
     betasIn (A ∧ B) acc = betasIn B (betasIn A acc)
     betasIn (A ∨ B) acc =
       if chiChain (A ∨ B) then addNew (A ∨ B) acc else betasIn B (betasIn A acc)
@@ -312,7 +321,8 @@ module Named (ls : Letters) (ns bs : List Formula) where
     fmShape c ⊥       = "⊥"
     fmShape c (¬ A)   = fmNotNamed c A (nameOf A)
     fmShape c (A ⇒ B) = impS c (fm 21 A) (fm 20 B)
-    fmShape c (A ∧ B) = fmAnd c A B
+    fmShape c (A ⇔ B) = iffS c (fm 20 A) (fm 20 B)
+    fmShape c (A ∧ B) = andS c (fm 23 A) (fm 22 B)
     fmShape c (A ∨ B) = orS c (fm 22 A) (fm 21 B)
     fmShape c (○ A)   = paren c 30 ("○ " <> fm 30 A)
     fmShape c (□ A)   = paren c 30 ("□ " <> fm 30 A)
@@ -340,6 +350,7 @@ module Named (ls : Letters) (ns bs : List Formula) where
     fmNot c A@⊥       = notS c (fm 30 A)
     fmNot c A@(¬ _)   = notS c (fm 30 A)
     fmNot c A@(_ ⇒ _) = notS c (fm 30 A)
+    fmNot c A@(_ ⇔ _) = notS c (fm 30 A)
     fmNot c A@(_ ∧ _) = notS c (fm 30 A)
     fmNot c A@(_ ∨ _) = notS c (fm 30 A)
     fmNot c A@(○ _)   = notS c (fm 30 A)
@@ -352,36 +363,12 @@ module Named (ls : Letters) (ns bs : List Formula) where
     fmNotBox c A@⊤       = notS c ("□ " <> fm 30 A)
     fmNotBox c A@⊥       = notS c ("□ " <> fm 30 A)
     fmNotBox c A@(_ ⇒ _) = notS c ("□ " <> fm 30 A)
+    fmNotBox c A@(_ ⇔ _) = notS c ("□ " <> fm 30 A)
     fmNotBox c A@(_ ∧ _) = notS c ("□ " <> fm 30 A)
     fmNotBox c A@(_ ∨ _) = notS c ("□ " <> fm 30 A)
     fmNotBox c A@(○ _)   = notS c ("□ " <> fm 30 A)
     fmNotBox c A@(□ _)   = notS c ("□ " <> fm 30 A)
     fmNotBox c A@(_ U _) = notS c ("□ " <> fm 30 A)
-
-    -- the formula  A ∧ B ;  X ⇔ Y when it is  (X ⇒ Y) ∧ (Y ⇒ X)
-    fmAnd : Nat -> Formula -> Formula -> String
-    fmAnd c (X ⇒ Y) (Y' ⇒ X') =
-      if (X ≡ᶠ X') ∧ᵇ (Y ≡ᶠ Y')
-         then paren c 19 (fm 20 X <> " ⇔ " <> fm 20 Y)
-         else andS c (fm 23 (X ⇒ Y)) (fm 22 (Y' ⇒ X'))
-    fmAnd c A@(_ ⇒ _) B@(var n) = andS c (fm 23 A) (fm 22 B)
-    fmAnd c A@(_ ⇒ _) B@⊤       = andS c (fm 23 A) (fm 22 B)
-    fmAnd c A@(_ ⇒ _) B@⊥       = andS c (fm 23 A) (fm 22 B)
-    fmAnd c A@(_ ⇒ _) B@(¬ _)   = andS c (fm 23 A) (fm 22 B)
-    fmAnd c A@(_ ⇒ _) B@(_ ∧ _) = andS c (fm 23 A) (fm 22 B)
-    fmAnd c A@(_ ⇒ _) B@(_ ∨ _) = andS c (fm 23 A) (fm 22 B)
-    fmAnd c A@(_ ⇒ _) B@(○ _)   = andS c (fm 23 A) (fm 22 B)
-    fmAnd c A@(_ ⇒ _) B@(□ _)   = andS c (fm 23 A) (fm 22 B)
-    fmAnd c A@(_ ⇒ _) B@(_ U _) = andS c (fm 23 A) (fm 22 B)
-    fmAnd c A@(var n) B         = andS c (fm 23 A) (fm 22 B)
-    fmAnd c A@⊤       B         = andS c (fm 23 A) (fm 22 B)
-    fmAnd c A@⊥       B         = andS c (fm 23 A) (fm 22 B)
-    fmAnd c A@(¬ _)   B         = andS c (fm 23 A) (fm 22 B)
-    fmAnd c A@(_ ∧ _) B         = andS c (fm 23 A) (fm 22 B)
-    fmAnd c A@(_ ∨ _) B         = andS c (fm 23 A) (fm 22 B)
-    fmAnd c A@(○ _)   B         = andS c (fm 23 A) (fm 22 B)
-    fmAnd c A@(□ _)   B         = andS c (fm 23 A) (fm 22 B)
-    fmAnd c A@(_ U _) B         = andS c (fm 23 A) (fm 22 B)
 
 showFormula : Formula -> String
 showFormula = Named.fm [] [] [] 0
@@ -402,6 +389,7 @@ fmRaw c ⊤       = "⊤"
 fmRaw c ⊥       = "⊥"
 fmRaw c (¬ A)   = notS c (fmRaw 30 A)
 fmRaw c (A ⇒ B) = impS c (fmRaw 21 A) (fmRaw 20 B)
+fmRaw c (A ⇔ B) = iffS c (fmRaw 20 A) (fmRaw 20 B)
 fmRaw c (A ∧ B) = andS c (fmRaw 23 A) (fmRaw 22 B)
 fmRaw c (A ∨ B) = orS c (fmRaw 22 A) (fmRaw 21 B)
 fmRaw c (○ A)   = paren c 30 ("○ " <> fmRaw 30 A)
@@ -1128,6 +1116,7 @@ module _ (P : Formula) where
   negF ⊥       = ¬ ⊥
   negF (¬ A)   = A
   negF (A ⇒ B) = ¬ (A ⇒ B)
+  negF (A ⇔ B) = ¬ (A ⇔ B)
   negF (A ∧ B) = ¬ (A ∧ B)
   negF (A ∨ B) = ¬ (A ∨ B)
   negF (○ A)   = ¬ ○ A
@@ -1352,6 +1341,7 @@ isVar ⊤       = false
 isVar ⊥       = false
 isVar (¬ A)   = false
 isVar (A ⇒ B) = false
+isVar (A ⇔ B) = false
 isVar (A ∧ B) = false
 isVar (A ∨ B) = false
 isVar (○ A)   = false

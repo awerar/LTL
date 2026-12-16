@@ -1,9 +1,9 @@
 {-# OPTIONS --safe --without-K --exact-split #-}
 
 -- LTL.2-Syntax.Formula -- formulas: variables (var n), the constants ⊤ and
--- ⊥, the connectives ¬, ⇒, ∧ and ∨, next ○, always □ and until U, all
+-- ⊥, the connectives ¬, ⇒, ⇔, ∧ and ∨, next ○, always □ and until U, all
 -- LTL.Statement's;
--- ⇔ and ◇ are abbreviations, and ⋀ and ⋁ are ∧ and ∨ over a list.
+-- ◇ is an abbreviation, and ⋀ and ⋁ are ∧ and ∨ over a list.
 -- Implication is ⇒ because Agda reserves →.
 --
 -- Also decidable equality ≡ᶠ, proved sound and reflexive once here; nub and
@@ -19,13 +19,13 @@ open import LTL.1-Lib.Prelude public
 -- Formulas
 --
 -- The datatype is LTL.Statement's, so the procedure runs on exactly the formulas
--- the trusted statement talks about; so is ⇔, which its axioms use.
+-- the trusted statement talks about.
 -- The prefix operators bind tightest, then U, ∧, ∨, ⇒ and ⇔, so
 -- □ A ⇒ A ∧ ○ □ A  is  (□ A) ⇒ (A ∧ (○ (□ A))), and  p U q ⇒ ◇ q  is
 -- (p U q) ⇒ (◇ q).
 
 open import LTL.Statement public
-  using (Formula; var; ⊤; ⊥; ¬_; _⇒_; _∧_; _∨_; ○_; □_; _U_; _⇔_)
+  using (Formula; var; ⊤; ⊥; ¬_; _⇒_; _⇔_; _∧_; _∨_; ○_; □_; _U_)
 
 infix  30 ◇_
 
@@ -75,14 +75,15 @@ private
   encode ⊥       = node 2 0 leaf leaf
   encode (¬ A)   = node 3 0 (encode A) leaf
   encode (A ⇒ B) = node 4 0 (encode A) (encode B)
-  encode (A ∧ B) = node 5 0 (encode A) (encode B)
-  encode (A ∨ B) = node 6 0 (encode A) (encode B)
-  encode (○ A)   = node 7 0 (encode A) leaf
-  encode (□ A)   = node 8 0 (encode A) leaf
-  encode (A U B) = node 9 0 (encode A) (encode B)
+  encode (A ⇔ B) = node 5 0 (encode A) (encode B)
+  encode (A ∧ B) = node 6 0 (encode A) (encode B)
+  encode (A ∨ B) = node 7 0 (encode A) (encode B)
+  encode (○ A)   = node 8 0 (encode A) leaf
+  encode (□ A)   = node 9 0 (encode A) leaf
+  encode (A U B) = node 10 0 (encode A) (encode B)
 
   -- The first and last clauses, no formula's code, are never used.  Exact
-  -- splitting rules out a catch-all, so "a tag of 10 or more" is spelled out.
+  -- splitting rules out a catch-all, so "a tag of 11 or more" is spelled out.
 
   decode : Tree -> Formula
   decode leaf           = ⊤
@@ -91,12 +92,13 @@ private
   decode (node 2 n l r) = ⊥
   decode (node 3 n l r) = ¬ decode l
   decode (node 4 n l r) = decode l ⇒ decode r
-  decode (node 5 n l r) = decode l ∧ decode r
-  decode (node 6 n l r) = decode l ∨ decode r
-  decode (node 7 n l r) = ○ decode l
-  decode (node 8 n l r) = □ decode l
-  decode (node 9 n l r) = decode l U decode r
-  decode (node (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc _)))))))))) n l r) = ⊤
+  decode (node 5 n l r) = decode l ⇔ decode r
+  decode (node 6 n l r) = decode l ∧ decode r
+  decode (node 7 n l r) = decode l ∨ decode r
+  decode (node 8 n l r) = ○ decode l
+  decode (node 9 n l r) = □ decode l
+  decode (node 10 n l r) = decode l U decode r
+  decode (node (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc (suc _))))))))))) n l r) = ⊤
 
   decode-encode : (A : Formula) -> decode (encode A) ≡ A
   decode-encode (var n) = refl
@@ -104,6 +106,7 @@ private
   decode-encode ⊥       = refl
   decode-encode (¬ A)   = cong ¬_ (decode-encode A)
   decode-encode (A ⇒ B) = cong₂ _⇒_ (decode-encode A) (decode-encode B)
+  decode-encode (A ⇔ B) = cong₂ _⇔_ (decode-encode A) (decode-encode B)
   decode-encode (A ∧ B) = cong₂ _∧_ (decode-encode A) (decode-encode B)
   decode-encode (A ∨ B) = cong₂ _∨_ (decode-encode A) (decode-encode B)
   decode-encode (○ A)   = cong ○_ (decode-encode A)
@@ -166,6 +169,7 @@ sub ⊤       = ⊤ ∷ []
 sub ⊥       = ⊥ ∷ []
 sub (¬ A)   = ¬ A ∷ sub A
 sub (A ⇒ B) = A ⇒ B ∷ sub A ++ sub B
+sub (A ⇔ B) = A ⇔ B ∷ sub A ++ sub B
 sub (A ∧ B) = A ∧ B ∷ sub A ++ sub B
 sub (A ∨ B) = A ∨ B ∷ sub A ++ sub B
 sub (○ A)   = ○ A ∷ sub A
@@ -181,6 +185,7 @@ sub-self ⊤       = here
 sub-self ⊥       = here
 sub-self (¬ A)   = here
 sub-self (A ⇒ B) = here
+sub-self (A ⇔ B) = here
 sub-self (A ∧ B) = here
 sub-self (A ∨ B) = here
 sub-self (○ A)   = here
@@ -213,6 +218,8 @@ sub-trans (¬ A)   here       k = k
 sub-trans (¬ A)   (there h)  k = there (sub-trans A h k)
 sub-trans (A ⇒ B) here       k = k
 sub-trans (A ⇒ B) (there h)  k = there (sub-trans₂ A B h k)
+sub-trans (A ⇔ B) here       k = k
+sub-trans (A ⇔ B) (there h)  k = there (sub-trans₂ A B h k)
 sub-trans (A ∧ B) here       k = k
 sub-trans (A ∧ B) (there h)  k = there (sub-trans₂ A B h k)
 sub-trans (A ∨ B) here       k = k
@@ -237,6 +244,12 @@ module _ (P : Formula) where
 
   sub-⇒ʳ : {A B : Formula} -> A ⇒ B ∈ sub P -> B ∈ sub P
   sub-⇒ʳ {A} {B} h = sub-trans P h (there (∈-++⁺ʳ (sub A) (sub B) (sub-self B)))
+
+  sub-⇔ˡ : {A B : Formula} -> A ⇔ B ∈ sub P -> A ∈ sub P
+  sub-⇔ˡ {A} {B} h = sub-trans P h (there (∈-++⁺ˡ (sub A) (sub B) (sub-self A)))
+
+  sub-⇔ʳ : {A B : Formula} -> A ⇔ B ∈ sub P -> B ∈ sub P
+  sub-⇔ʳ {A} {B} h = sub-trans P h (there (∈-++⁺ʳ (sub A) (sub B) (sub-self B)))
 
   sub-∧ˡ : {A B : Formula} -> A ∧ B ∈ sub P -> A ∈ sub P
   sub-∧ˡ {A} {B} h = sub-trans P h (there (∈-++⁺ˡ (sub A) (sub B) (sub-self A)))

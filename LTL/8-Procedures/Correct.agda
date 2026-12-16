@@ -100,6 +100,13 @@ module _ {St : Set} (read : St -> S.Instant) where
         (⇒ᵇ-mp (E.evalAt loop A (stage n)) (E.evalAt loop B (stage n))
                e (holds-evalAt A n h))
 
+    evalAt-holds (A ⇔ B) n e =
+      S.iff (λ ha -> evalAt-holds B n (trans (sym same) (holds-evalAt A n ha)))
+            (λ hb -> evalAt-holds A n (trans same (holds-evalAt B n hb)))
+      where
+        same : E.evalAt loop A (stage n) ≡ E.evalAt loop B (stage n)
+        same = ⇔ᵇ-sound (E.evalAt loop A (stage n)) (E.evalAt loop B (stage n)) e
+
     evalAt-holds (A ∧ B) n e =
       evalAt-holds A n (∧ᵇ-trueˡ (E.evalAt loop A (stage n)) (E.evalAt loop B (stage n)) e)
       , evalAt-holds B n (∧ᵇ-trueʳ (E.evalAt loop A (stage n)) (E.evalAt loop B (stage n)) e)
@@ -135,6 +142,11 @@ module _ {St : Set} (read : St -> S.Instant) where
     holds-evalAt (A ⇒ B) n h =
       ⇒ᵇ-intro (E.evalAt loop A (stage n)) (E.evalAt loop B (stage n))
                (λ ea -> holds-evalAt B n (h (evalAt-holds A n ea)))
+
+    holds-evalAt (A ⇔ B) n (S.iff to from) =
+      ⇔ᵇ-intro (E.evalAt loop A (stage n)) (E.evalAt loop B (stage n))
+               (λ ea -> holds-evalAt B n (to (evalAt-holds A n ea)))
+               (λ eb -> holds-evalAt A n (from (evalAt-holds B n eb)))
 
     holds-evalAt (A ∧ B) n (ha , hb) =
       ∧ᵇ-intro (E.evalAt loop A (stage n)) (E.evalAt loop B (stage n))

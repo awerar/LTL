@@ -150,6 +150,7 @@ isAtom ⊤       = false
 isAtom ⊥       = false
 isAtom (¬ A)   = false
 isAtom (A ⇒ B) = false
+isAtom (A ⇔ B) = false
 isAtom (A ∧ B) = false
 isAtom (A ∨ B) = false
 isAtom (○ A)   = true
@@ -181,6 +182,7 @@ atomIsAtom B {A} m = filter-prop isAtom (nub (sub B)) A m
 □Arg ⊥       = []
 □Arg (¬ A)   = []
 □Arg (A ⇒ B) = []
+□Arg (A ⇔ B) = []
 □Arg (A ∧ B) = []
 □Arg (A ∨ B) = []
 □Arg (○ A)   = []
@@ -193,6 +195,7 @@ atomIsAtom B {A} m = filter-prop isAtom (nub (sub B)) A m
 □Arg-inv ⊥       ()
 □Arg-inv (¬ B)   ()
 □Arg-inv (B ⇒ C) ()
+□Arg-inv (B ⇔ C) ()
 □Arg-inv (B ∧ C) ()
 □Arg-inv (B ∨ C) ()
 □Arg-inv (○ B)   ()
@@ -206,6 +209,7 @@ atomIsAtom B {A} m = filter-prop isAtom (nub (sub B)) A m
 ○Arg ⊥       = []
 ○Arg (¬ A)   = []
 ○Arg (A ⇒ B) = []
+○Arg (A ⇔ B) = []
 ○Arg (A ∧ B) = []
 ○Arg (A ∨ B) = []
 ○Arg (○ A)   = A ∷ []
@@ -218,6 +222,7 @@ atomIsAtom B {A} m = filter-prop isAtom (nub (sub B)) A m
 ○Arg-inv ⊥       ()
 ○Arg-inv (¬ B)   ()
 ○Arg-inv (B ⇒ C) ()
+○Arg-inv (B ⇔ C) ()
 ○Arg-inv (B ∧ C) ()
 ○Arg-inv (B ∨ C) ()
 ○Arg-inv (○ B)   here       = refl
@@ -234,6 +239,7 @@ UArg ⊤       = []
 UArg ⊥       = []
 UArg (¬ A)   = []
 UArg (A ⇒ B) = []
+UArg (A ⇔ B) = []
 UArg (A ∧ B) = []
 UArg (A ∨ B) = []
 UArg (○ A)   = []
@@ -246,6 +252,7 @@ UArg-inv ⊤       ()
 UArg-inv ⊥       ()
 UArg-inv (¬ C)   ()
 UArg-inv (C ⇒ D) ()
+UArg-inv (C ⇔ D) ()
 UArg-inv (C ∧ D) ()
 UArg-inv (C ∨ D) ()
 UArg-inv (○ C)   ()
@@ -255,7 +262,7 @@ UArg-inv (C U D) (there ())
 
 ------------------------------------------------------------------------
 -- The skeleton evaluation is evalSkel (LTL.Statement): ρ reads the atoms,
--- ⊤ and ⊥ are true and false, and ¬, ⇒, ∧ and ∨ are ¬ᵇ, ⇒ᵇ, ∧ᵇ and ∨ᵇ.  At
+-- ⊤ and ⊥ are true and false, and ¬, ⇒, ⇔, ∧ and ∨ are ¬ᵇ, ⇒ᵇ, ⇔ᵇ, ∧ᵇ and ∨ᵇ.  At
 -- an atom it is ρ itself.
 
 evalSkel-atom : (ρ : Formula -> Bool) (X : Formula) -> isAtom X ≡ true
@@ -265,6 +272,7 @@ evalSkel-atom ρ ⊤       ()
 evalSkel-atom ρ ⊥       ()
 evalSkel-atom ρ (¬ A)   ()
 evalSkel-atom ρ (A ⇒ B) ()
+evalSkel-atom ρ (A ⇔ B) ()
 evalSkel-atom ρ (A ∧ B) ()
 evalSkel-atom ρ (A ∨ B) ()
 evalSkel-atom ρ (○ A)   e  = refl
@@ -286,6 +294,8 @@ module _ (ρ ρ' : Formula -> Bool) (P : Formula)
   evalSkel-cong (¬ A)   m = cong ¬ᵇ_ (evalSkel-cong A (sub-¬ P m))
   evalSkel-cong (A ⇒ B) m =
     cong₂ _⇒ᵇ_ (evalSkel-cong A (sub-⇒ˡ P m)) (evalSkel-cong B (sub-⇒ʳ P m))
+  evalSkel-cong (A ⇔ B) m =
+    cong₂ _⇔ᵇ_ (evalSkel-cong A (sub-⇔ˡ P m)) (evalSkel-cong B (sub-⇔ʳ P m))
   evalSkel-cong (A ∧ B) m =
     cong₂ _∧ᵇ_ (evalSkel-cong A (sub-∧ˡ P m)) (evalSkel-cong B (sub-∧ʳ P m))
   evalSkel-cong (A ∨ B) m =
@@ -305,6 +315,7 @@ module _ (f : Formula -> Bool)
          (ft : f ⊤ ≡ true) (ff : f ⊥ ≡ false)
          (fn : (X : Formula) -> f (¬ X) ≡ ¬ᵇ f X)
          (fi : (X Y : Formula) -> f (X ⇒ Y) ≡ f X ⇒ᵇ f Y)
+         (fe : (X Y : Formula) -> f (X ⇔ Y) ≡ f X ⇔ᵇ f Y)
          (fa : (X Y : Formula) -> f (X ∧ Y) ≡ f X ∧ᵇ f Y)
          (fo : (X Y : Formula) -> f (X ∨ Y) ≡ f X ∨ᵇ f Y) where
 
@@ -315,6 +326,8 @@ module _ (f : Formula -> Bool)
   evalSkel-agree (¬ A)   = trans (cong ¬ᵇ_ (evalSkel-agree A)) (sym (fn A))
   evalSkel-agree (A ⇒ B) =
     trans (cong₂ _⇒ᵇ_ (evalSkel-agree A) (evalSkel-agree B)) (sym (fi A B))
+  evalSkel-agree (A ⇔ B) =
+    trans (cong₂ _⇔ᵇ_ (evalSkel-agree A) (evalSkel-agree B)) (sym (fe A B))
   evalSkel-agree (A ∧ B) =
     trans (cong₂ _∧ᵇ_ (evalSkel-agree A) (evalSkel-agree B)) (sym (fa A B))
   evalSkel-agree (A ∨ B) =
@@ -351,6 +364,7 @@ instantiate σ ⊤       = ⊤
 instantiate σ ⊥       = ⊥
 instantiate σ (¬ A)   = ¬ instantiate σ A
 instantiate σ (A ⇒ B) = instantiate σ A ⇒ instantiate σ B
+instantiate σ (A ⇔ B) = instantiate σ A ⇔ instantiate σ B
 instantiate σ (A ∧ B) = instantiate σ A ∧ instantiate σ B
 instantiate σ (A ∨ B) = instantiate σ A ∨ instantiate σ B
 instantiate σ (○ A)   = ○ instantiate σ A
@@ -366,6 +380,8 @@ evalSkel-instantiate ρ σ ⊥       = refl
 evalSkel-instantiate ρ σ (¬ A)   = cong ¬ᵇ_ (evalSkel-instantiate ρ σ A)
 evalSkel-instantiate ρ σ (A ⇒ B) =
   cong₂ _⇒ᵇ_ (evalSkel-instantiate ρ σ A) (evalSkel-instantiate ρ σ B)
+evalSkel-instantiate ρ σ (A ⇔ B) =
+  cong₂ _⇔ᵇ_ (evalSkel-instantiate ρ σ A) (evalSkel-instantiate ρ σ B)
 evalSkel-instantiate ρ σ (A ∧ B) =
   cong₂ _∧ᵇ_ (evalSkel-instantiate ρ σ A) (evalSkel-instantiate ρ σ B)
 evalSkel-instantiate ρ σ (A ∨ B) =

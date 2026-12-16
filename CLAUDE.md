@@ -10,8 +10,8 @@ derivation or a certified finite lasso countermodel.
   semantics, `Valid`, the proof system `⊢`, `LassoCountermodel`,
   `DecisionProcedure`, and the record `Statement` of obligations). **Never edit
   it**; if it needs a change, tell the user. `Formula` with its constructors
-  and `⇔` (re-exported by `LTL/2-Syntax/Formula.agda`), `⊢` (by `Deriv`),
-  `not`/`imp`/`and`/`or` (as `¬ᵇ`/`⇒ᵇ`/`∧ᵇ`/`∨ᵇ`, by `Prelude`), `⊎`, `Σ`,
+  (re-exported by `LTL/2-Syntax/Formula.agda`), `⊢` (by `Deriv`),
+  `not`/`imp`/`eq`/`and`/`or` (as `¬ᵇ`/`⇒ᵇ`/`⇔ᵇ`/`∧ᵇ`/`∨ᵇ`, by `Prelude`), `⊎`, `Σ`,
   `×` (by `Prelude`) and `Empty`/`Unit` (by `Base`) are its own, with the
   same fixities, and
   `Bool`/`List` are Agda's builtins, so its `Instant`/`Period` use our types.
@@ -29,9 +29,9 @@ derivation or a certified finite lasso countermodel.
   the full list). The modules in `LTL/Benchmarks/`
   (`KnownVerdicts`, `WorkedExample`) are slow; the core proof
   modules should stay fast.
-- Language: `var n`, `⊤`, `⊥`, `¬ A`, `A ⇒ B`, `A ∧ B`, `A ∨ B`, `○ A`
-  (next), `□ A` (always), `A U B` (until, `infixr 25`). `A ⇔ B` and `◇ A`
-  are abbreviations
+- Language: `var n`, `⊤`, `⊥`, `¬ A`, `A ⇒ B`, `A ⇔ B`, `A ∧ B`, `A ∨ B`,
+  `○ A` (next), `□ A` (always), `A U B` (until, `infixr 25`). `◇ A` is an
+  abbreviation
   (`LTL/2-Syntax/Formula.agda`, with `⋀`/`⋁` over lists). Implication is `⇒` because Agda
   reserves `→`. Lemma names use the same symbols (`⇒Trans`, `□Elim`, `k□`,
   `uPersist`).
@@ -222,7 +222,7 @@ rest, are unnumbered and sort last. Folder names never equal a module name.
 0. **Specification** (root) — `Statement` (read-only, see above).
 1. **Foundations** (`1-Lib/`) — `Base` (Nat and Bool from `Agda.Builtin`, `Statement`'s Empty and Unit,
    `≡`, `shareEq`); `Prelude` (`≡ⁿ`, Agda's builtin test, `Statement`'s `⊎`, `Σ`, `×`, List from `Agda.Builtin.List`, `∈`, `⊆`,
-   `nth`, Boolean connectives (`¬ᵇ ⇒ᵇ ∧ᵇ ∨ᵇ` are `Statement`'s) and all Boolean lemmas, `refuteTrue`, and
+   `nth`, Boolean connectives (`¬ᵇ ⇒ᵇ ⇔ᵇ ∧ᵇ ∨ᵇ` are `Statement`'s) and all Boolean lemmas, `refuteTrue`, and
    membership in both directions for `++`, `map`, `filter`, `any`, `all`).
    Generic set layer, used by the graph layer at
    any node type: `ListTests` (Boolean tests over lists, `untilList` (Until
@@ -261,7 +261,7 @@ rest, are unnumbered and sort last. Folder names never equal a module name.
    inside the P-modules their names read `Reaches ws`, `Cert fs ws`, and
    outside they take P first, `Cert (¬ Q) fs ws`.
 2. **Syntax and proof system** (`2-Syntax/`) — `Formula` (`Statement`'s datatype,
-   abbreviations (with `lit`, `⋀`/`⋁`), decidable `≡ᶠ` (equality of the
+   the abbreviation `◇` (with `lit`, `⋀`/`⋁`), decidable `≡ᶠ` (equality of the
    formulas' codes as trees, `encode`, injective by `decode-encode`, so only
    those two match on every constructor), the subformula list `sub`); `Skel` (the propositional skeleton: `Statement`'s
    `evalSkel` is the one propositional evaluation, of a reading ρ of the atoms;
@@ -286,7 +286,7 @@ rest, are unnumbered and sort last. Folder names never equal a module name.
 3. **Derived rules** (`3-Rules/`) — `Prop` (the
    propositional rules the proof uses, each one pc node at a scheme over
    `a b c d` closed by modus ponens: `⇒Trans` (L1), `combine`,
-   `∧Fst`/`∧Snd`,
+   `∧Fst`/`∧Snd`, `⇔Fwd`/`⇔Bwd` (the halves of a biconditional),
    `¬⊥`, `refute` and `modusTollens`, and `refuteUnder`/`contradictUnder`,
    refutations under a hypothesis;
    and `mpChain`, modus ponens along an implication chain `⇒List`; and

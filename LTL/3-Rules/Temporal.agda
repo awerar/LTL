@@ -33,10 +33,10 @@ private
 -- and backward halves of (Lin).
 
 linFwd : ⊢ ○ ¬ A ⇒ ¬ ○ A
-linFwd = mp ∧Fst lin
+linFwd = mp ⇔Fwd lin
 
 linBwd : ⊢ ¬ ○ A ⇒ ○ ¬ A
-linBwd = mp ∧Snd lin
+linBwd = mp ⇔Bwd lin
 
 -- The parts of (Exp), each one pc node after the axiom.
 □Elim : ⊢ □ A ⇒ A
@@ -123,10 +123,10 @@ indUnder f = ⇒Trans (⇒Trans □Twice (□Mono (stepUnder f))) ind
 -- (T5), e = ○ ¬ (A U B)).
 
 uexpFwd : ⊢ A U B ⇒ B ∨ (A ∧ ○ (A U B))
-uexpFwd = mp ∧Fst uexp
+uexpFwd = mp ⇔Fwd uexp
 
 uexpBwd : ⊢ B ∨ (A ∧ ○ (A U B)) ⇒ A U B
-uexpBwd = mp ∧Snd uexp
+uexpBwd = mp ⇔Bwd uexp
 
 -- The state instances: B now gives A U B, and A U B needs A or B now.
 uNow : ⊢ B ⇒ A U B
