@@ -15,24 +15,15 @@ checked out); `proofsizes.py` exports a commit with `git archive` to a
 temporary directory, typechecks it from scratch and runs that commit's
 `decide` on the 46 formulas of Figure 11 (Schmitt & Goubault-Larrecq).
 
-## Using the charts in the slides
+## The charts in the slides
 
-The SVGs are 10 × 5 in, with a transparent background, and keep their text as
-text in Fira Sans (the Metropolis font), so Typst sets the labels in the
-slides' own font:
-
-```typst
-#slide(title: [How the code evolved])[
-  #image("history/code-size.svg", width: 100%)
-]
-```
-
-Typst can also read the data directly, for a chart drawn in Typst itself (for
-example with `lilaq` or `cetz-plot`):
-
-```typst
-#let commits = csv("history/commits.csv", row-type: dictionary)
-```
+The slides draw five of the charts in Typst, with `lilaq`
+(`docs/presentation/charts.typ`), so they share the slides' font and sizes.
+`plot.py` writes their data to `slides/`, one small table each, with time in
+days since Monday 9 November: `code-size.csv`, `churn.csv`,
+`proof-sizes.csv`, `speed.csv` (the five versions compared) and `lassos.csv`
+(how many countermodels have each length, before and after). The SVGs here
+are the same charts drawn by matplotlib, for reading outside the slides.
 
 Colours: blue `#257de0` is the proof path (`Statement`, `Main`, layers 1–8),
 orange `#eb811b` (Metropolis' accent) the display layer, green `#00b894` the

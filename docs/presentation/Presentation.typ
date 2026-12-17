@@ -7,6 +7,7 @@
 // drawings in figures.typ; this file holds the slides' content.
 #import "style.typ": *
 #import "figures.typ": *
+#import "charts.typ": code-size-chart, churn-chart, proof-sizes-chart, speed-chart, lasso-chart
 
 #show: presentation.with(
   title: [A decision procedure for Linear Temporal Logic in Agda],
@@ -807,29 +808,30 @@ then repeating forever:
   (back to time 2)
 ```.text))
 
-// The history charts are drawn by tools/repo-history/plot.py into
-// docs/history (rerun collect.py and plot.py to bring them up to date).
+// The history charts are drawn by charts.typ from the tables
+// tools/repo-history/plot.py writes (rerun collect.py and plot.py to bring
+// them up to date).
 == Code size over time
 
-#align(center + horizon, image("../history/code-size.svg", width: 90%))
+#align(center + horizon, code-size-chart())
 
-== Edits
+== Edits over time
 
-#align(center + horizon, image("../history/churn.svg", width: 90%))
+#align(center + horizon, churn-chart())
 
 // Each commit's own decide on the 46 formulas of Figure 11, stopped after
 // 3 minutes (tools/repo-history/proofsizes.py).
 == Derivation size over time
 
-#align(center + horizon, image("../history/proof-sizes.svg", width: 90%))
+#align(center + horizon, proof-sizes-chart())
 
 == Decision runtime over time
 
-#align(center + horizon, image("../history/speed.svg", width: 90%))
+#align(center + horizon, speed-chart())
 
 == Lasso length over time
 
-#align(center + horizon, image("../history/lassos.svg", width: 90%))
+#align(center + horizon, lasso-chart())
 
 = Conclusions
 

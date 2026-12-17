@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Draw the history charts from docs/history/*.csv into docs/history/*.svg.
+"""Draw the history charts from docs/history/*.csv into docs/history/*.svg,
+and write the tables the slides draw five of them from (docs/history/slides,
+read by docs/presentation/charts.typ).
 
-Sized for a 16:9 slide below its title (10 x 5 in); text in the Metropolis
-theme's dark colour, set in Fira Sans when the viewer has it (text stays text
-in the SVG, so Typst sets it in the slides' own font).
+The SVGs are 10 x 5 in, text in the Metropolis theme's dark colour.
 """
 import csv, datetime as dt, os, statistics, subprocess
 from collections import Counter, defaultdict
@@ -299,7 +299,8 @@ def lassos(P, M):
     for ax, c, label in ((axes[0], first, date[first].strftime("%-d %b")), (axes[1], last, "Today")):
         count = Counter(found[c])
         for n in range(lo, hi + 1):
-            ax.plot(range(count[n]), [n] * count[n], "o", ms=9, color=PROOF, mew=0)
+            ax.axhline(n, color=GRID, lw=1, zorder=1)
+            ax.plot(range(count[n]), [n] * count[n], "o", ms=9, color=PROOF, mew=0, zorder=2)
         for side in ("left", "right", "top", "bottom"):
             ax.spines[side].set_visible(False)
         ax.grid(False)
@@ -324,6 +325,58 @@ def hours(C):
     save(fig, "hours")
 
 
+# The slides draw their charts in Typst (docs/presentation/charts.typ) from
+# these tables, written to docs/history/slides/: time is in days since the
+# Monday the code-size chart starts on.
+ORIGIN = dt.datetime(2026, 11, 9)
+
+
+def days(t):
+    return round((t - ORIGIN).total_seconds() / 86400, 4)
+
+
+def write(name, header, table):
+    os.makedirs(os.path.join(D, "slides"), exist_ok=True)
+    with open(os.path.join(D, "slides", name + ".csv"), "w", newline="") as f:
+        out = csv.writer(f, lineterminator="\n")
+        out.writerow(header)
+        out.writerows(table)
+
+
+def slide_tables(P, M):
+    """The data of the five slide charts, one table each."""
+    # Code lines by part after each commit, from the last commit before the
+    # origin; a last row half a day on, so the final step shows.
+    start = max(i for i, r in enumerate(M) if when(r) <= ORIGIN)
+    code = [(max(0, days(when(r))), int(r["spec_code"]) + int(r["proof_code"]),
+             int(r["display_code"]), int(r["tests_code"])) for r in M[start:]]
+    code.append((code[-1][0] + 0.5,) + code[-1][1:])
+    write("code-size", ("day", "proof", "display", "tests"), code)
+
+    add, rem = Counter(), Counter()
+    for r in M[1:]:                     # the initial import is off the scale
+        d = when(r).replace(hour=0, minute=0, second=0)
+        add[d] += int(r["agda_added"]); rem[d] += int(r["agda_deleted"])
+    write("churn", ("day", "added", "deleted"),
+          [(days(d), add[d], rem[d]) for d in sorted(add)])
+
+    date, commits, size, lasso, secs = probed(P, M)
+    write("proof-sizes", ("formula", "day", "size"),
+          [(f, days(date[c]), n) for c in commits for f, n in sorted(size[c].items()) if n > 0])
+
+    write("speed", ("date", "decided", "seconds"),
+          [(date[c].strftime("%-d %b"), len(size[c]),
+            round(sum(secs[c].values())) if len(size[c]) == 46 else "")
+           for c in MILESTONES if c in size])
+
+    found = {c: [n for n in lasso[c].values() if n > 0] for c in commits}
+    full = max(len(v) for v in found.values())
+    complete = [c for c in commits if len(found[c]) == full]
+    before, after = Counter(found[complete[0]]), Counter(found[complete[-1]])
+    write("lassos", ("length", "before", "after"),
+          [(n, before[n], after[n]) for n in range(min(before | after), max(before | after) + 1)])
+
+
 def main():
     C = rows("commits.csv")
     code_size(C); proof_path(C); churn(C); layers(rows("files.csv")); review(C)
@@ -333,6 +386,7 @@ def main():
     T = [tuple(r) for r in csv.reader(open(os.path.join(D, "checktimes.csv")))] \
         if os.path.exists(os.path.join(D, "checktimes.csv")) else []
     proof_sizes(P, C); speed(P, T, C); lassos(P, C)
+    slide_tables(P, C)
 
 
 if __name__ == "__main__":
