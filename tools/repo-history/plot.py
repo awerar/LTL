@@ -45,8 +45,9 @@ def date_axis(ax):
     ax.grid(axis="x", visible=False)
 
 
-def save(fig, name):
-    fig.tight_layout()
+def save(fig, name, tight=True):
+    if tight:
+        fig.tight_layout()
     fig.savefig(os.path.join(D, name + ".svg"))
     fig.savefig(os.path.join(D, name + ".png"), dpi=200)
     plt.close(fig)
@@ -66,12 +67,12 @@ def code_size(C):
     ax.yaxis.set_major_formatter(thousands)
     ax.set_ylabel("Lines of Agda code")
     date_axis(ax)
-    events = [("2026-11-10", "Unicode\nsyntax"), ("2026-11-19", "One procedure\nof three kept"),
+    events = [("2026-11-19", "One procedure\nof three kept"),
               ("2026-12-03", "Until\nadded"), ("2026-12-08", "Readable\nproofs")]
     top = max(sum(p[1][i] for p in parts) for i in range(len(xs)))
     for d, label in events:
         x = dt.datetime.fromisoformat(d)
-        ax.axvline(x, color=INK, lw=0.8, ls=(0, (2, 2)))
+        ax.axvline(x, ymax=1.02 / 1.22, color=INK, lw=0.8, ls=(0, (2, 2)))   # stops below its label
         ax.text(x, top * 1.04, label, fontsize=11, color=MUTED, ha="center", va="bottom")
     ax.set_ylim(0, top * 1.22)
     y = 0
@@ -191,58 +192,125 @@ def line_age(A):
     save(fig, "line-age")
 
 
-def proof_sizes(P, M):
-    """Derivation size (constructors of ⊢) of decide's answer on the 22 valid
-    Figure 11 formulas, at the probed commits."""
-    if not P:
-        return
+def probed(P, M):
+    """Per probed commit (in time order): its date, and for each formula decided
+    within the time limit its derivation size (0 for a countermodel), lasso
+    length (0 for a derivation) and the seconds it took."""
     date = {r["hash"]: when(r) for r in M}
-    by = defaultdict(dict)
-    for c, f, s, t in P:
+    size, lasso, secs = defaultdict(dict), defaultdict(dict), defaultdict(dict)
+    for c, f, s, l, t in P:
         if s.isdigit():
-            by[c][f] = int(s)
-    valid = sorted({f for c in by for f, s in by[c].items() if s > 0})
-    commits = sorted((c for c in by if c in date), key=lambda c: date[c])
+            size[c][f] = int(s); lasso[c][f] = int(l); secs[c][f] = float(t)
+    commits = sorted((c for c in size if c in date), key=lambda c: date[c])
+    return date, commits, size, lasso, secs
+
+
+def proof_sizes(P, M):
+    """Rule applications in decide's proof of each valid Figure 11 formula, at
+    the probed commits; a formula not decided within the time limit is absent."""
+    date, commits, size, _, _ = probed(P, M)
     if len(commits) < 3:                 # not a history yet: run proofsizes.py on more commits
         return
+    valid = sorted({f for c in commits for f, n in size[c].items() if n > 0})
     fig, ax = plt.subplots()
     for f in valid:
-        pts = [(date[c], by[c][f]) for c in commits if by[c].get(f)]
-        ax.plot([p[0] for p in pts], [p[1] for p in pts], color=PROOF, alpha=0.25, lw=1.2)
-    med = [(date[c], statistics.median([by[c][f] for f in valid if by[c].get(f)]))
-           for c in commits if any(by[c].get(f) for f in valid)]
-    ax.plot([m[0] for m in med], [m[1] for m in med], color=DISPLAY, lw=2.5, marker="o", ms=7,
-            mec="white", mew=1.5, label="Median of the 22 valid formulas")
-    ax.plot([], [], color=PROOF, alpha=0.4, lw=1.2, label="One valid formula")
+        if f == "axT":
+            continue
+        pts = [(date[c], size[c][f]) for c in commits if size[c].get(f)]
+        ax.plot([p[0] for p in pts], [p[1] for p in pts], color=PROOF, alpha=0.35, lw=1.2,
+                marker="o", ms=3)
+    pts = [(date[c], size[c]["axT"]) for c in commits if size[c].get("axT")]
+    ax.plot([p[0] for p in pts], [p[1] for p in pts], color=DISPLAY, lw=2.5, marker="o", ms=7,
+            mec="white", mew=1.5, label="□ p ⇒ p", zorder=3)
+    ax.annotate(f"{pts[0][1]:,}", pts[0], textcoords="offset points", xytext=(0, 10),
+                ha="center", va="bottom", fontsize=12)
+    ax.annotate(f"{pts[-1][1]:,}", pts[-1], textcoords="offset points", xytext=(10, 0),
+                ha="left", va="center", fontsize=12)
+    ax.set_xlim(right=pts[-1][0] + dt.timedelta(days=1.5))
+    ax.plot([], [], color=PROOF, alpha=0.5, lw=1.2, marker="o", ms=3, label="Other valid formulas")
     ax.set_yscale("log")
+    ax.set_ylim(top=max(p[1] for p in pts) * 8)
     ax.yaxis.set_major_formatter(thousands)
-    ax.set_ylabel("Derivation size (rule applications)")
+    ax.set_ylabel("Proof size (rule applications)")
     date_axis(ax)
     ax.legend(loc="upper right")
     save(fig, "proof-sizes")
 
 
+# The versions the runtime chart compares: the last before the search could
+# get far, and the days it decided more, or all 46 faster.
+UNDONE = "#c5cdcf"     # not decided within the limit: a grey that holds on a white slide
+MILESTONES = ["a81d37c", "11707da", "47a19a4", "f971585", "b62d01f"]
+
+
 def speed(P, T, M):
-    """Seconds to typecheck from scratch, and to decide all 46 formulas."""
-    if not T:
+    """Per milestone: which of the 46 Figure 11 formulas it decides within the
+    time limit (a dot each, filled if decided), and the seconds for all of
+    them, or a bar to the limit where it was stopped."""
+    date, commits, size, _, secs = probed(P, M)
+    ms = [c for c in MILESTONES if c in size]
+    if len(ms) < 3:
         return
-    date = {r["hash"]: when(r) for r in M}
-    total = Counter(); n = Counter()
-    for c, f, s, t in P:
-        total[c] += float(t); n[c] += 1
-    load = {r[0]: float(r[1]) for r in T if r[1]}
-    full = sorted((c for c in load if c in date and n[c] == 46), key=lambda c: date[c])
-    if len(full) < 3:
+    limit, total = 180, 46
+    fig, (left, right) = plt.subplots(1, 2, figsize=(10, 4.6), sharey=True,
+                                      gridspec_kw={"width_ratios": [1.25, 1]})
+    for y, c in enumerate(ms[::-1]):
+        done = len(size[c])
+        for k in range(total):              # two rows of 23 dots
+            x, dy = k % 23, (0.14 if k < 23 else -0.14)
+            left.plot(x, y + dy, "o", ms=6.5, mew=0, color=PROOF if k < done else UNDONE)
+        if done == total:
+            right.barh(y, sum(secs[c].values()), color=PROOF, height=0.55)
+            right.text(sum(secs[c].values()) + 4, y, f"{sum(secs[c].values()):.0f} s",
+                       va="center", fontsize=13)
+        else:
+            right.barh(y, limit, color=UNDONE, height=0.55, hatch="///", edgecolor="#9fabae",
+                       linewidth=0)
+    right.axvline(limit, color=MUTED, lw=1, ls=(0, (4, 3)))
+    left.set_yticks(range(len(ms)), [date[c].strftime("%-d %b") for c in ms[::-1]], color=INK)
+    left.set_xlim(-1, 23)
+    left.set_xticks([])
+    left.set_xlabel("Formulas decided (of 46)")
+    right.set_xlim(0, 200)
+    right.set_xticks([0, 60, 120, 180], ["0 s", "60 s", "120 s", "3 min"])
+    right.set_xlabel("Time for all 46")
+    for ax in (left, right):
+        ax.grid(axis="y", visible=False)
+        ax.tick_params(axis="y", length=0)
+    left.grid(axis="x", visible=False)
+    fig.subplots_adjust(left=0.12, right=0.97, top=0.96, bottom=0.2, wspace=0.08)
+    save(fig, "speed", tight=False)
+
+
+def lassos(P, M):
+    """The lasso (start, stem and cycle) of each invalid Figure 11 formula, a
+    dot each in the row of its length: at the first commit that refuted them
+    all, and today."""
+    date, commits, size, lasso, _ = probed(P, M)
+    found = {c: [n for n in lasso[c].values() if n > 0] for c in commits}
+    full = max(len(v) for v in found.values())
+    complete = [c for c in commits if len(found[c]) == full]
+    if len(complete) < 2:
         return
-    fig, axes = plt.subplots(1, 2, figsize=(10, 4.6))
-    for ax, ys, title in ((axes[0], [load[c] for c in full], "Typecheck from scratch"),
-                          (axes[1], [total[c] for c in full], "Decide all 46 formulas")):
-        ax.plot([date[c] for c in full], ys, color=PROOF, marker="o", ms=7, mec="white", mew=1.5)
-        ax.set_title(title + " (s)", loc="left", fontsize=15, color=INK)
-        ax.set_ylim(0, max(ys) * 1.15)
-        date_axis(ax)
-        ax.xaxis.set_major_locator(mdates.WeekdayLocator(byweekday=mdates.MO, interval=2))
-    save(fig, "speed")
+    first, last = complete[0], complete[-1]
+    lo = min(found[first] + found[last]); hi = max(found[first] + found[last])
+    width = max(max(Counter(found[c]).values()) for c in (first, last))
+    fig, axes = plt.subplots(1, 2, figsize=(10, 4.6), sharey=True, gridspec_kw={"wspace": 0.05})
+    for ax, c, label in ((axes[0], first, date[first].strftime("%-d %b")), (axes[1], last, "Today")):
+        count = Counter(found[c])
+        for n in range(lo, hi + 1):
+            ax.plot(range(count[n]), [n] * count[n], "o", ms=9, color=PROOF, mew=0)
+        for side in ("left", "right", "top", "bottom"):
+            ax.spines[side].set_visible(False)
+        ax.grid(False)
+        ax.set_xticks([])
+        ax.tick_params(axis="y", length=0)
+        ax.set_xlim(-0.8, width + 0.5)
+        ax.set_title(label, fontsize=15, color=INK, loc="left")
+    axes[0].set_yticks(range(lo, hi + 1))
+    axes[0].set_ylim(hi + 0.6, lo - 0.6)
+    axes[0].set_ylabel("Lasso length")
+    save(fig, "lassos")
 
 
 def hours(C):
@@ -264,7 +332,7 @@ def main():
         if os.path.exists(os.path.join(D, "proofsizes.csv")) else []
     T = [tuple(r) for r in csv.reader(open(os.path.join(D, "checktimes.csv")))] \
         if os.path.exists(os.path.join(D, "checktimes.csv")) else []
-    proof_sizes(P, C); speed(P, T, C)
+    proof_sizes(P, C); speed(P, T, C); lassos(P, C)
 
 
 if __name__ == "__main__":

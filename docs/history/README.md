@@ -48,7 +48,9 @@ tests and benchmarks; the trio is checked for colour-blind separation.
 | `churn.svg` | Agda lines added and deleted per day |
 | `line-age.svg` | Today's code lines by the day they were last written (git blame) |
 | `review.svg` | Definitions marked in the review ledger `docs/review.tsv` |
-| `proof-sizes.svg`, `speed.svg` | Derivation sizes and timings at past commits; drawn once `proofsizes.py` has run on at least three commits |
+| `proof-sizes.svg` | Rule applications in the proof `decide` gives each valid Figure 11 formula, at 15 commits (absent where not decided within 3 minutes) |
+| `speed.svg` | Five milestones: a dot per Figure 11 formula, filled if decided within 3 minutes, and the seconds for all 46 (hatched where the run was stopped) |
+| `lassos.svg` | A dot per invalid formula, in the row of its lasso length (start, stem and cycle): on 2 December, the first commit to refute all 24, and today |
 | `hours.svg` | Commits by hour of the day |
 
 ## Facts
@@ -62,6 +64,19 @@ tests and benchmarks; the trio is checked for colour-blind separation.
   evaluator, after a 10 s typecheck from scratch. The 22 valid ones get
   derivations of 7 to 4,158 rule applications (median 337, 13,120 in all);
   the largest is K5, `□ ◇ (p ∨ q) ⇔ □ ◇ p ∨ □ ◇ q`.
+- Running each commit's own `decide` with a 3-minute limit: until
+  23 November it proves `□ p ⇒ p` and refutes `p ⇒ □ p`, then gets stuck on
+  the third formula, `◇ □ p ⇒ □ ◇ p`. On 1 December it decides 20 of the 46;
+  from 2 December all but K5, in 73–116 s; from the evening of 8 December
+  all 46, the 45
+  other than K5 in 7–14 s. The proof of L,
+  `□ (p ∧ □ p ⇒ q) ∨ □ (q ∧ □ q ⇒ p)`, went from 21,613 rule applications
+  (2 December) to 1,557 (8 December).
+- Countermodels shrank too: up to the morning of 8 December the 24 invalid
+  formulas got lassos of 3 to 12 states (mean 5.4); from "Shorter
+  derivations and countermodels" (8 December) 3 to 6 (mean 4.0).
+- The timings ran four or five commits at a time on one machine, so they are
+  rough: good for the trend, not for the last second.
 
 
 **Less code, more logic.**

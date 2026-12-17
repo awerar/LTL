@@ -11,10 +11,11 @@ typecheck the probe from scratch, and when each answer arrives.
 
     tools/repo-history/proofsizes.py [--jobs N] [--timeout S] COMMIT...
 
-Appends to docs/history/proofsizes.csv (commit, formula, size, seconds) and
+Appends to docs/history/proofsizes.csv (commit, formula, derivation size,
+lasso length, seconds) and
 docs/history/checktimes.csv (commit, seconds to load).
 """
-import argparse, csv, json, os, re, select, shutil, subprocess, sys, tempfile, time
+import argparse, csv, json, os, re, select, shutil, subprocess, sys, tempfile, threading, time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 ROOT = subprocess.check_output(["git", "rev-parse", "--show-toplevel"], text=True).strip()
@@ -67,21 +68,33 @@ def probe(commit, timeout, names, body):
     dec = scc or module_of(tree, r"^decide *:")
     fn = "decideSCC" if scc else "decide"
     size = module_of(tree, r"^derivSize( |$)")
-    form = module_of(tree, r"^(data Formula|open import LTL\.Statement)", prefer=r"Formula$")
+    shape = module_of(tree, r"^cmCycle *:")
+    # The lasso's states: the start, the stem and the cycle.  Until 8 December
+    # cmRest lists the stem followed by the cycle; later cmStem the stem alone.
+    stem_fn = "cmStem" if module_of(tree, r"^cmStem *:") and not module_of(tree, r"^cmRest *:") else "cmRest"
+    lasso = ("suc (len (L.cmStem Q c) + len (L.cmCycle Q c))" if stem_fn == "cmStem"
+             else "suc (len (L.cmRest Q c))")
+    form = module_of(tree, r"^module LTL\.([\w-]+\.)?Formula ")      # LTL/…/Formula.agda
     prel = module_of(tree, r"^module LTL\.(\d-Lib\.|Lib\.)?Prelude")
     src = f"""module Probe where
 open import Agda.Builtin.Nat
 open import {form}
-open import {prel} using (inl; inr)
+open import {prel} using (inl; inr; List; []; _∷_)   -- the commit's own List
 import {dec} as D
 import {size} as I
+import {shape} as L
 
 {body}
 
-size : Formula -> Nat
+len : {{A : Set}} -> List A -> Nat
+len []       = zero
+len (_ ∷ xs) = suc (len xs)
+
+-- The derivation's size and 0, or 0 and the countermodel's lasso length.
+size : Formula -> List Nat
 size Q with D.{fn} Q
-... | inl d = I.derivSize d
-... | inr _ = 0
+... | inl d = I.derivSize d ∷ 0 ∷ []
+... | inr c = 0 ∷ {lasso} ∷ []
 """
     probe_file = os.path.join(tree, "Probe.agda")
     open(probe_file, "w", encoding="utf-8").write(src)
@@ -92,6 +105,9 @@ size Q with D.{fn} Q
     proc = subprocess.Popen(["agda", "--interaction-json"], cwd=tree, stdin=subprocess.PIPE,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     proc.stdin.write("\n".join(cmds) + "\n"); proc.stdin.close()
+    # Agda answers a long computation in one line, so a read can block past the
+    # time limit: a watchdog kills it then, and the answers so far are kept.
+    watchdog = threading.Timer(timeout, proc.kill); watchdog.start()
     start = last = time.time()
     loaded, results, i, error = None, [], 0, ""
     while time.time() - start < timeout and i < len(names):
@@ -117,12 +133,13 @@ size Q with D.{fn} Q
             error = str(info.get("error", info))[:500]
             if loaded is None:
                 break
-            results.append((names[i], "", round(time.time() - last, 2))); last = time.time(); i += 1
+            results.append((names[i], "", "", round(time.time() - last, 2))); last = time.time(); i += 1
         elif info.get("kind") == "NormalForm":
             now = time.time()
-            results.append((names[i], info.get("expr", ""), round(now - last, 2)))
+            nums = re.findall(r"\d+", info.get("expr", ""))
+            results.append((names[i], *(nums + ["", ""])[:2], round(now - last, 2)))
             last = now; i += 1
-    proc.kill()
+    watchdog.cancel(); proc.kill()
     shutil.rmtree(tree, ignore_errors=True)
     print(f"{short}: {fn} from {dec}; load {None if loaded is None else round(loaded - start)} s, "
           f"{i}/{len(names)} formulas in {round(time.time() - start)} s {error}", file=sys.stderr)
@@ -145,8 +162,8 @@ def main():
                 csv.writer(fh).writerow([short, load, len(results), error])
             with open(os.path.join(OUT, "proofsizes.csv"), "a", newline="") as fh:
                 w = csv.writer(fh)
-                for n, s, t in results:
-                    w.writerow([short, n, s, t])
+                for n, s, l, t in results:
+                    w.writerow([short, n, s, l, t])
 
 
 if __name__ == "__main__":
