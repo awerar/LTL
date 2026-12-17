@@ -19,7 +19,7 @@ D = os.path.join(ROOT, "docs", "history")
 INK, MUTED, GRID = "#23373b", "#6b7b7e", "#e3e6e6"
 PROOF, DISPLAY, TESTS, EXTRA = "#257de0", "#eb811b", "#00b894", "#6a4ce2"   # validated order
 plt.rcParams.update({
-    "svg.fonttype": "none", "font.family": "sans-serif",
+    "svg.fonttype": "none", "svg.hashsalt": "history", "font.family": "sans-serif",
     "font.sans-serif": ["Fira Sans", "DejaVu Sans"], "font.size": 15,
     "text.color": INK, "axes.labelcolor": INK, "xtick.color": MUTED, "ytick.color": MUTED,
     "axes.edgecolor": GRID, "axes.grid": True, "grid.color": GRID, "grid.linewidth": 0.8,
@@ -48,9 +48,14 @@ def date_axis(ax):
 def save(fig, name, tight=True):
     if tight:
         fig.tight_layout()
-    fig.savefig(os.path.join(D, name + ".svg"))
+    fig.savefig(os.path.join(D, name + ".svg"), metadata={"Date": None})   # same data, same file
     fig.savefig(os.path.join(D, name + ".png"), dpi=200)
     plt.close(fig)
+
+
+# The turns the code-size charts mark, at the commits that made them.
+EVENTS = [("6047f96", "One procedure\nof three kept"), ("64542f4", "Until\nadded"),
+          ("898cfcd", "Readable\nproofs")]
 
 
 def code_size(C):
@@ -67,11 +72,10 @@ def code_size(C):
     ax.yaxis.set_major_formatter(thousands)
     ax.set_ylabel("Lines of Agda code")
     date_axis(ax)
-    events = [("2026-11-19", "One procedure\nof three kept"),
-              ("2026-12-03", "Until\nadded"), ("2026-12-08", "Readable\nproofs")]
+    at = {r["hash"]: when(r) for r in C}
     top = max(sum(p[1][i] for p in parts) for i in range(len(xs)))
-    for d, label in events:
-        x = dt.datetime.fromisoformat(d)
+    for commit, label in EVENTS:
+        x = at[commit]
         ax.axvline(x, ymax=1.02 / 1.22, color=INK, lw=0.8, ls=(0, (2, 2)))   # stops below its label
         ax.text(x, top * 1.04, label, fontsize=11, color=MUTED, ha="center", va="bottom")
     ax.set_ylim(0, top * 1.22)
@@ -352,6 +356,9 @@ def slide_tables(P, M):
              int(r["display_code"]), int(r["tests_code"])) for r in M[start:]]
     code.append((code[-1][0] + 0.5,) + code[-1][1:])
     write("code-size", ("day", "proof", "display", "tests"), code)
+    at = {r["hash"]: when(r) for r in M}
+    write("events", ("day", "label"),           # a | breaks the label's line
+          [(days(at[c]), label.replace("\n", "|")) for c, label in EVENTS])
 
     add, rem = Counter(), Counter()
     for r in M[1:]:                     # the initial import is off the scale

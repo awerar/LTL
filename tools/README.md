@@ -8,6 +8,7 @@ choose another Agda binary.
 |---|---|---|
 | [`show-proof`](show-proof) | Decides a formula and prints the result readably: a numbered Hilbert proof, a proof tree, or a lasso countermodel. Formulas may be written in ASCII (`'G p -> p'`) or in Agda syntax. | [Viewing proofs](../README.md#viewing-proofs) |
 | [`proof-map`](proof-map) | Shows the proof as a tree of definitions, top down from `statement` in `LTL/Main.agda` or upwards from any definition. Records which definitions are reviewed in `docs/review.tsv` and marks one as stale when its code changes; `/rereview` in Claude Code groups the stale ones for re-accepting. | [below](#reviewing-the-proof-with-proof-map) |
+| [`repo-history/`](repo-history) | Charts and facts about the repository's history: `collect.py` reads every commit, `proofsizes.py` runs past commits' own `decide` on Figure 11, `plot.py` draws the charts and the tables the slides draw theirs from. | [docs/history](../docs/history/README.md) |
 | [`vscode-proof-map/`](vscode-proof-map) | A VS Code extension that runs `proof-map`: the tree with checkboxes, lists of what to review next, review status above each definition, and next/previous unreviewed definition in a file. | [its README](vscode-proof-map/README.md) |
 
 ```sh
@@ -19,6 +20,7 @@ tools/proof-map file LTL/1-Lib/Graph.agda   # what is left to review in a file
 tools/proof-map triage                      # stale reviews as Claude grouped them
 tools/vscode-proof-map/test/run             # the extension's test, without a window
 tools/vscode-proof-map/screenshots/run      # the presentation's screenshots of it
+tools/repo-history/plot.py                  # the history charts, after collect.py
 ```
 
 Each script prints its full usage with `--help`. `proof-map` writes Agda's

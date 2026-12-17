@@ -67,11 +67,8 @@
   let pd = rows.map(r => num(r.proof) + num(r.display))
   let all = rows.map(r => num(r.proof) + num(r.display) + num(r.tests))
   let top = calc.max(..all)
-  let events = (
-    (10.5, [One procedure \ of three kept]),
-    (24, [Until \ added]),
-    (29, [Readable \ proofs]),
-  )
+  let events = history-table("events").map(e =>
+    (num(e.day), e.label.split("|").join(linebreak())))
   let last = rows.last()
   let ends = (
     (num(last.proof) / 2, [Proof path]),

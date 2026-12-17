@@ -197,7 +197,7 @@ derivation or a certified finite lasso countermodel.
 
 ## Documents
 
-- `docs/ltl-master-thesis.tex` — thesis proposal (learn LTL, clarify the proof,
+- `docs/proposal.pdf` — thesis proposal (learn LTL, clarify the proof,
   add Until, semantics, readable proofs).
 - `docs/deciding-ltl.tex` — the one mathematical note: the specification,
   derived rules, soundness and the bridge, states and transitions, the graph
@@ -207,6 +207,13 @@ derivation or a certified finite lasso countermodel.
   Every result is tagged with its Agda name. Build with `lualatex` (Unicode
   Agda names) and commit the PDF; update it when a name it cites changes.
 - `docs/examples.md` — sample output of `tools/show-proof`.
+- `docs/cube-invariants.md` — a design sketch, not implemented: refuting a
+  block removal by a smaller invariant than `beta C`.
+- `docs/presentation/` — the talk, in Typst with touying (the user's own:
+  edit only when asked). `charts.typ` draws its history charts with lilaq.
+- `docs/history/` — charts and facts about the repository's history, made by
+  `tools/repo-history/` (`collect.py`, `proofsizes.py`, `plot.py`); see its
+  README.
 
 ## Module index (`LTL/`, in dependency order)
 
