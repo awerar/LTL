@@ -62,7 +62,9 @@
 
 // How the temporal operators read, as one line pinned to the bottom of the
 // slide, down in the footer's band: put #readings() anywhere on a slide.
-#let readings() = {
+// With dark: true, in lighter greys, for a slide on the dark background.
+#let readings(dark: false) = {
+  let (fill, dash) = if dark { (luma(170), luma(110)) } else { (luma(110), luma(170)) }
   let pairs = (
     ($nxt A$, [_next_ $A$]),
     ($alw A$, [_always_ $A$]),
@@ -72,9 +74,41 @@
   // The pairs spread over 80% of the width, a dash between an operator and
   // its reading.
   let sep = h(1fr)
-  place(bottom + center, dy: 0.5em, box(width: 80%, text(size: 0.8em, fill: luma(110),
-    pairs.map(((f, r)) => [#f #h(0.3em) #text(fill: luma(170))[—] #h(0.3em) #r]).join(sep))))
+  place(bottom + center, dy: 0.5em, box(width: 80%, text(size: 0.8em, fill: fill,
+    pairs.map(((f, r)) => [#f #h(0.3em) #text(fill: dash)[—] #h(0.3em) #r]).join(sep))))
 }
+
+// A slide that introduces the running example: the focus slide's dark page,
+// but the normal slides' margins and text size, so that the readings line
+// sits as it does on every other slide.  Like the focus slide, it is not
+// counted.  The `caption` above the formula says what it is.
+#let example-slide(formula, caption: [Running example]) = touying-slide-wrapper(self => {
+  self = utils.merge-dicts(self,
+    config-common(freeze-slide-counter: true),
+    config-page(fill: self.colors.neutral-dark))
+  touying-slide(self: self,
+    setting: body => align(horizon + center, text(fill: self.colors.neutral-lightest, body)),
+    {
+      text(fill: luma(190), caption)
+      v(0.6em)
+      text(size: 2.2em, formula)
+      readings(dark: true)
+    })
+})
+
+// Metropolis' secondary colour, the header bar's.
+#let bar = rgb("#23373b")
+
+// The running example in a tab that hangs from the right end of the header
+// bar, to keep it in view on the slides that work through it: put
+// #example-box(formula) anywhere on a slide.  The tab meets the bar and the
+// page's right edge, so only its left and bottom edges are drawn.  The bar
+// ends 0.9em above the content and the page 2em right of it (metropolis'
+// header and margins).
+#let example-box(formula) = place(top + right, dx: 2em, dy: -0.9em,
+  box(inset: (x: 0.9em, y: 0.6em), radius: (bottom-left: 5pt),
+    stroke: (left: 1.2pt + bar, bottom: 1.2pt + bar),
+    text(size: 1.2em, formula)))
 
 // The talk's title with one part highlighted in metropolis' primary colour
 // and the rest faded: focus is "procedure", "logic", "temporal", "ltl" or
@@ -120,7 +154,8 @@
 
 // A truth table: `header` names the columns, each of `rows` lists one row's
 // cells, and the row `highlight` (counted from 0) is tinted in the accent.
-#let truth-table(header, ..rows, highlight: none) = table(
+// A vertical rule stands before each column listed in `splits` (counted from 0).
+#let truth-table(header, ..rows, highlight: none, splits: ()) = table(
   columns: header.len(),
   stroke: none,
   inset: (x: 0.9em, y: 0.45em),
@@ -130,6 +165,7 @@
   table.hline(),
   ..rows.pos().flatten(),
   table.hline(),
+  ..splits.map(x => table.vline(x: x, stroke: 0.6pt + luma(160))),
 )
 
 // Labelled axioms or rules, each pair (label, statement) a row.  With a
