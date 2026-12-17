@@ -78,7 +78,8 @@
       grid.hline(stroke: 0.6pt + luma(160)), cell-column((last,)))
   }
   let outcome(i) = if i in marked {
-    text(fill: accent, weight: "bold", truth(result.at(1).at(i)))
+    // Not `truth`, whose grey F would hide the accent.
+    text(fill: accent, weight: "bold", if result.at(1).at(i) [T] else [F])
   } else { truth(result.at(1).at(i)) }
   let state(i) = column(values.map(v => truth(v.at(i))),
     if result != none { outcome(i) })
@@ -387,26 +388,20 @@
 
 // What the derivation has reached at `page` of a search removing `steps`,
 // in the tab of `example-box`.  With the removed states listed as done, the
-// most recent first, it holds ⊢ □ ¬ β_done, β written out as the
-// disjunction of the χᵢ (the slide does not name β); on a page that frames
-// a component C, under it in red, the refutation of C: ⊢ ¬ β_C outright for
-// the steps listed in `outright`, whose states step only among themselves,
-// ⊢ □ ¬ β_done ⇒ ¬ β_C under the hypothesis for the rest.  Page 0, before any step, has no tab.
-#let derivation-tab(steps, page, outright: ()) = {
+// most recent first, it holds ⊢ ¬ β_done, β written out as the disjunction
+// of the χᵢ (the slide does not name β); on a page that frames a component
+// C, under it in red, its refutation ⊢ ¬ β_C.  A simplification: the proof
+// carries ⊢ □ ¬ β_done and refutes most components under it as a
+// hypothesis, so that no refutation is copied.  Page 0 has no tab.
+#let derivation-tab(steps, page) = {
   let (done, framed) = elimination-stage(steps, page)
   let chis(states) = states.map(i => $chi_#i$).join($or$)
   let beta(states) = if states.len() == 1 { chis(states) } else { $(#chis(states))$ }
   let removed = steps.slice(0, done).rev().flatten()
-  let invariant = $alw not beta(removed)$
   let lines = ()
-  if done > 0 { lines.push($der invariant$) }
+  if done > 0 { lines.push($der not beta(removed)$) }
   if framed != none {
-    let component = steps.at(framed)
-    lines.push(text(fill: removal-red, if framed in outright {
-      $der not beta(component)$
-    } else {
-      $der invariant -> not beta(component)$
-    }))
+    lines.push(text(fill: removal-red, $der not beta(steps.at(framed))$))
   }
   if lines.len() > 0 { example-box(align(left, stack(dir: ttb, spacing: 0.5em, ..lines))) }
 }
@@ -441,15 +436,10 @@
 // the other (teal holds χ₁, χ₂, χ₃ and pink χ₂, χ₆); above them χ₁, a step
 // to itself, and χ₂, a sink in both sets.  The search removes a terminal
 // component at each of `elimination-steps`: the sink, which its sets cannot
-// save, χ₁, then each cycle once what it steps to is gone.  The sink and
-// χ₁ step only among themselves, so they are refuted outright
-// (`elimination-outright`, counted from 0); each cycle steps to a state
-// removed before it.
+// save, χ₁, then each cycle once what it steps to is gone.
 #let elimination-steps = ((2,), (1,), (5, 6), (3, 4))
-#let elimination-outright = (0, 1)
 
-#let elimination-tab(page: 0) = derivation-tab(elimination-steps, page,
-  outright: elimination-outright)
+#let elimination-tab(page: 0) = derivation-tab(elimination-steps, page)
 
 #let elimination-graph(page: 0) = elimination-page(elimination-steps, page,
   sets: (((1, 2, 3), fairness-colours.at(0)), ((2, 6), fairness-colours.at(1))),

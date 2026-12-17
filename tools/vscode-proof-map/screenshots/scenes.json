@@ -1,0 +1,14 @@
+{
+  "vscode": {
+    "width": 1600,
+    "height": 900,
+    "hide": ["proofMap.next", "proofMap.nextUp", "outline", "timeline"],
+    "move": { "views": ["proofMap.tree", "proofMap.stale"], "to": "workbench.panel.chat" },
+    "focus": "decide",
+    "reveal": ["certFoldKnown"],
+    "sidebar": "workbench.view.explorer",
+    "explore": ["LTL/2-Syntax/Skel.agda"],
+    "open": "closeKnown",
+    "above": 6
+  }
+}

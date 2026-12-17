@@ -83,3 +83,10 @@ To install it, run *Developer: Install Extension from Location…* from the
 command palette and choose `tools/vscode-proof-map`. `test/run` drives the
 extension in a separate, windowless VS Code instance (`test/suite.js`), on a
 copy of the ledger.
+
+`screenshots/run` takes the presentation's pictures of the extension the
+same way: for each scene in `screenshots/scenes.json` (which views to show,
+which branch to focus on, which definition to open), it sets the scene up
+in a windowless VS Code on a copy of the ledger and saves it to
+`docs/presentation/review-SCENE.png` (`screenshots/run stale` for one
+scene). It needs Node 22 or later.

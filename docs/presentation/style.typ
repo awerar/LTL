@@ -183,3 +183,58 @@
     },
   )
 }
+
+// A command run in a terminal and what it printed, set as text in the
+// terminal's colours: the prompt "LTL$" (blue, bold), the command, then
+// `output`, a string whose lines and runs of spaces are kept as they are.
+// Pass the output as a raw literal's text (```...```.text), so that it can be
+// pasted from the terminal unchanged.
+// The window has a fixed size and its text starts at the top left, so
+// consecutive terminal slides show the same window with only the text
+// changed; pass width and height auto to fit the window to its text.
+#let terminal(command, output, size: 0.65em, width: 90%, height: 85%) = block(
+  width: width,
+  height: height,
+  fill: rgb("#191a1b"),
+  radius: 4pt,
+  inset: (x: 1.1em, y: 0.9em),
+  {
+    set text(font: "Fira Code", size: size, fill: rgb("#cccccc"))
+    set par(leading: 0.55em, justify: false)
+    set align(left + top)
+    text(fill: rgb("#608ee3"), weight: "bold")[LTL]
+    [\$ #command]
+    for line in output.split("\n") {
+      linebreak()
+      text(line)
+    }
+  },
+)
+
+// A source file of the repository, read when the slides are compiled (the
+// project root must be the repository's): its name and length above it, then
+// its lines as an Agda block numbered as in the file.  With `from`, only the
+// paragraph that starts at the first line beginning (after its indentation)
+// with `from`, up to the next blank line, dedented by that line's indentation.
+#let agda-source(path, from: none) = {
+  let lines = read("../../" + path).split("\n")
+  if lines.last() == "" { lines = lines.slice(0, -1) }
+  let first = 0
+  let shown = lines
+  if from != none {
+    first = lines.position(l => l.trim().starts-with(from))
+    let indent = lines.at(first).len() - lines.at(first).trim(at: start).len()
+    let rest = lines.slice(first)
+    let end = rest.position(l => l.trim() == "")
+    shown = rest.slice(0, if end == none { rest.len() } else { end })
+    shown = shown.map(l => l.slice(calc.min(indent, l.len())))
+  }
+  block(below: 0.6em, text(size: 1.1em)[
+    #raw(path) #h(0.4em) #text(fill: luma(130))[#lines.len() lines]
+  ])
+  // As in `unnumbered`, the Agda colouring applied again inside codly's rule.
+  codly-local(offset: first)[
+    #show: agda-colours
+    #raw(shown.join("\n"), lang: "agda", block: true)
+  ]
+}

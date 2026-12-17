@@ -18,6 +18,7 @@ tools/proof-map next --up                   # ... and bottom up
 tools/proof-map file LTL/1-Lib/Graph.agda   # what is left to review in a file
 tools/proof-map triage                      # stale reviews as Claude grouped them
 tools/vscode-proof-map/test/run             # the extension's test, without a window
+tools/vscode-proof-map/screenshots/run      # the presentation's screenshots of it
 ```
 
 Each script prints its full usage with `--help`. `proof-map` writes Agda's

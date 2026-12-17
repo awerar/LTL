@@ -283,7 +283,7 @@ $
 #example($ev p$, ($p$,),
   ((false, false, false, true, false),),
   marked: (3,))
-
+  
 #v(2.5em)
 
 #example($p until q$, ($p$, $q$),
@@ -295,7 +295,7 @@ $
 
 #readings()
 
-== Examples from beginning
+/*== Examples from beginning
 
 #example($alw ("request" -> ev "printed")$, ($"request"$, $"printed"$),
   (
@@ -310,7 +310,7 @@ $
   ((false, false, false, false, false),),
   marked: range(5))
 
-#readings()
+#readings()*/
 
 == Reduced Temporal Grammar
 
@@ -354,11 +354,11 @@ $
 
 == The problem with infinite interpretations
 
-- Consider $sigma, 0 models ev p$
-- Deciding it for every $sigma$ requires procedure:
+- Evaluating $sigma, 0 models ev p$ on an arbitrary $sigma$ requires:
   - ```agda (σ : Interpretation) -> (σ , 0 ⊨ ◇ p) ⊎ (σ , 0 ⊨ ¬ ◇ p)```
-- This is exactly the Limited Principle of Omniscience (LPO)
+- A form of the Limited Principle of Omniscience (LPO)
 - LPO can be neither proved nor refuted in Agda
+- So no general way to check a countermodel $sigma$
 
 #v(2em)
 
@@ -676,12 +676,12 @@ A *State* is a valuation
 
 #readings()
 
-== A graph problem
+/*== A graph problem
 
 + Construct graph
 + Identify fairness sets
 + Find fair circuit
-+ Convert to lasso
++ Convert to lasso*/
 
 == Elimination: finding a lasso
 
@@ -692,6 +692,43 @@ A *State* is a valuation
 #for k in range(elimination-pages(lasso-search-steps) + 1) {
   only(k + 1, align(center, scale(130%, reflow: true, lasso-search-graph(page: k))))
 }
+
+#readings()
+
+== Characteristic formulas
+
+#example-box(negated)
+
+// The states of the states slide, and under them the formula each stands
+// for: one literal per atom, the atom where the state makes it true and its
+// negation where false, joined by ∧.
+#align(center, states-table)
+
+#v(1em)
+
+#align(center, definition-table(
+  ($chi_1$, $p and not alw p and not alw not p and alw not alw p and alw not alw not p$),
+  ($chi_2$, $not p and not alw p and not alw not p and alw not alw p and alw not alw not p$),
+))
+
+#readings()
+
+== Proof idea
+
+#example-box(negated)
+
+// Why the states are refuted: wherever the negation holds, the instant is
+// one of them (by the state rules), so refuting them all refutes the
+// negation, which proves the formula.
+#align(center, ruled-table(
+  columns: 1,
+  inset: (x: 0.6em, y: 0.4em),
+  align: left + horizon,
+  $der negated -> chi_1 or chi_2$,
+  $der not (chi_1 or chi_2)$,
+  $der not negated$,
+  $der running$,
+))
 
 #readings()
 
@@ -713,9 +750,86 @@ A *State* is a valuation
 
 = Approach
 
+// What a reviewer must trust: the obligations (Statement's record Statement)
+// and how Main meets them (its definition of statement), read from the
+// repository when the slides are compiled, with each file's length.
+== A verified statement
+
+#align(center, block(width: 94%, align(left, text(size: 0.9em)[
+  #agda-source("LTL/Statement.agda", from: "record Statement")
+  #v(0.8em)
+  #agda-source("LTL/Main.agda", from: "statement :")
+])))
+
 == Review Tool
 
+// The VS Code extension (tools/vscode-proof-map), in a screenshot taken by
+// tools/vscode-proof-map/screenshots/run: in the explorer, each file's review
+// progress (open count, ✓ all reviewed, ~ changed since review); in the
+// editor, above each definition, whether it is reviewed; on the right, the
+// tree under statement, focused on decide, and the reviews gone stale.
+#align(center + horizon, image("review-vscode.png", width: 88%))
+
 = Results
+
+== Example: a proof
+
+// What tools/show-proof prints for G p → F p, copied from the terminal.
+#align(center + horizon, terminal("tools/show-proof \"G p → F p\"", ```
+⊢ □ p ⇒ ◇ p
+
+Size: 4 lines.
+
+No state contains ¬ (□ p ⇒ ◇ p): it contradicts the state condition,
+the propositional facts every state satisfies.  So the derivation below is
+propositional: the state condition, and its consequence.
+
+The state condition: what every state satisfies
+1  PC Exp   □ p ⇒ p
+2  PC Exp   □ ¬ p ⇒ ¬ p
+3  PC 1, 2  (□ p ⇒ p) ∧ (□ ¬ p ⇒ ¬ p)    -- what every state satisfies
+
+Conclusion
+4  PC 3     □ p ⇒ ◇ p    -- no state contains ¬ (□ p ⇒ ◇ p): each was removed
+```.text))
+
+== Example: a countermodel
+
+// What tools/show-proof prints for F p → G p, copied from the terminal.
+#align(center + horizon, terminal("tools/show-proof \"F p → G p\"", ```
+⊬ ◇ p ⇒ □ p
+
+Countermodel: the formula is false at time 0.  Variables true at each time:
+    0  {p}
+    1  {}
+then repeating forever:
+    2  {}
+  (back to time 2)
+```.text))
+
+// The history charts are drawn by tools/repo-history/plot.py into
+// docs/history (rerun collect.py and plot.py to bring them up to date).
+== Code size over time
+
+#align(center + horizon, image("../history/code-size.svg", width: 90%))
+
+== Edits
+
+#align(center + horizon, image("../history/churn.svg", width: 90%))
+
+// Each commit's own decide on the 46 formulas of Figure 11, stopped after
+// 3 minutes (tools/repo-history/proofsizes.py).
+== Derivation size over time
+
+#align(center + horizon, image("../history/proof-sizes.svg", width: 90%))
+
+== Decision runtime over time
+
+#align(center + horizon, image("../history/speed.svg", width: 90%))
+
+== Lasso length over time
+
+#align(center + horizon, image("../history/lassos.svg", width: 90%))
 
 = Conclusions
 

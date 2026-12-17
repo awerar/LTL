@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Takes the presentation's screenshots of the extension: for each SCENE in
+# scenes.json (all of them when none is named), starts VS Code without a
+# window, as test/run does, on a copy of the ledger in a temporary folder;
+# scene.js sets the scene up through the extension, and shoot.mjs captures
+# it over Chromium's DevTools protocol to docs/presentation/review-SCENE.png.
+#
+#   tools/vscode-proof-map/screenshots/run            # every scene
+#   tools/vscode-proof-map/screenshots/run stale      # one
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+ext=$(cd "$here/.." && pwd)
+repo=$(cd "$ext/../.." && pwd)
+scenes=("$@")
+[ ${#scenes[@]} -gt 0 ] || mapfile -t scenes < <(node -e \
+  'for (const k of Object.keys(require(process.argv[1]))) console.log(k)' "$here/scenes.json")
+
+for scene in "${scenes[@]}"; do
+  tmp=$(mktemp -d "${TMPDIR:-/tmp}/proof-map-shot.XXXXXX")
+  code_pid=
+  cleanup() { [ -n "$code_pid" ] && kill "$code_pid" 2>/dev/null; rm -rf "$tmp"; }
+  trap cleanup EXIT
+  [ -f "$repo/docs/review.tsv" ] && cp "$repo/docs/review.tsv" "$tmp/ledger.tsv"
+  mkdir -p "$tmp/build" "$tmp/user/User" "$tmp/extensions"
+  [ -d "$repo/_build/proof-map-reviewed" ] && cp -r "$repo/_build/proof-map-reviewed" "$tmp/build/"
+  [ -f "$repo/_build/proof-map-triage.json" ] && cp "$repo/_build/proof-map-triage.json" "$tmp/triage.json"
+  # The Agda extension, if installed, for the editor's colours.
+  for a in ~/.vscode/extensions/*agda*; do [ -d "$a" ] && cp -r "$a" "$tmp/extensions/"; done
+  cp "$here/settings.json" "$tmp/user/User/settings.json"
+  out="$repo/docs/presentation/review-$scene.png"
+  SCENE="$scene" SHOOT_DIR="$tmp" \
+  PROOF_MAP_LEDGER="$tmp/ledger.tsv" PROOF_MAP_TRIAGE="$tmp/triage.json" \
+  PROOF_MAP_BUILD="$tmp/build" \
+    code --wait --ozone-platform=headless --disable-gpu --remote-debugging-port=9333 \
+      --user-data-dir "$tmp/user" --extensions-dir "$tmp/extensions" \
+      "--extensionDevelopmentPath=$ext" "--extensionTestsPath=$here/scene.js" \
+      "$repo" > "$tmp/code.log" 2>&1 &
+  code_pid=$!
+  if ! SCENE="$scene" node "$here/shoot.mjs" "$tmp" "$out"; then
+    echo "no screenshot of $scene; the end of VS Code's log:" >&2
+    tail -20 "$tmp/code.log" >&2
+    exit 1
+  fi
+  touch "$tmp/done"
+  wait "$code_pid" || true
+  code_pid=
+  cat "$tmp/scene.log"
+  cleanup
+  trap - EXIT
+done
