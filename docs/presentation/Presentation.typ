@@ -144,12 +144,9 @@ This presentation has been created with AI aid
   - Formatting & styling
   - Generating tables / figures
   - Examples
-  - Typst code
-  - Proofreading
 
 - AI has *not* been used for:
   - Structure
-  - Content
   - "Generate a presentation for me"
 
 
@@ -872,9 +869,27 @@ then repeating forever:
 
 = Conclusions
 
-- Code has been greatly improved
-- Using AI well is hard
-- AI is great at creating tools
+/*== Repository improvements
+
+- Simpler
+- Faster
+- Shorter derivations
+- Shorter lassos
+- More features*/
+
+== Using AI well is hard
+
+- Who makes decisions?
+- The illusion of understanding
+
+== AI tips
+
+- Identify what needs to be trusted
+  - Manually check critical definitions
+- Understanding is still important
+  - Question!
+  - Some friction is required
+- AI is great at making tools
 
 == References
 
