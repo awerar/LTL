@@ -16,7 +16,7 @@
   date: datetime.today(),
 )
 
-// The opening of both semantics slides: what an interpretation is, an
+// The opening of the semantics slide: what an interpretation is, an
 // example one as an infinite word, and the notation σ, i ⊨ A.
 #let semantics-intro() = [
   An *Interpretation* $sigma(i, x)$ is an assigment of truth values to variables at each time
@@ -71,7 +71,7 @@ Process
 - $a -> a or b$
 - $not (a and b) <-> not a or not b$
 
-*Decision Procedure:* Procedure that decides validity
+*Decision procedure:* Procedure that decides validity
 
 #v(0.5em)
 
@@ -96,12 +96,10 @@ Process
 
     #v(0.5em)
 
-    #unnumbered[
-      ```agda
-      decide : (Q : Formula)
-            -> Valid Q ⊎ Invalid Q
-      ```
-    ]
+    ```agda
+    decide : (P : Formula)
+          -> Valid P ⊎ Invalid P
+    ```
   ],
   text()[
     // Shown from the start; only the signature on the left waits.
@@ -122,10 +120,10 @@ Process
   ]
 )
 
-== Project Overview
+== Project overview
 
 - *Starting point*
-  - An existing Agda LTL development
+  - An existing Agda LTL development (without #until)
   - Three decision procedures
   - Fully written by an LLM
 
@@ -138,7 +136,7 @@ Process
     - Faster runtime
   - Learn how to use AI with formal verification
 
-== AI Disclosure
+== AI disclosure
 
 This presentation has been created with AI aid
 
@@ -157,7 +155,7 @@ This presentation has been created with AI aid
 
 = Linear Temporal Logic (LTL)
 
-== Propositional Logic
+== Propositional logic
 
 #grid(
   columns: (1fr, auto),
@@ -209,7 +207,7 @@ $
 
 #readings()
 
-== Reduced Propositional Grammar
+/*== Reduced Propositional Grammar
 
 === Grammar
 
@@ -226,29 +224,13 @@ $
   ($A or B$, $not A -> B$),
   ($A and B$, $not (A -> not B)$),
   ($A <-> B$, $(A -> B) and (B -> A)$),
-))
+))*/
 
 
 
 #readings()
 
 == Semantics
-
-#semantics-intro()
-
-#v(1em)
-
-#align(center)[
-  $
-    sigma, i models p & quad <==> quad sigma(i, p) "is true" \
-    sigma, i models not A & quad <==> quad "not" sigma, i models A \
-    sigma, i models A -> B & quad <==> quad "if" sigma, i models A "then" sigma, i models B
-  $
-]
-
-#readings()
-
-== Temporal Semantics
 
 #semantics-intro()
 
@@ -313,12 +295,12 @@ $
 
 #readings()*/
 
-== Reduced Temporal Grammar
+== Reduced temporal grammar
 
 === Grammar
 
 $
-  "Propositional" & quad & A, B class("relation", "::=") & p | not A | A -> B \
+  "Propositional" & quad & A, B class("relation", "::=") & p | top | bot | not A | A -> B | A and B | A or B | A <-> B \
   "Temporal" & quad & | & nxt A | alw A | A until B
 $
 
@@ -332,25 +314,7 @@ $
 
 #readings()
 
-/*== Actual project grammar
-
-=== Grammar
-
-$
-  "Propositional" & quad & A, B class("relation", "::=") & p | top | bot | not A | A -> B | A <-> B | A and B | A or B \
-  "Temporal" & quad & | & nxt A | alw A | A until B
-$
-
-=== Connective #ev
-
-#align(center, definition-table(
-  ($ev A$, $not alw not A$),
-))
-
-#readings()*/
-
-
-= Decision Procedure
+= Decision procedure
 
 
 == The problem with infinite interpretations
@@ -384,14 +348,15 @@ $
 
 #v(1em)
 
-```agda 
-Valid f = (lasso : Lasso) -> interpret lasso , 0 ⊨ f
-decide : (Formula : f) -> Valid f ⊎ CounterLasso f
+```agda
+Valid P = (lasso : Lasso) -> interpret lasso , 0 ⊨ P
+decide : (P : Formula) -> Valid P ⊎ CounterLasso P
+⊢-valid : {P : Formula} -> ⊢ P -> Valid P
 ```
 
 
 
-== Proof System
+== Proof system
 
 #grid(
   columns: (auto, auto),
@@ -406,26 +371,26 @@ decide : (Formula : f) -> Valid f ⊎ CounterLasso f
     ([(UExp)], $der A until B <-> B or (A and nxt (A until B))$),
     ([(UEv)], $der A until B -> not alw not B$),
   ),
+  // (PC) in substitution form: S with each formula A_i put for the variable p_i.
   rule-table(title: [*Rules*], row-gutter: 0.25em,
     ([(MP)], prooftree(rule($der A -> B$, $der A$, $der B$))),
     ([(Gen)], prooftree(rule($der A$, $der alw A$))),
-    ([(PC)], prooftree(rule([$A$ a tautology], $der A$))),
+    ([(PC)], prooftree(rule(
+      [$models S$ #h(0.3em) #text(size: 0.8em, fill: luma(110))[($S$ propositional)]],
+      $der S[A_1 slash p_1, ..., A_n slash p_n]$))),
   ),
 )
 
-```agda ⊢-valid : {A : Formula} -> ⊢ A -> Valid A```
-
 #readings()
 
-== Propositional Tautology
+/*== Propositional Tautology
 
-// The skeleton's letters and the atoms they stand for, each boxed in its
-// colour.
-#let P = atom-box("alw-a", $p$)
-#let Q = atom-box("nxt-bc", $q$)
-#let C = atom-box("c", $c$)
-#let BA = atom-box("alw-a", $alw a$)
-#let NBC = atom-box("nxt-bc", $nxt (b or c)$)
+// The skeleton's letters and the atoms they stand for, each boxed.
+#let P = atom-box($p$)
+#let Q = atom-box($q$)
+#let C = atom-box($c$)
+#let BA = atom-box($alw a$)
+#let NBC = atom-box($nxt (b or c)$)
 
 #grid(
   columns: (1fr, auto),
@@ -437,26 +402,29 @@ decide : (Formula : f) -> Valid f ⊎ CounterLasso f
     row-gutter: 1.3em,
     align: (right + horizon, left + horizon),
     text(fill: luma(110))[Tautology], $#P and #Q -> #P or #C$,
-    text(fill: luma(110))[Substitute], [#atom-box("alw-a", $p := alw a$) #h(1.5em) #atom-box("nxt-bc", $q := nxt (b or c)$)],
+    text(fill: luma(110))[Substitute], [#atom-box($p := alw a$) #h(1.5em) #atom-box($q := nxt (b or c)$)],
     text(fill: luma(110))[Tautology], $#BA and #NBC -> #BA or #C$,
   )),
   // The rule as on the proof system slide.
   rule-table(([(PC)], prooftree(rule([$A$ a tautology], $der A$)))),
 )
 
-#readings()
+#readings()*/
 
 // The formula the procedure is shown on, from here to the end of the section.
 #let running = $alw ev p -> ev alw p$
 // Its negation, which the procedure looks for a model of: the slides after
 // the illustration work with it.
 #let negated = $not (running)$
+// Each in the corner tab, with what holds of it.
+#let running-box = example-box(running, word: [invalid])
+#let negated-box = example-box(negated, word: [satisfiable])
 
 #example-slide(running)
 
-== Example Illustration
+== Example illustration
 
-#example-box(running)
+#running-box
 
 // The left side, p infinitely often, above, at uneven gaps so that it does
 // not read as a pattern; the right side, p from some point on for ever, below.
@@ -474,42 +442,30 @@ decide : (Formula : f) -> Valid f ⊎ CounterLasso f
 
 == Equivalent framings
 
-#example-box(running)
-
-- *Valid:* True for every lasso
-  - #running not *valid*
-
-- *Satisfiable:* True for some lasso
-  - $negated$ *satisfiable*
-
-#readings()
-
-#example-slide(negated, caption: [Negated running example])
+// The two questions are one: a formula is invalid exactly when its
+// negation has a model, as the running example's is.
+#align(center + horizon, text(size: 1.3em,
+  $running #h(0.3em) #strong[invalid] quad <==> quad negated #h(0.3em) #strong[satisfiable]$))
 
 == Atoms
 
-#example-box(negated)
+#negated-box
 
 #align(center, subformula-tree(atoms: true))
 
 #readings()
 
-== Lassos of Valuations
+== Lassos of valuations
 
-#example-box(negated)
+#negated-box
 
 // The start of a lasso satisfying the formula in the corner, p false and
 // then true, with the rest not known yet.  Below it the same start with each
 // position as a valuation of the five atoms, the values a model of the
 // formula must have there.
-// The rows are labelled by the atoms in their colours on the atoms slide,
-// each box overhanging its row a little, so that neighbours stay apart; more
-// below than above, where the tail of p reaches past the baseline.
-#let row-atom(atom, body) = atom-box(atom, body, inset: (x: 0.4em),
-  outset: (top: 0.08em, bottom: 0.38em))
+#let atom-labels = ($p$, $alw p$, $alw not p$, $alw not alw p$, $alw not alw not p$)
 #align(center, expanded-lasso(
-  (row-atom("p", $p$), row-atom("bp", $alw p$), row-atom("bnp", $alw not p$),
-   row-atom("bnbp", $alw not alw p$), row-atom("bnbnp", $alw not alw not p$)), (
+  atom-labels, (
     (false, true),
     (false, false),
     (false, false),
@@ -521,7 +477,7 @@ decide : (Formula : f) -> Valid f ⊎ CounterLasso f
 
 /*== States
 
-#example-box(negated)
+#negated-box
 
 === Atoms
 
@@ -539,38 +495,64 @@ A *State* is a valuation
 
 == States
 
-#example-box(negated)
+#negated-box
 
-=== State Rules
-
-#align(center, ruled-table(
+// What makes a valuation a state.
+// Laid out as the table of the state transitions slide, each row an
+// implication read across.
+#let state-rules = ruled-table(
   columns: 2,
-  inset: (x: 0.6em, y: 0.4em),
-  align: (right + horizon, left + horizon),
-  [For each $alw A$], $alw A -> A$,
-  [For each $A until B$], [$B -> A until B$ #h(1.5em) $A until B -> A or B$],
-))
-
-=== States
-
-// The two states of the running example (the nodes of the state graph):
-// the formula in the corner holds just where □ ¬ □ p and □ ¬ □ ¬ p do, and
-// these force □ p and □ ¬ p false, so the states differ only in p.  Past the
-// last rule, the value of the formula: true in each.  Shown again under the
-// state graph.
-#let states-table = truth-table(splits: (1, 6),
-  ([], $p$, $alw p$, $alw not p$, $alw not alw p$, $alw not alw not p$, [Formula]),
-  ($chi_1$, truth(true), truth(false), truth(false), truth(true), truth(true), truth(true)),
-  ($chi_2$, truth(false), truth(false), truth(false), truth(true), truth(true), truth(true)),
+  inset: (x: 1.5em, y: 0.4em),
+  align: (left + horizon, left + horizon),
+  table.header(text(fill: luma(110))[If], text(fill: luma(110))[Then]),
+  table.hline(stroke: 0.6pt + luma(160)),
+  $alw A$, $A$,
+  $B$, $A until B$,
+  $A until B$, $A or B$,
 )
 
-#align(center, states-table)
+// The four instances of □ A ⇒ A over the atoms of the formula in the corner
+// (there is no U in it), the formulas every state must make true, as
+// triples for `valuation-sieve`: where atom i is true, atom j has value b.
+#let sieve-rules = ((1, 0, true), (2, 0, false), (3, 1, false), (4, 2, false))
+
+// The names of the 12 states, from their values: χ₁ and χ₂ the two the
+// formula in the corner holds in, as on the state graph, and the rest
+// numbered from left to right.
+#let state-names = (
+  TFFTT: 1, FFFTT: 2, FFFFF: 3, FFFFT: 4, FFFTF: 5, FFTFF: 6,
+  FFTTF: 7, TFFFF: 8, TFFFT: 9, TFFTF: 10, TTFFF: 11, TTFFT: 12)
+
+// Page by page: the 32 valuations; the one with □ p alone true marked, as
+// one no model has (□ p but not p), until the removal; the rules; and last
+// the valuations that break one removed at once, leaving the 12 states; then
+// the two states that make the formula in the corner true (□ ¬ □ p and
+// □ ¬ □ ¬ p true, so □ p and □ ¬ p false), χ₂ and χ₁ of the state graph,
+// in green.  Each page holds everything, hidden until its turn, so that
+// nothing moves.
+#for page in range(1, 6) {
+  let shown(from, body) = if page >= from { body } else { hide(body) }
+  only(page, align(center, {
+    v(1.5em)
+    text(size: 0.7em, valuation-sieve(
+      atom-labels,
+      sieve-rules, removed: page >= 4,
+      marked: if page >= 2 { ((false, true, false, false, false),) } else { () },
+      names: state-names,
+      chosen: if page >= 5 {
+        ((false, false, false, true, true), (true, false, false, true, true))
+      } else { () }))
+    // Room under the boxes for the states' names.
+    v(2.2em)
+    shown(3, state-rules)
+  }))
+}
 
 #readings()
 
 == State transitions
 
-#example-box(negated)
+#negated-box
 
 // What a state demands of its successor, one atom at a time; an atom that
 // matches no row is free in the successor.
@@ -590,65 +572,126 @@ A *State* is a valuation
 
 #readings()
 
+== Full state graph
+
+#negated-box
+
+// All 12 states of the States slide, named there, and their steps.  A step
+// keeps the bit of □ A wherever □ A or A holds (T2, T3), so □ ¬ □ p and
+// □ ¬ □ ¬ p never change (their arguments ¬ □ p and ¬ □ ¬ p hold in every
+// state where they are false), and the graph falls into four parts, one for
+// each value of the two.  Every state steps to itself.  The part where both
+// are true, χ₁ and χ₂, the only states the formula in the corner holds in,
+// is the state graph of the next slide, and laid out as there.  Two pages:
+// the whole graph; then the states not reachable from χ₁ or χ₂, a model's
+// possible starts, rejected (faded), which leaves χ₁ and χ₂ alone.
+#let full-graph(removed) = align(center + horizon, state-graph(removed: removed,
+  places: (
+    (5, 1), (6, 1),                         // χ₁ χ₂: □ ¬ □ p, □ ¬ □ ¬ p
+    (1, 0), (6, 0), (0, 1), (3, 0), (2, 1), // χ₃ … χ₇
+    (2, 0), (7, 0), (1, 1), (0, 0), (5, 0), // χ₈ … χ₁₂
+  ),
+  edges: (
+    ..range(1, 13).map(i => (i, i)),
+    (1, 2, (bend: 25deg)), (2, 1, (bend: 25deg)),
+    (3, 8, (bend: 25deg)), (8, 3, (bend: 25deg)), (3, 11), (8, 6),
+    (4, 9, (bend: 25deg)), (9, 4, (bend: 25deg)), (4, 12),
+    (5, 10, (bend: 25deg)), (10, 5, (bend: 25deg)), (10, 7),
+  ),
+  spacing: (2.2em, 3em)))
+
+#only(1, full-graph(()))
+#only(2, full-graph(range(3, 13)))
+
+#readings()
+
 == State graph
 
-#example-box(negated)
+#negated-box
 
 // Before the pause, so that both pages show it.
 #readings()
 
 // Three pages: the graph alone; then a run traced on it, starting in χ₁
-// and staying there; then, the run still traced, the states table of the
-// states slide under it.
+// and staying there, with a question mark (is it a model?); then the run in
+// red and the question mark turned into a red cross (it is not: χ₁ has □ p
+// false, yet p holds for ever), and the states' values under it.
 // As large as on the fairness sets slide, so that the graph keeps its size.
-#only(1, align(center, scale(150%, reflow: true, state-graph())))
-#only("2-", align(center, scale(150%, reflow: true,
-  state-graph(highlight: (("start", 1), ("loop", 1))))))
+#let chi1-run = (("start", 1), ("loop", 1))
+// The graph in the middle of the slide and a mark centred in the space to
+// its right, level with it: empty, then ? (orange), then a cross (red),
+// two strokes about as tall as the ?.
+#let graph-row(mark-colour, glyph, ..args) = grid(
+  columns: (1fr, auto, 1fr), align: center + horizon,
+  [], scale(150%, reflow: true, state-graph(..args)),
+  text(size: 4.5em, weight: "bold", fill: mark-colour, glyph))
+#only(1, graph-row(black, []))
+#only(2, graph-row(accent, [?], highlight: chi1-run))
+#let cross = {
+  let stroke = (paint: removal-red, thickness: 0.13em, cap: "round")
+  box(width: 0.55em, height: 0.55em, {
+    place(line(start: (0%, 0%), end: (100%, 100%), stroke: stroke))
+    place(line(start: (0%, 100%), end: (100%, 0%), stroke: stroke))
+  })
+}
+#only("3-", graph-row(removal-red, cross, highlight: chi1-run, highlight-colour: removal-red))
 
+// The two states, the nodes of the graph: the formula in the corner holds
+// just where □ ¬ □ p and □ ¬ □ ¬ p do, and these force □ p and □ ¬ p false,
+// so the states differ only in p.
 #uncover(3)[
   #v(1em)
 
-  #align(center, states-table)
+  #align(center, truth-table(splits: (1,),
+    ([], $p$, $alw p$, $alw not p$, $alw not alw p$, $alw not alw not p$),
+    ($chi_1$, truth(true), truth(false), truth(false), truth(true), truth(true)),
+    ($chi_2$, truth(false), truth(false), truth(false), truth(true), truth(true)),
+  ))
 ]
 
 == Eventualities
 
-#example-box(negated)
+#negated-box
 
-// One eventuality for each □ A and each A U B among the atoms: a promise
-// that is open (pending) where the first column holds and kept (fulfilled)
-// where the second does.  A fair loop meets each fairness set, not pending
-// or fulfilled (for □ A, ¬ ¬ □ A ∨ ¬ A simplified), so an eventuality that
-// is never pending asks nothing of it.
+=== Rules
+
+// One eventuality for each □ A and each A U B among the atoms: a promise,
+// open (pending) where the second column holds and kept (fulfilled) where
+// the third does.
 #align(center, ruled-table(
-  columns: 4,
+  columns: 3,
   inset: (x: 1.5em, y: 0.5em),
-  align: (right + horizon, left + horizon, left + horizon, left + horizon),
-  table.header([], text(fill: luma(110))[Pending], text(fill: luma(110))[Fulfilled],
-    text(fill: luma(110))[Fairness set]),
+  align: (left + horizon, left + horizon, left + horizon),
+  table.header(text(fill: luma(110))[Eventuality], text(fill: luma(110))[Promise],
+    text(fill: luma(110))[Kept by]),
   table.hline(stroke: 0.6pt + luma(160)),
-  [For each $alw A$], $not alw A$, $not A$, $alw A or not A$,
-  [For each $A until B$], $A until B$, $B$, $not (A until B) or B$,
+  $alw A$, $not alw A$, $not A$,
+  $A until B$, $A until B$, $B$,
 ))
+
+=== Fairness sets
+
+- Each eventuality $e$ defines a *fairness set* $f_e$
+- A state is in $f_e$ if $e$ is not promised or it is kept
+- A *fair lasso* has a loop that hits each fairness set
 
 #readings()
 
-== Fairness sets
+== A fair lasso
 
-#example-box(negated)
+#negated-box
 
 // The state graph again, each state with a strip of one slot per fairness
-// set, filled in the colour of the □ atom whose eventuality the set is for
-// (as on the atoms slide) where the state is in it: green, for ¬ □ ¬ p, at
-// χ₁ (p true); blue, for ¬ □ p, at χ₂; purple and amber, whose eventualities
+// set, filled in the set's colour where the state is in it: green, for ¬ □ ¬ p, at
+// χ₁ (p true); blue, for ¬ □ p, at χ₂; purple and slate, whose eventualities
 // are never pending, at both.
 // Two pages: the sets alone, then a run traced: in at χ₁, then the fair
 // loop χ₁ → χ₂ → χ₁, which meets every set.
 #let fairness-sets = (
-  ((1,), "bnp"),
-  ((2,), "bp"),
-  ((1, 2), "bnbp"),
-  ((1, 2), "bnbnp"),
+  ((1,), set-colours.green),
+  ((2,), set-colours.blue),
+  ((1, 2), set-colours.purple),
+  ((1, 2), set-colours.slate),
 )
 
 // Before the pause, so that both pages show it.
@@ -662,7 +705,7 @@ A *State* is a valuation
 
 == The constructed lasso
 
-#example-box(negated)
+#negated-box
 
 // The fair loop of the fairness sets slide read off as a lasso, in p alone:
 // in at χ₁ (p true), then χ₂ (p false), then back to χ₁ for ever.  Below
@@ -686,49 +729,40 @@ A *State* is a valuation
 
 == Elimination: finding a lasso
 
-// The search on a state graph where it ends in a lasso, two pages per
-// removal (the graph and its steps are in figures.typ): one frames in red
-// the component it removes, the next fades it; the last page traces the
-// lasso the remaining fair cycle gives.
-#for k in range(elimination-pages(lasso-search-steps) + 1) {
-  only(k + 1, align(center, scale(130%, reflow: true, lasso-search-graph(page: k))))
+// The search on a state graph where it ends in a lasso (the graph and its
+// steps are in figures.typ): the graph, then its strongly connected
+// components framed, then two pages per removal: one frames in red the
+// component it removes, the next fades it; then the cycle left, which is
+// fair, framed in green; and last the lasso it gives traced.
+#let search-pages = elimination-pages(lasso-search-steps)
+#let search-page(k) = if k == 1 {
+  lasso-search-graph(page: 0, components: true)
+} else if k == search-pages + 1 {
+  lasso-search-graph(page: search-pages - 1, fair: true)
+} else {
+  lasso-search-graph(page: if k > search-pages { k - 2 } else { calc.max(k - 1, 0) })
 }
-
-#readings()
-
-== Characteristic formulas
-
-#example-box(negated)
-
-// The states of the states slide, and under them the formula each stands
-// for: one literal per atom, the atom where the state makes it true and its
-// negation where false, joined by ∧.
-#align(center, states-table)
-
-#v(1em)
-
-#align(center, definition-table(
-  ($chi_1$, $p and not alw p and not alw not p and alw not alw p and alw not alw not p$),
-  ($chi_2$, $not p and not alw p and not alw not p and alw not alw p and alw not alw not p$),
-))
+#for k in range(search-pages + 3) {
+  only(k + 1, align(center, scale(130%, reflow: true, search-page(k))))
+}
 
 #readings()
 
 == Proof idea
 
-#example-box(negated)
+#example-box($not P$, word: [unsatisfiable])
 
-// Why the states are refuted: wherever the negation holds, the instant is
-// one of them (by the state rules), so refuting them all refutes the
-// negation, which proves the formula.
+// Why the states are refuted, for any formula P with states χ₁ … χₙ:
+// wherever ¬ P holds, the instant is one of them (by the state rules), so
+// refuting them all refutes ¬ P, which proves P.
 #align(center, ruled-table(
   columns: 1,
   inset: (x: 0.6em, y: 0.4em),
   align: left + horizon,
-  $der negated -> chi_1 or chi_2$,
-  $der not (chi_1 or chi_2)$,
-  $der not negated$,
-  $der running$,
+  $der not P -> chi_1 or dots.h or chi_n$,
+  $der not (chi_1 or dots.h or chi_n)$,
+  $der not not P$,
+  $der P$,
 ))
 
 #readings()
@@ -736,14 +770,18 @@ A *State* is a valuation
 == Elimination: producing a derivation
 
 // The search on a state graph where it removes everything (the graph and
-// its steps are in figures.typ), two pages per removal: one frames in red
-// the component it removes, the next fades it.  In the tab, what the
-// derivation has reached on each page: no removed state ever occurs, and on
-// a page that frames a component, in red, its refutation.
-#for k in range(elimination-pages(elimination-steps)) {
-  only(k + 1, {
-    elimination-tab(page: k)
-    align(center, scale(130%, reflow: true, elimination-graph(page: k)))
+// its steps are in figures.typ): the graph, then its strongly connected
+// components framed, then two pages per removal: one frames in red the
+// component it removes, the next fades it.  In the tab, what the derivation
+// has reached on each page: no removed state ever occurs, and on a page
+// that frames a component, in red, its refutation.
+#for k in range(elimination-pages(elimination-steps) + 1) {
+  only(k + 1, if k == 1 {
+    align(center, scale(130%, reflow: true, elimination-graph(page: 0, components: true)))
+  } else {
+    let page = calc.max(k - 1, 0)
+    elimination-tab(page: page)
+    align(center, scale(130%, reflow: true, elimination-graph(page: page)))
   })
 }
 
@@ -762,7 +800,7 @@ A *State* is a valuation
   #agda-source("LTL/Main.agda", from: "statement :")
 ])))
 
-== Review Tool
+== Review tool
 
 // The VS Code extension (tools/vscode-proof-map), in a screenshot taken by
 // tools/vscode-proof-map/screenshots/run: in the explorer, each file's review
@@ -815,26 +853,31 @@ then repeating forever:
 
 #align(center + horizon, code-size-chart())
 
-== Edits over time
+/*== Edits over time
 
-#align(center + horizon, churn-chart())
+#align(center + horizon, churn-chart())*/
+
+== Decision runtime over time
+
+#align(center + horizon, speed-chart())
 
 // Each commit's own decide on the 46 formulas of Figure 11, stopped after
 // 3 minutes (tools/repo-history/proofsizes.py).
 == Derivation size over time
 
 #align(center + horizon, proof-sizes-chart())
-
-== Decision runtime over time
-
-#align(center + horizon, speed-chart())
-
 == Lasso length over time
 
 #align(center + horizon, lasso-chart())
 
 = Conclusions
 
+- Code has been greatly improved
+- Using AI well is hard
+- AI is great at creating tools
+
 == References
 
 #bibliography("refs.bib", style: "chicago-author-date", title: none)
+
+#focus-slide[#text(size: 2em)[Thanks for listening!]]

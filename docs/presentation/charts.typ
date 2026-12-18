@@ -41,7 +41,7 @@
   (d, (origin + duration(days: d)).display("[day padding:none] [month repr:short]")))
 
 // The look shared by the plots: no frame but the x axis, light grid lines
-// across, the slide's ink for text.
+// across (none down), the slide's ink for text.
 #let chart-style(body) = {
   set text(size: 0.8em, fill: ink)
   show: lq.set-diagram(
@@ -49,6 +49,7 @@
     yaxis: (subticks: none, mirror: false, stroke: none),
   )
   show: lq.set-grid(stroke: 0.6pt + rule-colour)
+  show: lq.cond-set(lq.grid.with(kind: "x"), stroke: none)
   show: lq.set-tick(stroke: 0pt)
   show lq.selector(lq.tick-label): set text(fill: muted)
   show: lq.set-legend(stroke: none, fill: none)
@@ -56,6 +57,22 @@
 }
 
 #let size = (width: 18cm, height: 9cm)
+
+// The span of the plots over time, from the origin to the last commit, the
+// same in every plot.
+#let history-xlim = (0, num(history-table("code-size").last().day))
+
+// The main turns of the project, each a dotted line from the x axis up to
+// `top` with its label above, at `label-at`.
+#let event-marks(top, label-at) = {
+  let events = history-table("events").map(e =>
+    (num(e.day), e.label.split("|").join(linebreak())))
+  (
+    ..events.map(((d, label)) => lq.vlines(d, max: top, stroke: (paint: ink, thickness: 0.6pt, dash: "dotted"))),
+    ..events.map(((d, label)) => lq.place(d, label-at, align: bottom,
+      text(fill: muted, size: 0.85em, align(center, label)))),
+  )
+}
 
 // Lines of Agda code (no comments or blank lines) by part, commit by
 // commit, stacked, with the main turns of the project marked.
@@ -67,8 +84,6 @@
   let pd = rows.map(r => num(r.proof) + num(r.display))
   let all = rows.map(r => num(r.proof) + num(r.display) + num(r.tests))
   let top = calc.max(..all)
-  let events = history-table("events").map(e =>
-    (num(e.day), e.label.split("|").join(linebreak())))
   let last = rows.last()
   let ends = (
     (num(last.proof) / 2, [Proof path]),
@@ -77,21 +92,18 @@
   )
   lq.diagram(
     ..size,
-    xlim: (0, x.last()),
+    xlim: history-xlim,
     ylim: (0, top * 1.22),
     margin: 0%,
     ylabel: [Lines of Agda code],
     xaxis: (ticks: mondays(x.last())),
     yaxis: (ticks: range(0, calc.ceil(top) + 1000, step: 1000).map(v => (v, thousands(v)))),
-    grid: (stroke: none),
     lq.fill-between(x, p, step: end, fill: proof-colour),
     lq.fill-between(x, p, y2: pd, step: end, fill: display-colour),
     lq.fill-between(x, pd, y2: all, step: end, fill: tests-colour),
     lq.plot(x, p, step: end, stroke: 1.2pt + white, mark: none),
     lq.plot(x, pd, step: end, stroke: 1.2pt + white, mark: none),
-    ..events.map(((d, label)) => lq.vlines(d, max: top * 1.02, stroke: (paint: ink, thickness: 0.6pt, dash: "dotted"))),
-    ..events.map(((d, label)) => lq.place(d, top * 1.04, align: bottom,
-      text(fill: muted, size: 0.85em, align(center, label)))),
+    ..event-marks(top * 1.02, top * 1.04),
     ..ends.map(((y, label)) => lq.place(x.last(), y, align: left + horizon,
       pad(left: 0.4em, label), clip: false)),
   )
@@ -126,7 +138,8 @@
 }
 
 // Rule applications in decide's proof of each valid Figure 11 formula, at
-// each commit probed; □ p ⇒ p stands out.
+// each commit probed; □ p ⇒ p stands out.  Labelled at their right ends and
+// with the project's turns marked, as the code-size chart is.
 #let proof-sizes-chart() = {
   show: chart-style
   let rows = history-table("proof-sizes")
@@ -136,27 +149,33 @@
   let t = series("axT")
   let tx = t.map(r => num(r.day))
   let ty = t.map(r => num(r.size))
+  let top = calc.max(..ty)
+  // The other formulas' last sizes; their label goes midway, on the log
+  // scale, between the smallest and the largest.
+  let ends = other.map(f => num(series(f).last().size))
+  let middle = calc.sqrt(calc.min(..ends) * calc.max(..ends))
   lq.diagram(
     ..size,
     yscale: "log",
     ylabel: [Proof size (rule applications)],
-    xaxis: (ticks: mondays(calc.max(..rows.map(r => num(r.day))))),
+    xaxis: (ticks: mondays(history-xlim.last())),
     yaxis: (format-ticks: (ticks, ..args) => ticks.map(v => thousands(v))),
-    ylim: (auto, calc.max(..ty) * 8),
-    xlim: (auto, tx.last() + 1.5),
-    legend: (position: top + right),
+    ylim: (auto, top * 30),
+    xlim: history-xlim,
+    ..event-marks(top * 3, top * 3.5),
     ..other.map(f => {
       let s = series(f)
       lq.plot(s.map(r => num(r.day)), s.map(r => num(r.size)),
         stroke: 0.9pt + proof-colour.transparentize(60%),
         mark-size: 3pt, color: proof-colour.transparentize(55%))
     }),
-    lq.plot((), (), stroke: 0.9pt + proof-colour.transparentize(50%), mark-size: 3pt,
-      color: proof-colour.transparentize(50%), label: [Other valid formulas]),
     lq.plot(tx, ty, stroke: 2pt + display-colour, mark-size: 6pt, color: display-colour,
-      label: [$square p => p$], z-index: 3),
+      z-index: 3),
     lq.place(tx.first(), ty.first(), align: bottom, pad(bottom: 0.4em, thousands(ty.first()))),
-    lq.place(tx.last(), ty.last(), align: left + horizon, pad(left: 0.5em, thousands(ty.last()))),
+    lq.place(tx.last(), ty.last(), align: left + horizon, clip: false,
+      pad(left: 0.5em)[#thousands(ty.last()) #h(0.4em) $square p => p$]),
+    lq.place(tx.last(), middle, align: left + horizon, clip: false,
+      pad(left: 0.5em)[Other valid formulas]),
   )
 }
 

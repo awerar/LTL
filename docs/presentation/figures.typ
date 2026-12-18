@@ -183,40 +183,41 @@
   )
 }
 
-// Atoms, each with its own colour: hues spread round the wheel, so that
-// neighbours stay apart.  c, alw-a and nxt-bc are the atoms of the
-// propositional tautology slide; the rest those of the running example's
-// negation, named by their shape (bnbp is □ ¬ □ p).
-#let atom-colours = (
-  c: rgb("#b03fb0"), alw-a: rgb("#1f5fd6"), nxt-bc: rgb("#e6a100"),
-  p: rgb("#d62728"), bp: rgb("#1f5fd6"), bnp: rgb("#2ca02c"),
-  bnbp: rgb("#b03fb0"), bnbnp: rgb("#e6a100"),
-)
-#let atom-stroke(atom) = 1.8pt + atom-colours.at(atom)
-#let atom-fill(atom) = atom-colours.at(atom).transparentize(80%)
+// The one colour atoms are boxed in: the accent.
+#let atom-colour = accent
+#let atom-stroke = 1.8pt + atom-colour
+#let atom-fill = atom-colour.transparentize(80%)
 
-// An atom boxed in its colour.  By default the box fits in a line of text,
+// The colours of the fairness sets, in the strips of a state graph's states,
+// one palette for every graph, from the talk's own colours: the green and
+// blue of the history charts, metropolis' slate of the header bar, and a
+// purple of the same flat tone.  None is near the orange accent or the red
+// of a removal.
+#let set-colours = (
+  green: rgb("#00b894"), blue: rgb("#257de0"), purple: rgb("#9b59b6"), slate: rgb("#23373b"),
+)
+
+// An atom boxed in the atoms' colour.  By default the box fits in a line of text,
 // its height outside the line, and reaches further below the baseline than
 // above, to hold the tails of p and q; the valuation table gives it room
 // instead.
-#let atom-box(atom, body, inset: (x: 0.25em), outset: (top: 0.2em, bottom: 0.42em)) = box(body,
+#let atom-box(body, inset: (x: 0.25em), outset: (top: 0.2em, bottom: 0.42em)) = box(body,
   inset: inset, outset: outset, radius: 4pt,
-  stroke: atom-stroke(atom), fill: atom-fill(atom))
+  stroke: atom-stroke, fill: atom-fill)
 
 // The syntax tree of the running example's negation, ¬ (□ ◇ p ⇒ ◇ □ p),
 // with ◇ unfolded to ¬ □ ¬, as the procedure reads it: each node is a
 // subformula, the root the formula.  With atoms: true, each atom (a
-// variable or a formula under ○, □ or U) is boxed in its own colour, the
-// same at each of its occurrences.  Nodes are placed at fixed lengths (y
+// variable or a formula under ○, □ or U) is boxed, all in one colour.  Nodes are placed at fixed lengths (y
 // grows upwards) rather than in fletcher's grid, whose columns would widen
 // to the root's width.
 #let subformula-tree(atoms: false) = {
   let grey = luma(120)
-  let sf(pos, name, body, atom: none) = {
-    let coloured = atoms and atom != none
+  let sf(pos, name, body, atom: false) = {
+    let boxed = atoms and atom
     node(pos, body, name: name, shape: rect, corner-radius: 4pt,
-      stroke: if coloured { atom-stroke(atom) } else { 0.6pt + luma(140) },
-      fill: if coloured { atom-fill(atom) } else { none })
+      stroke: if boxed { atom-stroke } else { 0.6pt + luma(140) },
+      fill: if boxed { atom-fill } else { none })
   }
   // Level k sits k·dy below the root; the two branches are chains, the
   // left one under □ ◇ p, the right one under ◇ □ p.
@@ -228,16 +229,16 @@
     edge-stroke: 1pt + grey,
     sf(at(m, 0), <neg>, $not (alw not alw not p -> not alw not alw p)$),
     sf(at(m, 1), <imp>, $alw not alw not p -> not alw not alw p$),
-    sf(at(l, 2), <l2>, $alw not alw not p$, atom: "bnbnp"),
+    sf(at(l, 2), <l2>, $alw not alw not p$, atom: true),
     sf(at(l, 3), <l3>, $not alw not p$),
-    sf(at(l, 4), <l4>, $alw not p$, atom: "bnp"),
+    sf(at(l, 4), <l4>, $alw not p$, atom: true),
     sf(at(l, 5), <l5>, $not p$),
-    sf(at(l, 6), <l6>, $p$, atom: "p"),
+    sf(at(l, 6), <l6>, $p$, atom: true),
     sf(at(r, 2), <r2>, $not alw not alw p$),
-    sf(at(r, 3), <r3>, $alw not alw p$, atom: "bnbp"),
+    sf(at(r, 3), <r3>, $alw not alw p$, atom: true),
     sf(at(r, 4), <r4>, $not alw p$),
-    sf(at(r, 5), <r5>, $alw p$, atom: "bp"),
-    sf(at(r, 6), <r6>, $p$, atom: "p"),
+    sf(at(r, 5), <r5>, $alw p$, atom: true),
+    sf(at(r, 6), <r6>, $p$, atom: true),
     edge(<neg>, <imp>),
     edge(<imp>, <l2>), edge(<imp>, <r2>),
     edge(<l2>, <l3>), edge(<l3>, <l4>), edge(<l4>, <l5>), edge(<l5>, <l6>),
@@ -245,11 +246,10 @@
   )
 }
 
-// A valuation: a truth value for each atom, the atom boxed as in the tree.
-// Each of `values` is a triple (atom, formula, value).  With a `name`, the
+// A valuation: a truth value for each atom.  Each of `values` is a pair
+// (formula, value).  With a `name`, the
 // table is labelled by it, as `interpretation` labels a state σ.
 #let valuation-table(values, name: none) = {
-  let cell(atom, body) = atom-box(atom, body, inset: (x: 0.45em, y: 0.35em), outset: 0pt)
   let body = table(
     columns: 2,
     stroke: none,
@@ -257,7 +257,7 @@
     align: center + horizon,
     table.header[*Atom*][*Value*],
     table.hline(stroke: 0.6pt + luma(160)),
-    ..values.map(((atom, body, v)) => (cell(atom, body), truth(v))).flatten(),
+    ..values.map(((body, v)) => (body, truth(v))).flatten(),
     table.hline(stroke: 0.6pt + luma(160)),
   )
   if name == none { body } else {
@@ -270,6 +270,10 @@
 // the derivation that refutes it.
 #let removal-red = rgb("#d62728")
 
+// The green of what is kept: the states the sieve chooses, and the fair
+// component the search ends with.
+#let sieve-green = rgb("#2ca02c")
+
 // A state graph: its states, each a rounded box named χᵢ, and where each
 // can step.  By default that of ¬ (□ ◇ p ⇒ ◇ □ p): two states, each with an
 // arrow in, as a model may start in either, and each able to step
@@ -280,27 +284,30 @@
 // itself bows up unless args say otherwise), and the states in `starts` an
 // arrow in.  The states listed in `removed` and their edges are faded, to
 // show the search removing them one slide at a time.  The edges listed in
-// `highlight` are drawn thicker in the accent colour, to trace a run:
+// `highlight` are drawn thicker in the accent colour (or in
+// `highlight-colour`), to trace a run:
 // ("start", i) is the arrow into χᵢ, ("loop", i) its step to itself, and
 // ("step", i, j) the step from χᵢ to χⱼ.  With `sets`, a list of pairs
-// (states, atom), each state is drawn instead as a box whose floor is a
-// strip of one slot per set, in the order listed: in the atom's colour (or
-// the colour given in its place) where the state is in that set (the
-// fairness set of the atom's eventuality), empty where it is not.  The
+// (states, colour), each state is drawn instead as a box whose floor is a
+// strip of one slot per set, in the order listed: in the set's colour where
+// the state is in that set, empty where it is not.  The
 // slots keep their places from state to state, so a gap reads as a set the
 // state misses.  The states listed in `marked` are framed together in red,
 // to point at the component the search has just removed; with `marked`
 // given, even empty, every state has room for a frame, so that the drawing
-// keeps its size from page to page.
-#let state-graph(removed: (), highlight: (), sets: none, marked: none,
+// keeps its size from page to page.  Each list of states in `components`,
+// a strongly connected component, is framed in dashed grey, and the states
+// in `fair`, the fair component the search ends with, in green (both with
+// `marked` given).
+#let state-graph(removed: (), highlight: (), highlight-colour: accent, sets: none, marked: none,
+    components: (), fair: (),
     places: ((0, 0), (1, 0)),
     edges: ((1, 1), (2, 2), (1, 2, (bend: 25deg)), (2, 1, (bend: 25deg))),
     starts: (1, 2), spacing: (5em, 0em)) = {
   let grey = luma(120)
   let faded = luma(205)
   let col(i) = if i in removed { faded } else { grey }
-  let line(id, colour) = if id in highlight { 1.8pt + accent } else { 1pt + colour }
-  let colour-of(atom) = if type(atom) == color { atom } else { atom-colours.at(atom) }
+  let line(id, colour) = if id in highlight { 1.8pt + highlight-colour } else { 1pt + colour }
   let state(i) = {
     let out = i in removed
     let stroke = 1.2pt + if out { faded } else { accent }
@@ -311,8 +318,8 @@
     // strip from the name and the slots from each other.
     let (width, radius) = (2.6em, 6pt)
     let rule = 0.6pt + luma(190)
-    let slot(k, (states, atom)) = box(width: width / sets.len(), height: 0.5em,
-      fill: if i not in states { white } else if out { faded } else { colour-of(atom) },
+    let slot(k, (states, colour)) = box(width: width / sets.len(), height: 0.5em,
+      fill: if i not in states { white } else if out { faded } else { colour },
       stroke: (top: rule, left: if k > 0 { rule } else { none }))
     node(places.at(i - 1), name: label("s" + str(i)), shape: rect, corner-radius: radius,
       inset: 0pt, stroke: stroke, fill: fill,
@@ -348,16 +355,67 @@
       // cross an arrow clear of its head.
       let frame(states, stroke) = node(enclose: states.map(i => label("s" + str(i))),
         inset: 0.9em, corner-radius: 10pt, stroke: stroke, snap: false, layer: 1)
+      let dashed = (paint: luma(120), thickness: 1.2pt, dash: "dashed")
       (frame(range(1, places.len() + 1), 1.8pt + rgb(0, 0, 0, 0)),
+       ..components.map(c => frame(c, dashed)),
+       ..if fair.len() > 0 { (frame(fair, 1.8pt + sieve-green),) },
        ..if marked.len() > 0 { (frame(marked, 1.8pt + removal-red),) })
     },
   )
 }
 
-// A formula's atoms in a row, each boxed as in the subformula tree.
+// A formula's atoms in a row, each boxed.
 #let atom-row(atoms) = stack(dir: ltr, spacing: 1.2em,
   ..atoms.map(a => box(a, inset: (x: 0.55em, y: 0.45em), radius: 4pt,
     stroke: 1pt + luma(140))))
+
+// Every valuation of the atoms `labels`, in a row of boxes like a lasso's
+// states, counting up in binary with the first atom the highest bit.  Each
+// of `rules`, a triple (i, j, b), says that where atom i is true atom j has
+// the value b.  With `removed`, the valuations breaking a rule are emptied
+// to faint dashed outlines, keeping their places, and the rest, the states,
+// stay as they were.  Before that, the valuations listed in
+// `marked`, each as its list of values, have a dotted frame in the accent
+// colour and a light tint of it.  After it, those listed in `chosen` are
+// framed and tinted green, each with a green arrow pointing down at it, and
+// each state is named under it by its number in `names`, a dictionary from
+// its values as a string of T and F.
+#let valuation-sieve(labels, rules, removed: false, marked: (), chosen: (), names: (:)) = {
+  let n = labels.len()
+  let (width, height) = (1.15em, 1.35em)
+  let value(k, i) = calc.rem(calc.div-euclid(k, calc.pow(2, n - 1 - i)), 2) == 1
+  let breaks(k, (i, j, b)) = value(k, i) and value(k, j) != b
+  let valuation(k) = {
+    let state = rules.all(rule => not breaks(k, rule))
+    let cells = stack(dir: ttb, ..range(n).map(i =>
+      box(width: width, height: height, align(center + horizon, truth(value(k, i))))))
+    let values = range(n).map(i => value(k, i))
+    let key = values.map(v => if v { "T" } else { "F" }).join()
+    let name = if removed and state and key in names {
+      place(bottom + center, dy: 1.5em, text(size: 0.85em, $chi_#names.at(key)$))
+    }
+    if removed and values in chosen {
+      box(radius: 3pt, stroke: 1.4pt + sieve-green, fill: sieve-green.transparentize(82%), {
+        cells
+        place(top + center, dy: -2em, text(size: 1.5em, fill: sieve-green, sym.arrow.b))
+        name
+      })
+    } else if not removed and values in marked {
+      box(radius: 3pt, stroke: (paint: accent, thickness: 1.4pt, dash: "dotted"),
+        fill: accent.transparentize(85%), cells)
+    } else if not removed or state {
+      box(radius: 3pt, stroke: 0.6pt + luma(140), { cells; name })
+    } else {
+      box(radius: 3pt, stroke: (paint: luma(215), thickness: 0.6pt, dash: "dashed"),
+        hide(cells))
+    }
+  }
+  let label(body) = box(height: height, align(right + horizon, body))
+  stack(dir: ltr, spacing: 0.25em,
+    stack(dir: ttb, ..labels.map(label)),
+    h(0.4em),
+    ..range(calc.pow(2, n)).map(valuation))
+}
 
 // Where the search stands at `page` of its pages (see `elimination-page`),
 // `steps` the components it removes in order: the number of steps done, and
@@ -406,13 +464,13 @@
   if lines.len() > 0 { example-box(align(left, stack(dir: ttb, spacing: 0.5em, ..lines))) }
 }
 
-// Two fairness sets, for the state graphs made by hand, in colours no atom
-// of the talk has: teal and pink.
-#let fairness-colours = (rgb("#2a9d8f"), rgb("#c2185b"))
+// Two fairness sets, for the state graphs made by hand, in the colours of
+// the two sets the running example's fair loop had to meet: green and blue.
+#let fairness-colours = (set-colours.green, set-colours.blue)
 
 // A search that ends in a lasso, on a state graph made by hand, unrelated
 // to the talk's example.  A model starts in χ₁, which steps into the cycle
-// χ₂ ⇄ χ₃, which meets both sets (teal at χ₂, pink at χ₃), and to χ₄.  The
+// χ₂ ⇄ χ₃, which meets both sets (green at χ₂, blue at χ₃), and to χ₄.  The
 // cycle steps out to the sink χ₅ and to χ₆; χ₄ and χ₆ step to themselves,
 // each meeting one set and missing the other.  The search removes those
 // three (`lasso-search-steps`); the cycle is then terminal and fair, and
@@ -420,7 +478,15 @@
 // χ₂, χ₃.
 #let lasso-search-steps = ((5,), (4,), (6,))
 
-#let lasso-search-graph(page: 0) = elimination-page(lasso-search-steps, page,
+// The graph's strongly connected components: the cycle, and each other
+// state alone.
+#let lasso-search-components = ((1,), (2, 3), (4,), (5,), (6,))
+
+// With `components`, the components are framed, and with `fair` the cycle
+// left at the end, which is fair (see `state-graph`).
+#let lasso-search-graph(page: 0, components: false, fair: false) = elimination-page(lasso-search-steps, page,
+  components: if components { lasso-search-components } else { () },
+  fair: if fair { (2, 3) } else { () },
   highlight: if page >= elimination-pages(lasso-search-steps) {
     (("start", 1), ("step", 1, 2), ("step", 2, 3), ("step", 3, 2))
   } else { () },
@@ -433,7 +499,7 @@
 
 // A search that removes everything, on another state graph made by hand.
 // Two cycles in a row, χ₃ ⇄ χ₄ → χ₅ ⇄ χ₆, each meeting one set and missing
-// the other (teal holds χ₁, χ₂, χ₃ and pink χ₂, χ₆); above them χ₁, a step
+// the other (green holds χ₁, χ₂, χ₃ and blue χ₂, χ₆); above them χ₁, a step
 // to itself, and χ₂, a sink in both sets.  The search removes a terminal
 // component at each of `elimination-steps`: the sink, which its sets cannot
 // save, χ₁, then each cycle once what it steps to is gone.
@@ -441,7 +507,13 @@
 
 #let elimination-tab(page: 0) = derivation-tab(elimination-steps, page)
 
-#let elimination-graph(page: 0) = elimination-page(elimination-steps, page,
+// The graph's strongly connected components: the two cycles, and χ₁ and χ₂
+// alone.
+#let elimination-components = ((1,), (2,), (3, 4), (5, 6))
+
+// With `components`, the components are framed (see `state-graph`).
+#let elimination-graph(page: 0, components: false) = elimination-page(elimination-steps, page,
+  components: if components { elimination-components } else { () },
   sets: (((1, 2, 3), fairness-colours.at(0)), ((2, 6), fairness-colours.at(1))),
   places: ((0, 0), (3, 0), (0, 1), (1, 1), (2, 1), (3, 1)),
   edges: ((1, 1), (3, 1), (3, 4, (bend: 25deg)), (4, 3, (bend: 25deg)), (4, 5),

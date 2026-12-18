@@ -25,11 +25,16 @@
     if not indented {
       let data = line.match(regex("^(?:data|record)\s+(\S+)"))
       in-data = line.starts-with("data")
+      // A signature names plain words before its colon; a clause
+      // (`Valid P = ...`) defines its first word.
+      let sig = line.match(regex("^([^\s(){};=]+(?:\s+[^\s(){};=]+)*?)\s+:\s"))
+      let clause = line.match(regex("^([^\s(){};=]+)\s[^:]*?\s=\s"))
       if data != none {
         defs.push(data.captures.at(0))
-      } else {
-        let sig = line.match(regex("^(\S+(?:\s+\S+)*?)\s+:\s"))
-        if sig != none { defs += sig.captures.at(0).split(" ") }
+      } else if sig != none {
+        defs += sig.captures.at(0).split(" ")
+      } else if clause != none {
+        defs.push(clause.captures.at(0))
       }
     } else if in-data {
       let sig = line.match(regex("^\s+(\S+(?:\s+\S+)*?)\s+:\s"))

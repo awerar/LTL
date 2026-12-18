@@ -20,8 +20,13 @@
 #let der = math.class("binary", sym.tack.r)
 #let until = math.class("binary", math.sans("U"))
 
-// ```agda blocks in Agda's colours; refl and ≡ come from outside the blocks.
-#let agda-colours = agda.with(definitions: ("_≡_",), constructors: ("refl",))
+// ```agda blocks in Agda's colours.  The names the slides' blocks use but
+// do not declare are listed here, so that each is coloured on every slide.
+#let agda-colours = agda.with(
+  definitions: ("_≡_", "_⊎_", "⊢_", "_⊨_", "_↔_", "Formula", "Valid", "Invalid",
+    "Lasso", "CounterLasso", "interpret", "Interpretation", "DecisionProcedure",
+    "LassoCountermodel", "Empty"),
+  constructors: ("refl",))
 
 #let codly-plain = codly(
   stroke: 0.5pt + luma(200),
@@ -52,13 +57,6 @@
 
   body
 }
-
-// A code block without line numbers.  codly's local rule takes the block
-// before the Agda colouring does, so the colouring is applied again inside.
-#let unnumbered(body) = codly-local(number-format: none)[
-  #show: agda-colours
-  #body
-]
 
 // How the temporal operators read, as one line pinned to the bottom of the
 // slide, down in the footer's band: put #readings() anywhere on a slide.
@@ -104,11 +102,12 @@
 // #example-box(formula) anywhere on a slide.  The tab meets the bar and the
 // page's right edge, so only its left and bottom edges are drawn.  The bar
 // ends 0.9em above the content and the page 2em right of it (metropolis'
-// header and margins).
-#let example-box(formula) = place(top + right, dx: 2em, dy: -0.9em,
+// header and margins).  A `word` after the formula says what holds of it,
+// such as "invalid" or "satisfiable".
+#let example-box(formula, word: none) = place(top + right, dx: 2em, dy: -0.9em,
   box(inset: (x: 0.9em, y: 0.6em), radius: (bottom-left: 5pt),
     stroke: (left: 1.2pt + bar, bottom: 1.2pt + bar),
-    text(size: 1.2em, formula)))
+    text(size: 1.2em, formula + if word != none { h(0.5em) + word })))
 
 // The talk's title with one part highlighted in metropolis' primary colour
 // and the rest faded: focus is "procedure", "logic", "temporal", "ltl" or
@@ -232,7 +231,8 @@
   block(below: 0.6em, text(size: 1.1em)[
     #raw(path) #h(0.4em) #text(fill: luma(130))[#lines.len() lines]
   ])
-  // As in `unnumbered`, the Agda colouring applied again inside codly's rule.
+  // codly's local rule takes the block before the Agda colouring does, so
+  // the colouring is applied again inside.
   codly-local(offset: first)[
     #show: agda-colours
     #raw(shown.join("\n"), lang: "agda", block: true)
